@@ -203,6 +203,7 @@ def get_history(lat: float, lon: float, *, today: date | None = None, fetch: Fet
             "latitude": snap(lat), "longitude": snap(lon),
             "start_date": f"{first}-01-01", "end_date": f"{last}-12-31",
             "daily": "precipitation_sum,et0_fao_evapotranspiration", "timezone": "auto",
+            "models": "era5",
         },
         timeout=HEAVY_TIMEOUT_S,
         wait_on_429_s=RATE_LIMIT_WAIT_S,
@@ -221,6 +222,7 @@ def get_history(lat: float, lon: float, *, today: date | None = None, fetch: Fet
         "last_year": max(monthly),
         "n_years": len(monthly),
         "elevation_m": r["data"].get("elevation"),
+        "model": "era5",
         "source": f"Open-Meteo Historical Weather API (ERA5), {min(monthly)}-{max(monthly)}. {ARCHIVE_PAGE}",
     }
 

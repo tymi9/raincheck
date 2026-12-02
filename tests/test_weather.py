@@ -314,3 +314,16 @@ def test_projection_period_coverage_thresholds(monkeypatch, missing_years, ok):
     r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50.0, 100.0),
                               fetch=lambda *a, **k: {'ok': True, 'data': {}})
     assert r['ok'] is ok
+
+
+def test_history_explicitly_requests_era5_and_avoids_best_match_cache():
+    from core.http import cache_key
+    requests_made = []
+    def fetch(url, params, **kwargs):
+        requests_made.append((url, params))
+        return {'ok': False, 'error': 'test stops before network'}
+    weather.get_history(52.41, 16.93, today=date(2026, 12, 2), fetch=fetch)
+    url, params = requests_made[0]
+    assert params.get('models') == 'era5'
+    old_params = {k: v for k, v in params.items() if k != 'models'}
+    assert cache_key(url, params) != cache_key(url, old_params)

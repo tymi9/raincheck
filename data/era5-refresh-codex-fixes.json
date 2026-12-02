@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-02",
+  "model": "era5",
+  "source": "https://open-meteo.com/en/docs/historical-weather-api",
+  "requests": [
+    {
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "params": {
+        "latitude": 37.6,
+        "longitude": -5.0,
+        "start_date": "1996-01-01",
+        "end_date": "2025-12-31",
+        "daily": "precipitation_sum,et0_fao_evapotranspiration",
+        "timezone": "auto",
+        "models": "era5"
+      },
+      "cache_key": "c5f5d07a2cc6badd714ba70f83d4482f01e2c61d8ca33b58f4075569fd3798bf",
+      "sha256_json": "9ffea32a146f8e96d481343d1765b3fcfd726966007d4f22d6720380d0fc9fef"
+    },
+    {
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "params": {
+        "latitude": 39.9,
+        "longitude": -4.0,
+        "start_date": "1996-01-01",
+        "end_date": "2025-12-31",
+        "daily": "precipitation_sum,et0_fao_evapotranspiration",
+        "timezone": "auto",
+        "models": "era5"
+      },
+      "cache_key": "ada477247b78eaf6b84f8dab605a2173fc210c3271de405f3ff94fbebb7bb4fa",
+      "sha256_json": "8327c381d66f8d604e27730f1a09c67b0ffc3b6a96d545e6e2bd42f1b2306d7d"
+    },
+    {
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "params": {
+        "latitude": 41.6,
+        "longitude": -4.7,
+        "start_date": "1996-01-01",
+        "end_date": "2025-12-31",
+        "daily": "precipitation_sum,et0_fao_evapotranspiration",
+        "timezone": "auto",
+        "models": "era5"
+      },
+      "cache_key": "54427a4ae118ff32aea33be40eab46d72b5b3f5784fe05425caab85b12f2fde0",
+      "sha256_json": "577b1656d1e93970ea5284c76753629a78fee0a13b39d72480cff451a8a8944b"
+    },
+    {
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "params": {
+        "latitude": 43.4,
+        "longitude": -5.8,
+        "start_date": "1996-01-01",
+        "end_date": "2025-12-31",
+        "daily": "precipitation_sum,et0_fao_evapotranspiration",
+        "timezone": "auto",
+        "models": "era5"
+      },
+      "cache_key": "d763efff78d14f8104f2ddef1d9086a3d4f584bf915bbfd039a394bd5513a6ba",
+      "sha256_json": "6bf73447043080a9854f2bd773acd0035b06620323b458ef30965916966a20c1"
+    },
+    {
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "params": {
+        "latitude": 52.4,
+        "longitude": 16.9,
+        "start_date": "1996-01-01",
+        "end_date": "2025-12-31",
+        "daily": "precipitation_sum,et0_fao_evapotranspiration",
+        "timezone": "auto",
+        "models": "era5"
+      },
+      "cache_key": "a36fb3654e57895bba7ba42de66dabef380b627ccc1a5da1ee89a62b9716a621",
+      "sha256_json": "cc599afdce033eadd45a32785d0613d3c52271ec5a52da976ef99f269f248109"
+    }
+  ]
+}
