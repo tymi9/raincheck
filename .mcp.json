@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "open-meteo": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "open-meteo-mcp-server"]
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["@playwright/mcp@latest"]
+    }
+  }
+}
