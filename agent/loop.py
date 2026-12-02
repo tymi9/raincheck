@@ -13,6 +13,11 @@ state, and its errors are swallowed so a closed page never breaks a run.
 Statuses: rejected (invalid input, no model call) | awaiting_approval | needs_user_input
 | done | escalated | error. `state.trace` follows the contract in `evals/checks.py`.
 
+A turn with text and no tool call is a message to the farmer: it is shown only if
+`guardrails.check_message` passes (it asks something, no verdict word, every number
+grounded). Otherwise the agent gets one correction; a second failure withholds the text:
+a field run escalates, a chat-only run gets `CHAT_FALLBACK` (review 2 #1).
+
 API pattern (claude-api skill, Haiku 5.5): adaptive thinking is on by default, effort
 low; the full `response.content` is appended unchanged (thinking blocks included,
 earlier turns never edited); tool results of one turn go back in one user message;
@@ -37,6 +42,9 @@ DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_TURNS = 12
 MAX_TOKENS = 8000
 EFFORT = "low"
+CHAT_FALLBACK = ("RainCheck can only check whether irrigating one field in Poland or Spain pays off. Could you "
+                 "fill in the field form: where the field is, its size in hectares, the crops and the water source?")
+MESSAGE_CHECK_FAILED = "The assistant's message to the farmer failed the automatic check twice."
 
 
 @dataclass
@@ -60,7 +68,8 @@ class RunState:
 def new_trace(form: dict, *, case_id: str | None = None, model: str = DEFAULT_MODEL) -> dict:
     return {"case_id": case_id, "status": "running", "input": dict(form or {}), "tool_calls": [],
             "approval": None, "search_findings": [], "calculator": None, "final": None, "escalation": None,
-            "warnings": [], "messages_to_user": [], "agent_notes": [], "rejected_answers": [], "code_facts": {},
+            "warnings": [], "messages_to_user": [], "agent_notes": [], "rejected_answers": [],
+            "rejected_messages": [], "code_facts": {},
             "error": None, "cost_usd": 0.0, "turns": 0, "model": model}
 
 
@@ -194,8 +203,18 @@ def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> R
         if not tool_uses:
             if not texts:
                 return _finish(state, "error", "empty reply")
-            trace["messages_to_user"].append("\n\n".join(texts).strip())
-            return _finish(state, "needs_user_input")
+            message = "\n\n".join(texts).strip()
+            problems = guardrails.check_message(message, guardrails.grounding_sources(trace))
+            if not problems:
+                ctx.message_failures = 0
+                trace["messages_to_user"].append(message)
+                return _finish(state, "needs_user_input")
+            trace["rejected_messages"].append({"message": message, "problems": problems})
+            ctx.message_failures += 1
+            if ctx.message_failures >= 2:
+                return _withhold_message(state)
+            state.messages.append({"role": "user", "content": _correction(problems)})
+            continue
         if texts:
             trace["agent_notes"].append("\n\n".join(texts))  # narration between tool calls: not shown as an answer
         results, pause, ended = [], None, False
@@ -219,6 +238,26 @@ def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> R
             state.pending_results, state.pending_approval = results, pause
             return _finish(state, "awaiting_approval")
         state.messages.append({"role": "user", "content": results})
+
+
+def _correction(problems: list[str]) -> str:
+    """What the agent hears when its message was held back. Names the problems, never
+    repeats the agent's numbers."""
+    return ("Code: your last message was not shown to the farmer: " + "; ".join(problems) + ". Write to the "
+            "farmer only to ask a question (no verdict; numbers only from the tool results or the form), or go on "
+            "with a tool: submit_final_answer gives the verdict, escalate_to_expert hands the case over. A second "
+            "failure withholds your message.")
+
+
+def _withhold_message(state: RunState) -> RunState:
+    """Second failed message in a row: nothing the agent wrote is shown."""
+    ctx = state.ctx
+    ctx.message_failures = 0
+    if ctx.chat_only:
+        state.trace["messages_to_user"].append(CHAT_FALLBACK)
+        return _finish(state, "needs_user_input")
+    tools.escalate(ctx, tools.escalation_now(ctx) + [MESSAGE_CHECK_FAILED], None)
+    return state
 
 
 def auto_approve(state: RunState, approval: Any = "auto") -> RunState:

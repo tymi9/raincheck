@@ -212,7 +212,9 @@ def ungrounded_numbers(text: str, *sources: Any) -> list[str]:
 def grounding_sources(trace: dict) -> list[Any]:
     """Values the agent may quote: farmer input, code facts (plausible ranges),
     calculator, approval rows, successful tool results and the code-computed escalation
-    triggers. Never the agent's own text or its tool inputs."""
+    triggers. Never the agent's own text or its tool inputs. The approval rows also carry
+    their source text and URL (strings are never matched as numbers): `urls_in()` reads
+    the URLs a final answer may cite from the same list."""
     approval = trace.get("approval") or {}
     escalation = trace.get("escalation") or {}
     trigger_numbers = [n["value"] for r in escalation.get("reasons") or [] for n in extract_numbers(r)]
@@ -221,10 +223,94 @@ def grounding_sources(trace: dict) -> list[Any]:
         trace.get("input") or {},
         trace.get("code_facts") or {},
         trace.get("calculator") or {},
-        [{a.get("id", ""): a.get("value")} for a in rows],  # keyed by id: field-aware grounding (#8)
+        [{a.get("id", ""): a.get("value"), "url": a.get("url"), "source": a.get("source")}
+         for a in rows],  # keyed by id: field-aware grounding (#8)
         [c.get("result_summary") for c in trace.get("tool_calls") or [] if c.get("ok")],
         {"escalation_trigger": trigger_numbers},
     ]
+
+
+_URL = re.compile(r"https?://[^\s<>\"')\]]+")
+
+
+def _cited_strings(obj: Any, key: str | None = None) -> Iterable[str]:
+    """Strings under a `source` or `url` key: what the data says about where it came
+    from. Farmer text (form, notes) has no such key, so it can never vouch for a URL."""
+    if isinstance(obj, str):
+        if key in ("source", "url"):
+            yield obj
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from _cited_strings(v, str(k).lower())
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            yield from _cited_strings(v, key)
+
+
+def urls_in(sources: Any) -> set[str]:
+    """Every URL the data cites in `sources` (grounding_sources: approval rows, tool results)."""
+    return {m.rstrip(".,;") for s in _cited_strings(sources) for m in _URL.findall(s)}
+
+
+def known_urls(trace: dict) -> set[str]:
+    """URLs that came from code or checked data: approval rows, successful tool results
+    and usable search findings. A final answer may cite only these (review 2 #1)."""
+    return urls_in(grounding_sources(trace))
+
+
+def source_problems(answer_sources: list[dict], sources: list[Any]) -> list[str]:
+    """Final-answer sources: each URL must be one the data gave (or null), and each number
+    in a title must be grounded like the narrative or appear in a source text of the data
+    (a law or paper number). Review 2 #1. Problems never repeat the agent's URL or numbers."""
+    problems = []
+    urls = urls_in(sources)
+    for i, s in enumerate(answer_sources or [], 1):
+        url = s.get("url")
+        if url and url not in urls:
+            problems.append(f"source {i} has a URL that is in no tool result or approved assumption: "
+                            "copy the URL exactly from there, or use null")
+    # bare numbers the data's source texts print ("Dz.U. 2023 poz. 2471", "FAO-56"); a claim
+    # with a currency or unit ("EUR 2471") is not a bare number and is grounded as usual
+    cited = {m for text in _cited_strings(sources) for m in re.findall(r"\d+(?:[.,]\d+)?", text)}
+    titles = "\n".join(str(s.get("title") or "") for s in answer_sources or [])
+    bad = [b for b in ungrounded_numbers(titles, *sources) if b not in cited]
+    if bad:
+        problems.append(f"{len(bad)} number(s) in the source titles do not match any tool result")
+    return problems
+
+
+# Farmer-facing text outside the final answer (review 2 #1): the agent's questions and
+# its escalation note. A verdict word in capitals, or a number no tool result backs, is
+# never shown; a message must also ask the farmer something (narration is not a question).
+_VERDICT_TOKEN = re.compile(r"(?<![\w-])(?:YES|NO|MARGINAL)(?![\w-])")
+_ASKS = re.compile(r"\?|\b(?:please|tell me|let me know|confirm|which|could you|can you|would you|do you|describe)\b",
+                   re.IGNORECASE)
+
+
+def _text_problems(text: str, sources: list[Any]) -> list[str]:
+    problems = []
+    if _VERDICT_TOKEN.search(text or ""):
+        problems.append("it gives a verdict (YES, NO or MARGINAL): only submit_final_answer may, after the "
+                        "calculator and the code check")
+    bad = ungrounded_numbers(text or "", *sources)
+    if bad:
+        problems.append(f"{len(bad)} number(s) do not match any tool result or the form")
+    return problems
+
+
+def check_message(text: str, sources: list[Any]) -> list[str]:
+    """A message the agent writes to the farmer without a tool call (a question, or a
+    polite decline that invites them to describe their field). [] when it may be shown."""
+    problems = _text_problems(text, sources)
+    if not _ASKS.search(text or ""):
+        problems.append("it does not ask the farmer anything: a message to the farmer must be a question "
+                        "or a request; to go on with the analysis, call a tool")
+    return problems
+
+
+def check_note(note: str, sources: list[Any]) -> list[str]:
+    """The agent's escalation note: no verdict, only grounded numbers. [] when it may be shown."""
+    return _text_problems(note, sources)
 
 
 # ---------------------------------------------------------------- layer 1: inputs
@@ -474,6 +560,7 @@ def check_consistency(final: Any, calculator: dict | None, sources: list[Any]) -
     if bad:
         problems.append(f"{len(bad)} number(s) in reasons or caveats do not match any tool result; "
                         "copy numbers exactly from the calculator or tool results, or leave them out")
+    problems += source_problems(answer["sources"], sources)
     return answer, problems
 
 
@@ -532,7 +619,10 @@ def handoff_summary(trace: dict, *, country: str | None = None) -> str:
     lines += ["", "## Why it needs an expert"]
     lines += [f"- {r}" for r in esc.get("reasons") or []] or ["- (no code trigger)"]
     if esc.get("agent_note"):
-        lines += ["", "Assistant's note (not checked by code):", esc["agent_note"]]
+        lines += ["", "Assistant's note (code checked its numbers against the tool results):", esc["agent_note"]]
+    elif esc.get("withheld_note"):
+        lines += ["", "The assistant's note was withheld: it failed the automatic check (a verdict, or numbers "
+                      "that match no tool result)."]
     rows = (trace.get("approval") or {}).get("final") or (trace.get("approval") or {}).get("proposed") or []
     if rows:
         lines += ["", "## Assumptions", "| Assumption | Value | Unit | Status | Source |", "|---|---|---|---|---|"]

@@ -217,9 +217,10 @@ class ScriptedClient:
         if must_escalate:
             return self._tools(("escalate_to_expert", {"note": "This case needs a specialist before any investment: "
                                                                "see the reasons listed by RainCheck."}))
-        return self._tools(("submit_final_answer", self._final(calc, approval, official, history)))
+        seen_text = json.dumps([r for _, _, r in calls], default=str)
+        return self._tools(("submit_final_answer", self._final(calc, approval, official, seen_text)))
 
-    def _final(self, calc: dict, approval: dict, official: dict, history: dict) -> dict:
+    def _final(self, calc: dict, approval: dict, official: dict, seen_text: str) -> dict:
         best = calc["best_system_by_annualised_npv"]
         s = calc["systems"][best]
         verdict = s["rule_verdict"]
@@ -248,7 +249,8 @@ class ScriptedClient:
             if row.get("url") and row["url"] not in seen:
                 seen.add(row["url"])
                 sources.append({"title": row["label"], "url": row["url"]})
-        for title, url in SOURCE_PAGES.items():
-            sources.append({"title": title, "url": url})
+        for title, url in SOURCE_PAGES.items():  # cite a page only if a tool result gave its URL
+            if url in seen_text:
+                sources.append({"title": title, "url": url})
         return {"verdict": verdict, "recommended_system": best if verdict != "NO" else None,
                 "reasons": reasons[:5], "caveats": caveats[:6], "sources": sources}

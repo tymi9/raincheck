@@ -187,28 +187,10 @@ def per_crop_table(calc: dict, system: str) -> list[dict]:
 
 # ---------------------------------------------------------------- sources and untrusted text
 
-_URL = re.compile(r"https?://[^\s<>\"')\]]+")
-
-
-def _strings(obj: Any):
-    if isinstance(obj, str):
-        yield obj
-    elif isinstance(obj, dict):
-        for v in obj.values():
-            yield from _strings(v)
-    elif isinstance(obj, (list, tuple)):
-        for v in obj:
-            yield from _strings(v)
-
-
 def known_urls(trace: dict) -> set[str]:
-    """URLs that came from code or checked data: approval rows, tool results and
-    usable search findings. Model-written URLs not in this set are not linked."""
-    approval = trace.get("approval") or {}
-    pool = [approval.get("proposed"), approval.get("final"),
-            [c.get("result_summary") for c in trace.get("tool_calls") or [] if c.get("ok")],
-            [f.get("url") for f in trace.get("search_findings") or [] if f.get("usable")]]
-    return {m.rstrip(".,;") for s in _strings(pool) for m in _URL.findall(s)}
+    """URLs that came from code or checked data (`core.guardrails.known_urls`): approval
+    rows, tool results and usable search findings. Model-written URLs not in it are not linked."""
+    return guardrails.known_urls(trace)
 
 
 def sources(trace: dict) -> list[dict]:

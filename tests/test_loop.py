@@ -164,7 +164,7 @@ def test_approval_needs_one_valid_choice_per_crop():
     client = SequenceClient([
         turn(*DATA_TURN),
         turn(("request_user_approval", {"crop_prices": [{"crop": "potato", "choice": "web_search", "finding_id": "f9"}]})),
-        [text_block("I need a price.")],
+        [text_block("Which potato price should I use?")],  # a question: narration is held back (review 2 #1)
     ])
     state = start(client=client)
     assert state.status == "needs_user_input" and state.trace["approval"] is None

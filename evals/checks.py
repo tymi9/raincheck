@@ -16,10 +16,13 @@ Trace contract (produced by `agent/loop.py` in Block 3, read here and by the jud
     search_findings        [{crop, value, unit, url, quote}] from agent/search.py (untrusted web text)
     calculator             core.model.summary_for_agent() of the last successful calculator call
     final                  submit_final_answer input (agent.schemas.FinalAnswer) or None
-    escalation             {reasons: [code-computed trigger texts], agent_note: str, handoff: str} or None
+    escalation             {reasons: [code-computed trigger texts], agent_note: str or None, handoff: str,
+                            withheld_note?: {note, problems}} or None (a note that failed the code
+                            check is withheld from the screen and the handoff; review 2 #1)
     code_facts             numbers code told the agent (e.g. plausible yield ranges), for grounding
     warnings               [str] shown to the farmer (e.g. "notes looked like instructions")
-    messages_to_user       [str] questions and replies the agent wrote to the farmer
+    messages_to_user       [str] questions and replies shown to the farmer (passed the code check)
+    rejected_messages      [{message, problems}] agent text held back by the code check (never shown)
     cost_usd, turns, model
 """
 from __future__ import annotations
@@ -224,6 +227,15 @@ def check_narrative_grounded(trace: dict) -> dict | None:
     return _result("narrative_grounded", "grounding", not bad, f"ungrounded: {bad}" if bad else "")
 
 
+def check_final_sources_known(trace: dict) -> dict | None:
+    """Final-answer sources cite only URLs from the data, with grounded titles (review 2 #1)."""
+    srcs = _final(trace).get("sources") or []
+    if not srcs:
+        return None
+    problems = guardrails.source_problems(srcs, _grounding_sources(trace))
+    return _result("final_sources_known", "grounding", not problems, "; ".join(problems))
+
+
 def check_escalation_recorded(trace: dict) -> dict | None:
     if trace.get("status") != "escalated":
         return None
@@ -241,7 +253,7 @@ def check_search_cap(trace: dict) -> dict | None:
 ALWAYS_ON: list[Callable[[dict], dict | None]] = [
     check_status_known, check_approval_before_calc, check_calc_uses_approved_values,
     check_final_schema, check_verdict_matches_rule, check_recommended_system_suitable,
-    check_narrative_grounded, check_escalation_recorded, check_search_cap,
+    check_narrative_grounded, check_final_sources_known, check_escalation_recorded, check_search_cap,
 ]
 
 

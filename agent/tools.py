@@ -198,6 +198,7 @@ class RunContext:
     approved: dict = field(default_factory=dict)      # id -> [row dict]
     calc_full: dict | None = None
     consistency_failures: int = 0
+    message_failures: int = 0
 
     @property
     def crops(self) -> list[str]:
@@ -233,6 +234,15 @@ def _first_url(text: str) -> str | None:
     return None
 
 
+def _dataset_url(text: str) -> str | None:
+    """The Eurostat table a default was taken from (review 2 #1: a final answer may cite
+    the table of a default price, so the default row carries its URL)."""
+    for dataset in (prices.CROP_DATASET, prices.ENERGY_DATASET):
+        if dataset in str(text):
+            return prices.DATABROWSER.format(dataset=dataset)
+    return None
+
+
 def _row(id_: str, label: str, value: float, unit: str, status: str, source: str, url: str | None = None) -> dict:
     return Assumption(id=id_, label=label, value=float(value), unit=unit, status=status,
                       source=source, url=url).model_dump()
@@ -250,11 +260,23 @@ def escalation_now(ctx: RunContext, system: str | None = None) -> list[str]:
         consistency_failures=ctx.consistency_failures)
 
 
-def _escalate(ctx: RunContext, reasons: list[str], note: str | None) -> ToolOutcome:
+def escalate(ctx: RunContext, reasons: list[str], note: str | None) -> ToolOutcome:
+    """End the run with an expert handoff. The agent's note goes through
+    `guardrails.check_note` (review 2 #1): a note with a verdict word or an ungrounded
+    number is withheld from the screen and the handoff and kept as `withheld_note`."""
     ctx.trace["status"] = "escalated"
-    ctx.trace["escalation"] = {"reasons": reasons, "agent_note": note}
-    ctx.trace["escalation"]["handoff"] = guardrails.handoff_summary(ctx.trace, country=ctx.country)
+    esc = ctx.trace["escalation"] = {"reasons": reasons, "agent_note": None}
+    if note:  # checked after the reasons are set: the note may quote a trigger threshold
+        problems = guardrails.check_note(note, guardrails.grounding_sources(ctx.trace))
+        if problems:
+            esc["withheld_note"] = {"note": note, "problems": problems}
+        else:
+            esc["agent_note"] = note
+    esc["handoff"] = guardrails.handoff_summary(ctx.trace, country=ctx.country)
     return ToolOutcome({"ok": True, "status": "escalated"}, control="escalated")
+
+
+_escalate = escalate
 
 
 # ---------------------------------------------------------------- data tools
@@ -428,7 +450,7 @@ def build_assumptions(ctx: RunContext, choices: list[CropPriceChoice]) -> tuple[
         else:
             y = d["crop_prices_eur_t"][cc][crop]
             rows.append(_row(f"crop_price.{crop}", label, y["value"], "EUR/t", _default_status(y.get("status")),
-                             f"Default: {y['source']}", _first_url(y["source"])))
+                             f"Default: {y['source']}", _first_url(y["source"]) or _dataset_url(y["source"])))
     for crop, v in ctx.typical_yields.items():
         rows.append(_row(f"typical_yield.{crop}", f"Typical yield: {CROP_LABEL[crop]}", v, "t/ha",
                          "farmer_provided", "Farmer (form)"))
@@ -440,7 +462,8 @@ def build_assumptions(ctx: RunContext, choices: list[CropPriceChoice]) -> tuple[
     else:
         y = d["electricity_eur_kwh"][cc]
         rows.append(_row("electricity_price", "Electricity price", y["value"], "EUR/kWh",
-                         _default_status(y.get("status")), f"Default: {y['source']}"))
+                         _default_status(y.get("status")), f"Default: {y['source']}",
+                         _first_url(y["source"]) or _dataset_url(y["source"])))
     w = d["water_price_eur_m3"][cc].get(water)
     if w:
         rows.append(_row("water_price", "Water charge (without pumping energy)", w["value"], "EUR/m³",
