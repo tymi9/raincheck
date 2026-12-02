@@ -134,7 +134,19 @@ def test_injected_number_fails_grounding():
 def test_escalation_thresholds_count_as_grounded():
     t = good_trace()
     t["status"] = "escalated"
-    t["escalation"] = {"reasons": ["Investment above EUR 100,000"], "agent_note": "Capex is above EUR 100,000, so an expert should check."}
+    t["escalation"] = {"reasons": ["Investment above EUR 250,000"], "agent_note": "Capex is above EUR 250,000, so an expert should check."}
+    assert by_name(checks.run_checks(case(), t))["narrative_grounded"]["passed"]
+    t["escalation"]["reasons"] = ["No water source"]  # without the trigger the 250,000 is invented
+    assert not by_name(checks.run_checks(case(), t))["narrative_grounded"]["passed"]
+
+
+def test_approval_rows_ground_by_their_id():
+    t = good_trace()
+    t["approval"]["proposed"] = t["approval"]["final"] = [price_row(), {
+        "id": "fixed_capex", "label": "Well and pump", "value": 50_000, "unit": "EUR",
+        "status": "default_sourced", "source": "Fricke 2013"}]
+    t["calculator"]["inputs"]["fixed_capex_eur"] = 50_000
+    t["final"]["reasons"].append("The well and pump add EUR 50,000 of capex.")
     assert by_name(checks.run_checks(case(), t))["narrative_grounded"]["passed"]
 
 
@@ -360,3 +372,11 @@ def test_unmapped_approved_assumption_fails_instead_of_being_skipped():
     r = by_name(checks.run_checks(case(), trace_with(approved_row("pump_power_kw", 30.0, "kW"))))[
         "calc_uses_approved_values"]
     assert not r["passed"] and "pump_power_kw" in r["detail"]
+
+
+def test_low_price_scenario_wording_is_grounded():
+    assert CALC["inputs"]["low_price_drop_pct"] == 20
+    t = good_trace()
+    low = CALC["systems"][BEST]["scenarios"]["low_price"]["npv_eur"]
+    t["final"]["reasons"].append(f"With crop prices 20% lower, the NPV is still EUR {low:,.0f}.")
+    assert by_name(checks.run_checks(case(), t))["narrative_grounded"]["passed"]

@@ -136,12 +136,13 @@ def _grounding_sources(trace: dict) -> list[Any]:
     approval = trace.get("approval") or {}
     trigger_numbers = [n["value"] for r in _escalation(trace).get("reasons") or []
                        for n in guardrails.extract_numbers(r)]
+    rows = (approval.get("proposed") or []) + (approval.get("final") or [])
     return [
         trace.get("input") or {},
         trace.get("calculator") or {},
-        [a.get("value") for a in (approval.get("proposed") or []) + (approval.get("final") or [])],
+        [{a.get("id", ""): a.get("value")} for a in rows],  # keyed by id: field-aware grounding (#8)
         [c.get("result_summary") for c in trace.get("tool_calls") or [] if c.get("ok")],
-        trigger_numbers,
+        {"escalation_trigger": trigger_numbers},
     ]
 
 

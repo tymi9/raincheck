@@ -376,6 +376,7 @@ def simulate(inp: CalcInputs) -> dict:
             "discount_rate": eco.discount_rate,
             "om_rate": eco.om_rate,
             "low_price_factor": eco.low_price_factor,
+            "low_price_drop_pct": round((1 - eco.low_price_factor) * 100, 6),  # "prices 20% lower"
             "fixed_capex_eur": eco.fixed_capex,
             "capex_eur_ha": {s.key: s.capex_per_ha for s in inp.systems},
             "typical_yields_t_ha": dict(inp.typical_yields),
