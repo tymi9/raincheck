@@ -271,3 +271,46 @@ def test_projection_reference_preserves_gaps_in_observed_years(monkeypatch):
                               fetch=lambda *a, **k: {'ok': True, 'data': {}})
     assert r['reference_years'] == selected
     assert sum(ms[7][1] for ms in r['monthly'].values()) / 16 == pytest.approx(142.5, abs=0.1)
+
+
+@pytest.mark.parametrize('missing', ['future', 'july'])
+def test_projection_rejects_missing_future_evidence(monkeypatch, missing):
+    climate = flat_monthly(range(1995, 2051), 50.0, 100.0)
+    for y in range(2035, 2051):
+        if missing == 'future':
+            del climate[y]
+        else:
+            del climate[y][7]
+    monkeypatch.setattr(weather, '_model_monthly', lambda *args: (climate, 0))
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50.0, 100.0),
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    assert r['ok'] is False
+    assert 'coverage' in r['error']
+
+
+def test_projection_lists_only_models_with_both_periods(monkeypatch):
+    valid = flat_monthly(range(1995, 2051), 50.0, 100.0)
+    baseline_only = flat_monthly(range(1995, 2026), 50.0, 100.0)
+    monkeypatch.setattr(weather, '_model_monthly',
+                        lambda daily, model, lat: (valid if model == weather.CLIMATE_MODELS[0] else baseline_only, 0))
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50.0, 100.0),
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    assert r['ok']
+    assert r['models'] == [weather.CLIMATE_MODELS[0]]
+    assert r['excluded_models'] == sorted(weather.CLIMATE_MODELS[1:])
+
+
+def test_change_factors_does_not_invent_neutral_missing_month():
+    with pytest.raises(ValueError, match='coverage'):
+        weather.change_factors({'A': flat_monthly(range(1995, 2015), 50.0, 100.0)})
+
+
+@pytest.mark.parametrize('missing_years,ok', [([2050], True), ([2049, 2050], False), ([2011], False)])
+def test_projection_period_coverage_thresholds(monkeypatch, missing_years, ok):
+    climate = flat_monthly(range(1995, 2051), 50.0, 100.0)
+    for y in missing_years:
+        del climate[y]
+    monkeypatch.setattr(weather, '_model_monthly', lambda *args: (climate, 0))
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50.0, 100.0),
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    assert r['ok'] is ok

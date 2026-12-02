@@ -37,6 +37,7 @@ HEAVY_TIMEOUT_S = 30.0  # 30 years of daily ERA5 took 8.5 s in testing; 10 s was
 RATE_LIMIT_WAIT_S = 61.0  # Open-Meteo free tier: multi-decade requests trip a per-minute 429
 GRID_DEG = 0.1  # requests snap to 0.1 deg (ERA5 cells are 0.1-0.25 deg): nearby pins share the cache
 MIN_DAY_COVERAGE = 0.9
+MIN_FUTURE_YEAR_COVERAGE = 0.9  # at least 15 of 16 years for every calendar month
 
 Fetch = Callable[..., dict]
 Monthly = dict[int, dict[int, tuple[float, float]]]
@@ -278,13 +279,23 @@ def _climate_request(lat: float, lon: float, models: list[str], daily_vars: str,
     )
 
 
-def _period_means(monthly: Monthly, years: list[int]) -> dict[int, tuple[float, float]]:
+def _period_means(monthly: Monthly, years: list[int], min_coverage: float = 1.0) -> dict[int, tuple[float, float]]:
     out = {}
     for m in range(1, 13):
         vals = [monthly[y][m] for y in years if y in monthly and m in monthly[y]]
-        if len(vals) >= math.ceil(len(years) / 2):
+        if years and len(vals) >= math.ceil(len(years) * min_coverage):
             out[m] = (sum(v[0] for v in vals) / len(vals), sum(v[1] for v in vals) / len(vals))
     return out
+
+
+def _projection_periods(per_model: dict[str, Monthly], reference_years: list[int]) -> tuple[dict, dict]:
+    # Require all reference years to match the observed sample exactly. Future models
+    # may omit one year (some HighResMIP responses stop in 2049), but no month is invented.
+    base = {k: _period_means(v, reference_years) for k, v in per_model.items()}
+    fut = {k: _period_means(v, list(range(FUTURE[0], FUTURE[1] + 1)), MIN_FUTURE_YEAR_COVERAGE)
+           for k, v in per_model.items()}
+    usable = [k for k in per_model if len(base[k]) == 12 and len(fut[k]) == 12]
+    return {k: base[k] for k in usable}, {k: fut[k] for k in usable}
 
 
 def change_factors(per_model: dict[str, Monthly], *, reference_years: list[int] | None = None) -> dict[str, dict[int, float]]:
@@ -292,13 +303,11 @@ def change_factors(per_model: dict[str, Monthly], *, reference_years: list[int] 
     reference_years = reference_years if reference_years is not None else list(range(BASELINE[0], BASELINE[1] + 1))
     lo, hi = FACTOR_BOUNDS
     out = {"precip": {}, "et0": {}}
-    base = {k: _period_means(v, reference_years) for k, v in per_model.items()}
-    fut = {k: _period_means(v, list(range(FUTURE[0], FUTURE[1] + 1))) for k, v in per_model.items()}
+    base, fut = _projection_periods(per_model, reference_years)
+    if not base:
+        raise ValueError("insufficient CMIP6 reference/future coverage for all calendar months")
     for m in range(1, 13):
-        models = [k for k in per_model if m in base[k] and m in fut[k]]
-        if not models:
-            out["precip"][m] = out["et0"][m] = 1.0
-            continue
+        models = list(base)
         for idx, var in ((0, "precip"), (1, "et0")):
             b = sum(base[k][m][idx] for k in models) / len(models)
             f = sum(fut[k][m][idx] for k in models) / len(models)
@@ -338,12 +347,12 @@ def get_projection(lat: float, lon: float, historical: Monthly, *, fetch: Fetch 
             for key, values in (t["data"].get("daily") or {}).items():
                 if key != "time":
                     daily[key] = values
-    per_model, hargreaves_days = {}, 0
+    per_model, filled_by_model = {}, {}
     for model in CLIMATE_MODELS:
         monthly, filled = _model_monthly(daily, model, lat)
         if monthly:
             per_model[model] = monthly
-            hargreaves_days += filled
+            filled_by_model[model] = filled
     if not per_model:
         return {"ok": False, "error": "no CMIP6 model returned usable data"}
     if len(historical) < FUTURE[1] - FUTURE[0] + 1:
@@ -351,6 +360,11 @@ def get_projection(lat: float, lon: float, historical: Monthly, *, fetch: Fetch 
     reference_years = sorted(historical)[-(FUTURE[1] - FUTURE[0] + 1):]
     if reference_years[0] < BASELINE[0] or reference_years[-1] >= FUTURE[0]:
         return {"ok": False, "error": "historical reference years outside the climate reference window"}
+    usable, _ = _projection_periods(per_model, reference_years)
+    if not usable:
+        return {"ok": False, "error": "insufficient CMIP6 reference/future coverage for all calendar months"}
+    excluded = sorted(set(CLIMATE_MODELS) - set(usable))
+    per_model = {k: per_model[k] for k in usable}
     factors = change_factors(per_model, reference_years=reference_years)
     return {
         "ok": True,
@@ -358,7 +372,9 @@ def get_projection(lat: float, lon: float, historical: Monthly, *, fetch: Fetch 
         "change_factors": factors,
         "reference_years": reference_years,
         "models": sorted(per_model),
-        "hargreaves_days": hargreaves_days,
+        "excluded_models": excluded,
+        "coverage_policy": "all reference years and at least 90% of future years for every calendar month",
+        "hargreaves_days": sum(filled_by_model[k] for k in per_model),
         "method": (
             f"Delta method: mean of {len(per_model)} CMIP6 models, monthly change "
             f"{FUTURE[0]}-{FUTURE[1]} vs matching reference years "
