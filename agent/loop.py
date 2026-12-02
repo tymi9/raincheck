@@ -6,6 +6,10 @@
     state.status == "needs_user_input"   -> show the last message, then
     state = resume_with_reply(state, "Valencia city", confirm_yields=False)
 
+Each call takes an optional `on_step(trace)` callback, called after every model turn
+and tool call (the UI's live step log). It belongs to one call, is not stored on the
+state, and its errors are swallowed so a closed page never breaks a run.
+
 Statuses: rejected (invalid input, no model call) | awaiting_approval | needs_user_input
 | done | escalated | error. `state.trace` follows the contract in `evals/checks.py`.
 
@@ -21,7 +25,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from agent import prompts, tools
 from agent.tools import RunContext, Services
@@ -88,7 +92,8 @@ def _finish(state: RunState, status: str, error: str | None = None) -> RunState:
 
 
 def start_run(form: dict, *, client: Any = None, model: str = DEFAULT_MODEL, services: Services | None = None,
-              harness: dict | None = None, case_id: str | None = None, screen_notes_with_model: bool = True) -> RunState:
+              harness: dict | None = None, case_id: str | None = None, screen_notes_with_model: bool = True,
+              on_step: Callable[[dict], Any] | None = None) -> RunState:
     """Validate the form (no model call if it is rejected), screen the notes, run turns
     until the agent pauses, asks, finishes or escalates."""
     trace = new_trace(form, case_id=case_id, model=model)
@@ -117,10 +122,11 @@ def start_run(form: dict, *, client: Any = None, model: str = DEFAULT_MODEL, ser
         if screen["warning"]:
             trace["warnings"].append(screen["warning"])
     state.messages.append({"role": "user", "content": prompts.initial_message(ctx)})
-    return _advance(state)
+    return _advance(state, on_step)
 
 
-def resume_after_approval(state: RunState, approved: bool = True, edits: dict | None = None) -> RunState:
+def resume_after_approval(state: RunState, approved: bool = True, edits: dict | None = None,
+                          on_step: Callable[[dict], Any] | None = None) -> RunState:
     """Give the farmer's answer at the approval gate to the agent and continue."""
     if state.status != "awaiting_approval" or not state.pending_approval:
         raise ValueError(f"run is {state.status}, not awaiting approval")
@@ -129,10 +135,11 @@ def resume_after_approval(state: RunState, approved: bool = True, edits: dict | 
     results = state.pending_results + [_tool_result(tool_use_id, content)]
     state.pending_results, state.pending_approval = [], None
     state.messages.append({"role": "user", "content": results})
-    return _advance(state)
+    return _advance(state, on_step)
 
 
-def resume_with_reply(state: RunState, reply: str, *, confirm_yields: bool = False) -> RunState:
+def resume_with_reply(state: RunState, reply: str, *, confirm_yields: bool = False,
+                      on_step: Callable[[dict], Any] | None = None) -> RunState:
     """Give the farmer's reply to the agent's question and continue. `confirm_yields`
     is the UI's confirm button for a typical yield outside the plausible band."""
     if state.status != "needs_user_input":
@@ -145,10 +152,19 @@ def resume_with_reply(state: RunState, reply: str, *, confirm_yields: bool = Fal
         state.trace["warnings"].append(f"Typical yield confirmed by the farmer: {confirmed}.")
         text += f"\n\nCode: the farmer confirmed the typical yield ({confirmed}). Approval and the calculator are unlocked."
     state.messages.append({"role": "user", "content": text})
-    return _advance(state)
+    return _advance(state, on_step)
 
 
-def _advance(state: RunState) -> RunState:
+def _notify(on_step: Callable[[dict], Any] | None, trace: dict) -> None:
+    if on_step is None:
+        return
+    try:
+        on_step(trace)
+    except Exception:  # a UI problem must never break or misreport a run
+        pass
+
+
+def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> RunState:
     ctx, trace = state.ctx, state.trace
     trace["status"] = "running"
     while True:
@@ -165,6 +181,7 @@ def _advance(state: RunState) -> RunState:
         trace["cost_usd"] += cost
         content = list(response.content or [])
         state.messages.append({"role": "assistant", "content": response.content})
+        _notify(on_step, trace)
         stop = response.stop_reason
         if stop == "refusal":
             return _finish(state, "error", "the model refused to continue")
@@ -189,6 +206,7 @@ def _advance(state: RunState) -> RunState:
                 results.append(_tool_result(tu.id, {"ok": False, "error": "one approval request at a time"}, True))
                 continue
             outcome = tools.dispatch(ctx, tu.name, tu.input)
+            _notify(on_step, trace)
             if outcome.control == "pause":
                 pause = (tu.id, outcome.content["assumptions_id"])
             elif outcome.control in ("done", "escalated"):

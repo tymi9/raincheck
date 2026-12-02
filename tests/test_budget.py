@@ -223,3 +223,22 @@ def test_make_client_without_key_fails_clearly(tmp_path, monkeypatch):
     monkeypatch.delenv("RAINCHECK_ANTHROPIC_KEY")
     with pytest.raises(budget.MissingKey):
         budget.make_client(env_file=tmp_path / "missing.env")
+
+
+# ---------------------------------------------------------------- settings for the UI (Block 4)
+
+def test_setting_reads_the_env_file_and_conftest_keeps_the_real_one_out(tmp_path, monkeypatch):
+    from core import budget as b
+    assert b.setting("RAINCHECK_DEMO_PASSCODE") is None  # conftest: empty, real .env never loaded
+    env = tmp_path / "app.env"
+    env.write_text("RAINCHECK_DEMO_PASSCODE=from-file\n")
+    monkeypatch.delenv("RAINCHECK_DEMO_PASSCODE")
+    monkeypatch.setenv("RAINCHECK_ENV_FILE", str(env))
+    assert b.setting("RAINCHECK_DEMO_PASSCODE") == "from-file"
+
+
+def test_load_settings_keeps_an_explicit_cap(monkeypatch):
+    from core import budget as b
+    monkeypatch.setenv("BUDGET_CAP_USD", "1.00")
+    b.load_settings()
+    assert b.cap_usd() == 1.00

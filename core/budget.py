@@ -248,6 +248,28 @@ def _streamlit_secret(name: str) -> str | None:
     return str(value) if value is not None else None
 
 
+def _env_file() -> Path:
+    return Path(os.environ.get("RAINCHECK_ENV_FILE") or PROJECT_ROOT / ".env")
+
+
+def load_settings(env_file: Path | None = None) -> None:
+    """Load `.env` with python-dotenv (never printed; existing variables win) and, when
+    deployed, copy `BUDGET_CAP_USD` from Streamlit secrets so `cap_usd()` sees it."""
+    from dotenv import load_dotenv
+
+    load_dotenv(env_file if env_file is not None else _env_file())
+    if "BUDGET_CAP_USD" not in os.environ:
+        cap = _streamlit_secret("BUDGET_CAP_USD")
+        if cap:
+            os.environ["BUDGET_CAP_USD"] = cap
+
+
+def setting(name: str, env_file: Path | None = None) -> str | None:
+    """A setting from the environment (after `.env`) or Streamlit secrets; empty is None."""
+    load_settings(env_file)
+    return os.environ.get(name) or _streamlit_secret(name) or None
+
+
 def make_client(env_file: Path | None = None, **client_kwargs: Any) -> BudgetedClient:
     """The only supported way to get an Anthropic client in this project.
 
@@ -256,14 +278,8 @@ def make_client(env_file: Path | None = None, **client_kwargs: Any) -> BudgetedC
     up a key meant for Claude Code or Codex.
     """
     import anthropic
-    from dotenv import load_dotenv
 
-    load_dotenv(env_file if env_file is not None else PROJECT_ROOT / ".env")
-    if "BUDGET_CAP_USD" not in os.environ:
-        cap = _streamlit_secret("BUDGET_CAP_USD")
-        if cap:
-            os.environ["BUDGET_CAP_USD"] = cap
-    key = os.environ.get("RAINCHECK_ANTHROPIC_KEY") or _streamlit_secret("RAINCHECK_ANTHROPIC_KEY")
+    key = setting("RAINCHECK_ANTHROPIC_KEY", env_file)
     if not key:
         raise MissingKey(
             "RAINCHECK_ANTHROPIC_KEY is not set: add it to .env locally or to Streamlit secrets when deployed."

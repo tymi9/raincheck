@@ -9,4 +9,6 @@ def isolated_budget(tmp_path, monkeypatch):
     monkeypatch.delenv("BUDGET_CAP_USD", raising=False)
     monkeypatch.setenv("RAINCHECK_ANTHROPIC_KEY", "test-key-not-real")
     monkeypatch.setenv("RAINCHECK_CACHE_DIR", str(tmp_path / "http_cache"))
+    monkeypatch.setenv("RAINCHECK_ENV_FILE", str(tmp_path / "no.env"))  # the real .env never loads in tests
+    monkeypatch.setenv("RAINCHECK_DEMO_PASSCODE", "")  # empty = not configured (live mode off)
     return log
