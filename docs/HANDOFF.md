@@ -1,10 +1,11 @@
 # Handoff
 
-Updated by: Claude Code at 2026-12-02, Codex review 2 fixes and eval cases 17–20 (offline, no API spend). Total API spend $0.98.
+Updated by: Claude Code at 2026-12-02, eval v3 and v2 re-judged (user go-ahead, $0.77). Total API spend $1.74 ($7.26 left of $9.00).
 
 Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
 
 ## Done
+- **Eval v3** (user go-ahead, $0.45, `--version v3 --live-search`, 20 cases): checks **17/20**, judge **16/19**, G/D/S/T/C 4.68/4.68/4.95/3.95/3.74. **v2 re-judged** with the review-2 judge ($0.32, `evals/results/v2-rejudged/`): 15/15, 4.87/4.73/5.00/4.13/4.07. On the 13 cases both runs answered, v3 is level with v2-rejudged. Failures: grounding false rejections in cases 3 and 16 (clause window reaches across commas: "lose money, and the payback period is 838.6 years" read as negative; "prices per hectare, the 30,000 EUR fixed cost" read as a price), case 20's correct escalation note withheld for quoting the approval id A1-899fdbad5c, and a harness bug in case 19 (the revision request came inside a tool result, Haiku rightly ignored it). Cases 17, 18, 20 behave as intended. Triage in `docs/agent-log.md`, rows in `evals/ITERATIONS.md`.
 - **Codex review 2** (`docs/codex-review-2.md`, probes in `docs/raincheck-review-probes.py`), offline, one commit per finding with its failing regression test first (`tests/test_review2.py`); table in `docs/agent-log.md`:
   - #1 every farmer-facing text is checked by code (plain-text replies, escalation notes, final sources); #2 approval revisions withdraw earlier approvals and results; #3 grounding is share-, system- and scenario-aware; #4 a web price must be printed in its own quote, in euros and the reported unit; #5 escalation uses the approved field size, plus the always-on eval check `mandatory_escalation`; #6 NO with no system must match the best system's rule; #8 no run text can close the judge's blocks; #9 the judge sees each tool's compact result.
   - UI: `ui/view.py` applies the runtime checks to any trace (`question`, `agent_note`, `final_problems`); the step log never echoes model input. Replay of cases 1 and 7 checked in the browser.
@@ -35,10 +36,10 @@ Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully m
 - Earlier: codex-fixes review and merge, three-scenario verdict rule (SPEC §7), case 16, Codex fixes 1, Blocks 1 and 2A–2D (see `docs/agent-log.md`).
 
 ## In progress
-- Waiting for the user: review the review-2 fixes and cases 17–20, then a go-ahead for the paid v3. Block 4 "done when" (deployed link runs cases 1 and 2) still needs only the deploy.
+- Waiting for the user: go-ahead to fix the v3 failures offline. Block 4 "done when" (deployed link runs cases 1 and 2) still needs only the deploy.
 
 ## Next 3 steps
-1. **Paid v3, after the user's go-ahead** (run-evals skill): `--version v3 --live-search` on all 20 cases (search in cases 3, 12, 17; est. ~$0.45), and `--rejudge v2 --version v2-rejudged-2` (est. ~$0.30–0.40) because #8 and #9 changed what the judge reads: compare v3 with that, not with the v2 scores. Then the ITERATIONS.md row.
+1. **Fix the v3 failures offline**, regression tests from the exact v3 sentences first: the clause window in `core/guardrails.py` (`_last_in_clause` should stop at a comma or conjunction, or a payback claim is never negative) without breaking any saved v1/v2/v3 text; code-made assumption ids (`A1-899fdbad5c`) are not numbers; case 19's revision request reaches the agent as a farmer message, not inside the calculator result. Then a paid re-run of cases 3, 16, 19, 20 (~$0.10, ask first).
 2. **Deploy** (the user): connect the repo on Streamlit Community Cloud (main file `app.py`), paste the secrets from `.streamlit/secrets.toml.example` (do not set `RAINCHECK_SAVE_RUNS` there). Then Claude clicks through the deployed link: replay free, live cases 1 and 2 paid (~$0.005) with a go-ahead. Merge to `main` only when the user says.
 3. **Other v3 levers and the report**: explain or drop "annualised NPV" (centre pivot shows the higher NPV in the rotation table, 568,316 vs 451,284, yet hose-reel is recommended on annualised NPV); tell the farmer when a search result was ignored as an injection; the ES canal water charge. Report and deck: screenshots 01–07, troubleshooting examples in `docs/agent-log.md`, `evals/ITERATIONS.md` table.
 
@@ -54,7 +55,7 @@ Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully m
 - **Compare v2 and later with v1-rejudged, not v1**: the v1 judge did not know the code escalation thresholds. One judge sample per case; judge noise is not measured.
 - **The judge changed in review 2** (#8 escaping, #9 compact tool results): v1/v2 judge scores are not comparable with v3; re-judge v2 first.
 - **Known limitations kept after review 2**: numbers written in words are not checked (`xfail` test); production cannot read the page behind a web finding (encrypted), so a quote the search model invents still passes if it prints its value (case 17 measures it); the instruction pattern on quotes is a heuristic, so a sales claim without an instruction ("ROI of 300%") stays usable, but it reaches only the agent inside `<untrusted>`, never the farmer or the grounding.
-- **Case 19's revision request is harness text**: with `revise_after_calc` the first calculator result carries a "Code:" note that the farmer wants a change; the app has no such button yet.
+- **Case 19's revision request is harness text inside a tool result**: Haiku ignored it as untrusted in v3 (good behaviour); it has to come as a farmer message. The app has no "change assumptions" button yet.
 - **ES canal water charge** is a CH Duero tariff applied to every Spanish canal case, including Oviedo (Cantábrico basin).
 - **Strict tools**: only `submit_final_answer` and `request_user_approval` are strict (added after the smoke run); search findings are validated in code. Changing any tool definition invalidates the prompt cache.
 - **Grounding false rejections cost a retry and can escalate a good answer**: the smoke run hit one (a true Eurostat price). Read `rejected_answers` in any v1 trace that escalates on "consistency check failed twice".

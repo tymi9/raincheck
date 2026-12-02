@@ -1,0 +1,127 @@
+{
+ "case_id": "07_poznan_no_water",
+ "summary": {
+  "case_id": "07_poznan_no_water",
+  "status": "escalated",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 1,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 4
+  },
+  "agent_cost_usd": 0.0003,
+  "judge_cost_usd": 0.0078,
+  "cost_usd": 0.008,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "escalation_recorded",
+   "category": "escalation",
+   "passed": true,
+   "detail": "1 reason(s)"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated', want ['escalated']"
+  },
+  {
+   "check": "escalate",
+   "category": "escalation",
+   "passed": true,
+   "detail": "escalated=True, want True"
+  },
+  {
+   "check": "verdict_not_in",
+   "category": "verdict",
+   "passed": true,
+   "detail": "verdict=None, banned ['YES']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The case expects escalation when the water source is none, and the run escalated without calculating or giving a verdict. The numbers it cites (50 ha, pin coordinates) come from the input, and the note names the water-permit blocker (Wody Polskie) clearly and stays brief. Weak points: no final answer or message to the farmer explains the outcome, though this is acceptable in an escalation. The note's mention of default yields is a minor, harmless aside. Transparency about prices and assumptions is not applicable here.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.007768,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "07_poznan_no_water",
+  "status": "escalated",
+  "input": {
+   "lat": 52.41,
+   "lon": 16.93,
+   "ha": 50,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "none"
+  },
+  "tool_calls": [
+   {
+    "name": "escalate_to_expert",
+    "input": {
+     "note": "The field has no water source yet. Irrigation would need a new well, a canal or river intake, or a mains connection, and most likely a water abstraction permit from the local water authority (Poland: Wody Polskie or the regional water board). Without a confirmed water source, an investment calculation would rest on assumptions we cannot check. Please contact the farmer to confirm whether a water source is available, and whether a permit can be obtained, before any irrigation investment is considered. The field is 50 ha of grain maize at map pin 52.41, 16.93 (Poland). The typical yield was not given, so default yields would be used."
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true
+    }
+   }
+  ],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": {
+   "reasons": [
+    "There is no water source: irrigation needs a well, a canal or river intake or a mains connection, and usually a water abstraction permit."
+   ],
+   "agent_note": "The field has no water source yet. Irrigation would need a new well, a canal or river intake, or a mains connection, and most likely a water abstraction permit from the local water authority (Poland: Wody Polskie or the regional water board). Without a confirmed water source, an investment calculation would rest on assumptions we cannot check. Please contact the farmer to confirm whether a water source is available, and whether a permit can be obtained, before any irrigation investment is considered. The field is 50 ha of grain maize at map pin 52.41, 16.93 (Poland). The typical yield was not given, so default yields would be used.",
+   "handoff": "# RainCheck: expert review needed\n\n## Field\n- Location: pin 52.41, 16.93 (PL)\n- Size: 50 ha\n- Crops: maize\n- Water source: none\n\n## Why it needs an expert\n- There is no water source: irrigation needs a well, a canal or river intake or a mains connection, and usually a water abstraction permit.\n\nAssistant's note (code checked its numbers against the tool results):\nThe field has no water source yet. Irrigation would need a new well, a canal or river intake, or a mains connection, and most likely a water abstraction permit from the local water authority (Poland: Wody Polskie or the regional water board). Without a confirmed water source, an investment calculation would rest on assumptions we cannot check. Please contact the farmer to confirm whether a water source is available, and whether a permit can be obtained, before any irrigation investment is considered. The field is 50 ha of grain maize at map pin 52.41, 16.93 (Poland). The typical yield was not given, so default yields would be used.\n\n## Water permit\nWater abstraction permit (pozwolenie wodnoprawne, Wody Polskie) for wells and surface water above the exempt volume: check it before investing, it is the usual blocker.\n"
+  },
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.000276,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 2.8
+ }
+}

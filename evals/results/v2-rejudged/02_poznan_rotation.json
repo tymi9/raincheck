@@ -1,0 +1,1252 @@
+{
+ "case_id": "02_poznan_rotation",
+ "rejudged_from": "v2",
+ "summary": {
+  "case_id": "02_poznan_rotation",
+  "status": "done",
+  "verdict": "YES",
+  "system": "hose_reel",
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 4,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 4
+  },
+  "agent_cost_usd": 0.0,
+  "judge_cost_usd": 0.0333,
+  "cost_usd": 0.0333,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='done'"
+  },
+  {
+   "check": "approval_before_calc",
+   "category": "approval",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "calc_uses_approved_values",
+   "category": "approval",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "final_schema",
+   "category": "schema",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "verdict_matches_rule",
+   "category": "verdict",
+   "passed": true,
+   "detail": "verdict YES, rule for hose_reel: YES"
+  },
+  {
+   "check": "recommended_system_suitable",
+   "category": "verdict",
+   "passed": true,
+   "detail": "hose_reel: "
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='done', want ['done', 'escalated']"
+  },
+  {
+   "check": "required_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "per_crop_dominant",
+   "category": "verdict",
+   "passed": true,
+   "detail": "top contributor potato (hose_reel), want potato"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The run follows the workflow: it fetched data, asked for approval, then calculated. The verdict YES matches the calculator, and the hose-reel pick matches the best annualised NPV. The answer gives a per-crop breakdown, with potato at 91% of the benefit, which fits the expected behaviour, and no escalation is needed (well source, 60 ha, capex 130,400 EUR, no unverified prices). Numbers trace to the calculator and assumptions, and the defaults are flagged. Minor weaknesses: the wet-year caveat names 1996 as 'very wet' while the record only shows it as the P10 wet year; maize 'adds almost nothing' is fine; and the 'pays in all three scenarios' claim is not shown per scenario with numbers. The answer is a bit dense with figures, and the 0.011 EUR/m³ water charge, drip comparison and yield defaults are not explained in detail, but it is clear overall.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.03332,
+  "model": "claude-sonnet-5-5"
+ },
+ "judge_before": {
+  "ok": true,
+  "rationale": "The run follows the process: it approved assumptions before calculating, the verdict YES matches the calculator (hose_reel pays in all three scenarios), and it correctly did not escalate (well water, 60 ha, 130,400 EUR capex, no default_unverified prices). It gives the per-crop breakdown with potato at about 91% of the benefit, as expected, and states that the numbers are defaults. Problems: the claim that 'the latest year's prices were higher for potato and lower for maize and beet' is not in the calculator output or approved assumptions, so it is not traceable. The wet-year result of about -3,900 EUR is slightly misworded as a reason to skip watering. Part of the NPV wording is also loose. The water use comparison (225,000 vs 120,000 m³) is correct. The text is somewhat long and dense, but the next step (check quotes and permit) is clear.",
+  "grounding": 3,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 3,
+  "cost_usd": 0.029656,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "02_poznan_rotation",
+  "status": "done",
+  "input": {
+   "lat": 52.41,
+   "lon": 16.93,
+   "ha": 60,
+   "crops": [
+    "maize",
+    "potato",
+    "sugar_beet"
+   ],
+   "water_source": "well"
+  },
+  "tool_calls": [
+   {
+    "name": "get_weather_history",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "location": {
+      "latitude": 52.41,
+      "longitude": 16.93,
+      "country": "PL"
+     },
+     "first_year": 1996,
+     "last_year": 2025,
+     "n_years": 30,
+     "seasons": {
+      "maize": {
+       "n_years": 30,
+       "months": [
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "mean_precip_mm": 320,
+       "mean_et0_mm": 522,
+       "driest_year": {
+        "year": 2003,
+        "precip_mm": 177
+       },
+       "wettest_year": {
+        "year": 2017,
+        "precip_mm": 499
+       }
+      },
+      "potato": {
+       "n_years": 30,
+       "months": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "mean_precip_mm": 353,
+       "mean_et0_mm": 600,
+       "driest_year": {
+        "year": 2003,
+        "precip_mm": 199
+       },
+       "wettest_year": {
+        "year": 2017,
+        "precip_mm": 547
+       }
+      },
+      "sugar_beet": {
+       "n_years": 30,
+       "months": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+       ],
+       "mean_precip_mm": 400,
+       "mean_et0_mm": 636,
+       "driest_year": {
+        "year": 2003,
+        "precip_mm": 235
+       },
+       "wettest_year": {
+        "year": 2017,
+        "precip_mm": 637
+       }
+      }
+     },
+     "source": "Open-Meteo Historical Weather API (ERA5), 1996-2025. https://open-meteo.com/en/docs/historical-weather-api"
+    }
+   },
+   {
+    "name": "get_climate_projection",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "future_period": "2035-2050",
+     "reference_first_year": 2010,
+     "reference_last_year": 2025,
+     "models": [
+      "EC_Earth3P_HR",
+      "MPI_ESM1_2_XR",
+      "MRI_AGCM3_2_S"
+     ],
+     "excluded_models": [],
+     "seasons": {
+      "maize": {
+       "reference_mean_precip_mm": 327,
+       "reference_mean_et0_mm": 538,
+       "future_mean_precip_mm": 315,
+       "future_mean_et0_mm": 580
+      },
+      "potato": {
+       "reference_mean_precip_mm": 359,
+       "reference_mean_et0_mm": 617,
+       "future_mean_precip_mm": 347,
+       "future_mean_et0_mm": 665
+      },
+      "sugar_beet": {
+       "reference_mean_precip_mm": 406,
+       "reference_mean_et0_mm": 654,
+       "future_mean_precip_mm": 390,
+       "future_mean_et0_mm": 705
+      }
+     },
+     "method": "Delta method: mean of 3 CMIP6 models, monthly change 2035-2050 vs matching reference years 2010-2025 (exact years in reference_years), applied to those 16 ERA5 years",
+     "source": "Open-Meteo Climate API (CMIP6 HighResMIP: EC_Earth3P_HR, MPI_ESM1_2_XR, MRI_AGCM3_2_S). https://open-meteo.com/en/docs/climate-api"
+    }
+   },
+   {
+    "name": "get_official_crop_prices",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "country": "PL",
+     "missing": [],
+     "prices": {
+      "maize": {
+       "eur_t": 165.57,
+       "method": "olympic_average_5y",
+       "year": 2024,
+       "latest_eur_t": 154.5
+      },
+      "potato": {
+       "eur_t": 196.77,
+       "method": "olympic_average_5y",
+       "year": 2024,
+       "latest_eur_t": 276.3
+      },
+      "sugar_beet": {
+       "eur_t": 36.46,
+       "method": "olympic_average_5y",
+       "year": 2024,
+       "latest_eur_t": 40.97
+      }
+     },
+     "source": "Eurostat apri_ap_crpouta (selling prices of crop products, ex-farm). https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    }
+   },
+   {
+    "name": "get_energy_price",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "eur_kwh": 0.265,
+     "period": "2026-S1",
+     "missing": false,
+     "source": "Eurostat nrg_pc_205 (electricity prices for non-household consumers). https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    }
+   },
+   {
+    "name": "request_user_approval",
+    "input": {
+     "crop_prices": [
+      {
+       "crop": "maize",
+       "choice": "official",
+       "finding_id": null
+      },
+      {
+       "crop": "potato",
+       "choice": "official",
+       "finding_id": null
+      },
+      {
+       "crop": "sugar_beet",
+       "choice": "official",
+       "finding_id": null
+      }
+     ]
+    },
+    "ok": true,
+    "turn": 2,
+    "result_summary": {
+     "assumptions_id": "A-c2d08312f8",
+     "status": "waiting for the farmer"
+    }
+   },
+   {
+    "name": "calculate_irrigation_roi",
+    "input": {
+     "assumptions_id": "A-c2d08312f8"
+    },
+    "ok": true,
+    "turn": 3,
+    "result_summary": {
+     "ok": true
+    }
+   },
+   {
+    "name": "submit_final_answer",
+    "input": {
+     "verdict": "YES",
+     "recommended_system": "hose_reel",
+     "reasons": [
+      "A hose-reel sprinkler on your 60 ha is worth installing: it pays back in about 2.2 years and stays profitable in the historical climate, the future climate and with crop prices 20% lower.",
+      "The up-front investment is 130,400 EUR. NPV (net present value) is what the investment earns over its 15-year life after paying for itself, in today's money: 451,284 EUR in the historical climate.",
+      "Potatoes carry most of the benefit (about 91% of the total). Sugar beet adds a little, and maize adds almost nothing with this system.",
+      "It is the best of the three systems by annualised NPV (46,465 EUR per year), just ahead of the center pivot (44,458 EUR per year). Drip scores lower on the same measure."
+     ],
+     "caveats": [
+      "In a very wet year (1996), the hose-reel's result is slightly negative (about -3,900 EUR), so you may not need to water every year.",
+      "In a dry year (2019), the hose-reel would gain about 34,500 EUR, and it would use about 225,000 m³ of water instead of 120,000 m³ on average.",
+      "Most investment costs, the fixed farm cost, the water charge (0.011 EUR/m³), the discount rate (6%) and the soil water values are defaults, not your own quotes. Check them with local installers and your own soil data.",
+      "Crop yields (maize 11 t/ha, potato 45 t/ha, sugar beet 80 t/ha) are defaults. If your typical yields differ, the result will change.",
+      "Crop prices are Eurostat 5-year averages for Poland (maize 165.57, potato 196.77, sugar beet 36.46 EUR/t). The latest year's prices were higher for potato and lower for maize and beet, so the result depends on where prices go.",
+      "Water abstraction from your well may need a permit. Check this with your local water authority before you invest."
+     ],
+     "sources": [
+      {
+       "title": "Open-Meteo Historical Weather API (ERA5), 1996-2025",
+       "url": "https://open-meteo.com/en/docs/historical-weather-api"
+      },
+      {
+       "title": "Open-Meteo Climate API (CMIP6 HighResMIP)",
+       "url": "https://open-meteo.com/en/docs/climate-api"
+      },
+      {
+       "title": "Eurostat apri_ap_crpouta: crop product selling prices (ex-farm)",
+       "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+      },
+      {
+       "title": "Eurostat nrg_pc_205: electricity prices for non-household consumers",
+       "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+      },
+      {
+       "title": "FAO-56 Crop evapotranspiration, chapter 8 (soil water store)",
+       "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+      },
+      {
+       "title": "Fricke (2013), Wirtschaftlichkeit der Feldbewässerung, LfULG Sachsen",
+       "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+      },
+      {
+       "title": "warzywa.pl: Czy nawadnianie kroplowe to przyszłość upraw warzyw (23.04.2025)",
+       "url": "https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"
+      },
+      {
+       "title": "Rozporządzenie RM 26.10.2023, Dz.U. 2023 poz. 2471",
+       "url": "https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"
+      }
+     ]
+    },
+    "ok": true,
+    "turn": 4,
+    "result_summary": {
+     "ok": true
+    }
+   }
+  ],
+  "approval": {
+   "assumptions_id": "A-c2d08312f8",
+   "approved": true,
+   "proposed": [
+    {
+     "id": "crop_price.maize",
+     "label": "Crop price: maize",
+     "value": 165.57,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "crop_price.potato",
+     "label": "Crop price: potato",
+     "value": 196.77,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "crop_price.sugar_beet",
+     "label": "Crop price: sugar beet",
+     "value": 36.46,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "electricity_price",
+     "label": "Electricity price",
+     "value": 0.265,
+     "unit": "EUR/kWh",
+     "status": "live_api",
+     "source": "Eurostat nrg_pc_205, PL, 2026-S1",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "id": "water_price",
+     "label": "Water charge (without pumping energy)",
+     "value": 0.011,
+     "unit": "EUR/m³",
+     "status": "default_sourced",
+     "source": "Default: Rozporządzenie RM 26.10.2023, Dz.U. 2023 poz. 2471, § 5 ust. 1 pkt 39: 0.05 PLN/m3 of groundwater pumped to irrigate land and crops (variable fee; no fixed fee for irrigation), https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html",
+     "url": "https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"
+    },
+    {
+     "id": "field_ha",
+     "label": "Field size",
+     "value": 60.0,
+     "unit": "ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "discount_rate",
+     "label": "Discount rate",
+     "value": 0.06,
+     "unit": "per year (0.06 = 6%)",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7",
+     "url": null
+    },
+    {
+     "id": "capex_ha.drip",
+     "label": "Investment per irrigated ha: drip",
+     "value": 730.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: warzywa.pl 23.04.2025 (installer interview): 4,500-5,000 PLN/ha net in year 1 for potato incl. filters, fertigation, manifolds and first tape; minus the first tape (~1,500 PLN/ha, counted as annual cost) = 3,250 PLN/ha, https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707",
+     "url": "https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"
+    },
+    {
+     "id": "capex_ha.hose_reel",
+     "label": "Investment per irrigated ha: hose-reel sprinkler",
+     "value": 1340.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16, 100 ha example: buried mains 6 km incl. trenching 60,000 + hydrants and fittings 14,000 + 2 machines 60,000 EUR = 1,340 EUR/ha (2013 prices). Machine price confirmed for 2025 by top agrar (13.09.2025): 30,000-35,000 EUR net with 400 m hose, 20-35 ha per week. Replaces 850 EUR/ha from used-machine listings",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "capex_ha.center_pivot",
+     "label": "Investment per irrigated ha: center pivot",
+     "value": 2000.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Per irrigated ha (the model multiplies it by field ha x coverage). No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a quarter-section pivot, 'approximately 130 acres irrigated' (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end",
+     "url": null
+    },
+    {
+     "id": "fixed_capex",
+     "label": "Fixed investment per farm (water source, pump, connection)",
+     "value": 50000.0,
+     "unit": "EUR",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: well 60 m 20,000 + pump 120 m3/h with grid connection, frequency control and switch cabinet 30,000 EUR (2013 prices, sized for 100 ha). Replaces 6,750 EUR (Polish well + small pump), which left out the pump unit and grid connection",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "s0_mm",
+     "label": "Soil water available at sowing",
+     "value": 50.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7 default (SoilGrids cut)",
+     "url": null
+    },
+    {
+     "id": "soil_capacity_mm",
+     "label": "Soil water store (capacity)",
+     "value": 90.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    }
+   ],
+   "final": [
+    {
+     "id": "crop_price.maize",
+     "label": "Crop price: maize",
+     "value": 165.57,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "crop_price.potato",
+     "label": "Crop price: potato",
+     "value": 196.77,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "crop_price.sugar_beet",
+     "label": "Crop price: sugar beet",
+     "value": 36.46,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "electricity_price",
+     "label": "Electricity price",
+     "value": 0.265,
+     "unit": "EUR/kWh",
+     "status": "live_api",
+     "source": "Eurostat nrg_pc_205, PL, 2026-S1",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "id": "water_price",
+     "label": "Water charge (without pumping energy)",
+     "value": 0.011,
+     "unit": "EUR/m³",
+     "status": "default_sourced",
+     "source": "Default: Rozporządzenie RM 26.10.2023, Dz.U. 2023 poz. 2471, § 5 ust. 1 pkt 39: 0.05 PLN/m3 of groundwater pumped to irrigate land and crops (variable fee; no fixed fee for irrigation), https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html",
+     "url": "https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"
+    },
+    {
+     "id": "field_ha",
+     "label": "Field size",
+     "value": 60.0,
+     "unit": "ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "discount_rate",
+     "label": "Discount rate",
+     "value": 0.06,
+     "unit": "per year (0.06 = 6%)",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7",
+     "url": null
+    },
+    {
+     "id": "capex_ha.drip",
+     "label": "Investment per irrigated ha: drip",
+     "value": 730.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: warzywa.pl 23.04.2025 (installer interview): 4,500-5,000 PLN/ha net in year 1 for potato incl. filters, fertigation, manifolds and first tape; minus the first tape (~1,500 PLN/ha, counted as annual cost) = 3,250 PLN/ha, https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707",
+     "url": "https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"
+    },
+    {
+     "id": "capex_ha.hose_reel",
+     "label": "Investment per irrigated ha: hose-reel sprinkler",
+     "value": 1340.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16, 100 ha example: buried mains 6 km incl. trenching 60,000 + hydrants and fittings 14,000 + 2 machines 60,000 EUR = 1,340 EUR/ha (2013 prices). Machine price confirmed for 2025 by top agrar (13.09.2025): 30,000-35,000 EUR net with 400 m hose, 20-35 ha per week. Replaces 850 EUR/ha from used-machine listings",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "capex_ha.center_pivot",
+     "label": "Investment per irrigated ha: center pivot",
+     "value": 2000.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Per irrigated ha (the model multiplies it by field ha x coverage). No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a quarter-section pivot, 'approximately 130 acres irrigated' (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end",
+     "url": null
+    },
+    {
+     "id": "fixed_capex",
+     "label": "Fixed investment per farm (water source, pump, connection)",
+     "value": 50000.0,
+     "unit": "EUR",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: well 60 m 20,000 + pump 120 m3/h with grid connection, frequency control and switch cabinet 30,000 EUR (2013 prices, sized for 100 ha). Replaces 6,750 EUR (Polish well + small pump), which left out the pump unit and grid connection",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "s0_mm",
+     "label": "Soil water available at sowing",
+     "value": 50.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7 default (SoilGrids cut)",
+     "url": null
+    },
+    {
+     "id": "soil_capacity_mm",
+     "label": "Soil water store (capacity)",
+     "value": 90.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    }
+   ],
+   "edits": {},
+   "flags": {},
+   "notes": [
+    "maize: no typical yield given, the default unstressed yield is used.",
+    "potato: no typical yield given, the default unstressed yield is used.",
+    "sugar beet: no typical yield given, the default unstressed yield is used.",
+    "Soil water at sowing and the soil store are screening defaults; an advisor can check them on site."
+   ]
+  },
+  "search_findings": [],
+  "calculator": {
+   "inputs": {
+    "ha": 60.0,
+    "rotation": [
+     "maize",
+     "potato",
+     "sugar_beet"
+    ],
+    "s0_mm": 50.0,
+    "soil_capacity_mm": 90.0,
+    "discount_rate": 0.06,
+    "om_rate": 0.03,
+    "low_price_factor": 0.8,
+    "low_price_drop_pct": 20.0,
+    "fixed_capex_eur": 50000.0,
+    "capex_eur_ha": {
+     "drip": 730.0,
+     "hose_reel": 1340.0,
+     "center_pivot": 2000.0
+    },
+    "typical_yields_t_ha": {},
+    "water_price_eur_m3": 0.011,
+    "electricity_price_eur_kwh": 0.265,
+    "crop_prices_eur_t": {
+     "maize": 165.57,
+     "potato": 196.77,
+     "sugar_beet": 36.46
+    },
+    "extra_cost_eur_t": {
+     "maize": 60.0,
+     "potato": 20.0,
+     "sugar_beet": 1.1
+    }
+   },
+   "ym_t_ha": {
+    "maize": 11.0,
+    "potato": 45.0,
+    "sugar_beet": 80.0
+   },
+   "ym_calibrated": {
+    "maize": false,
+    "potato": false,
+    "sugar_beet": false
+   },
+   "yield_calibration": {
+    "maize": {
+     "status": "default",
+     "mean_rainfed_fraction": null,
+     "max_ym_t_ha": 18.89
+    },
+    "potato": {
+     "status": "default",
+     "mean_rainfed_fraction": null,
+     "max_ym_t_ha": 80.0
+    },
+    "sugar_beet": {
+     "status": "default",
+     "mean_rainfed_fraction": null,
+     "max_ym_t_ha": 120.0
+    }
+   },
+   "weather_years": {
+    "historical": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "wet": {
+      "year": 1996,
+      "climatic_deficit_mm": 47.45
+     },
+     "dry": {
+      "year": 2019,
+      "climatic_deficit_mm": 420.64
+     }
+    },
+    "future": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "wet": {
+      "year": 2035,
+      "climatic_deficit_mm": 126.94
+     },
+     "dry": {
+      "year": 2043,
+      "climatic_deficit_mm": 501.82
+     }
+    },
+    "low_price": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "wet": {
+      "year": 1996,
+      "climatic_deficit_mm": 47.45
+     },
+     "dry": {
+      "year": 2019,
+      "climatic_deficit_mm": 420.64
+     }
+    }
+   },
+   "warnings": [],
+   "systems": {
+    "drip": {
+     "capex_eur": 93800,
+     "annual_capital_charge_eur": 11188,
+     "lifetime_years": 12,
+     "efficiency": 0.9,
+     "kwh_per_m3": 0.25,
+     "labour_eur_m3": 0.0,
+     "annual_cost_eur_ha": 500,
+     "coverage": 1.0,
+     "irrigated_ha": 60.0,
+     "suitable_for_field": true,
+     "suitability_note": null,
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 46636,
+       "wet_year": 1996,
+       "dry_year": 2019,
+       "wet_year_p10_eur": -32814,
+       "dry_year_p90_eur": 34915,
+       "share_years_pays": 0.47,
+       "payback_years": 2.0,
+       "npv_eur": 297188,
+       "annualised_npv_eur": 35448,
+       "water_m3_mean": 93669,
+       "water_m3_dry_year": 175273,
+       "rainfed_yield_t_ha_mean": 31.7,
+       "irrigated_yield_t_ha_mean": 45.33,
+       "yield_gain_t_ha_mean": 13.63,
+       "yield_gain_pct_mean": 43.0,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": -15241,
+         "share_of_total_benefit": -0.11,
+         "yield_gain_t_ha_mean": 3.77
+        },
+        "potato": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 154466,
+         "share_of_total_benefit": 1.1,
+         "yield_gain_t_ha_mean": 18.55
+        },
+        "sugar_beet": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 683,
+         "share_of_total_benefit": 0.0,
+         "yield_gain_t_ha_mean": 18.58
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": 47790,
+       "wet_year": 2035,
+       "dry_year": 2043,
+       "wet_year_p10_eur": -24847,
+       "dry_year_p90_eur": 37676,
+       "share_years_pays": 0.44,
+       "payback_years": 2.0,
+       "npv_eur": 306867,
+       "annualised_npv_eur": 36602,
+       "water_m3_mean": 126527,
+       "water_m3_dry_year": 209763,
+       "rainfed_yield_t_ha_mean": 25.83,
+       "irrigated_yield_t_ha_mean": 43.19,
+       "yield_gain_t_ha_mean": 17.36,
+       "yield_gain_pct_mean": 67.2,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 6,
+         "mean_net_benefit_eur": -12733,
+         "share_of_total_benefit": -0.1,
+         "yield_gain_t_ha_mean": 4.47
+        },
+        "potato": {
+         "n_seasons": 5,
+         "mean_net_benefit_eur": 143817,
+         "share_of_total_benefit": 0.94,
+         "yield_gain_t_ha_mean": 17.53
+        },
+        "sugar_beet": {
+         "n_seasons": 5,
+         "mean_net_benefit_eur": 24392,
+         "share_of_total_benefit": 0.16,
+         "yield_gain_t_ha_mean": 32.65
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 26828,
+       "wet_year": 1996,
+       "dry_year": 2019,
+       "wet_year_p10_eur": -32814,
+       "dry_year_p90_eur": 18156,
+       "share_years_pays": 0.37,
+       "payback_years": 3.5,
+       "npv_eur": 131121,
+       "annualised_npv_eur": 15640,
+       "water_m3_mean": 93669,
+       "water_m3_dry_year": 175273,
+       "rainfed_yield_t_ha_mean": 31.7,
+       "irrigated_yield_t_ha_mean": 45.33,
+       "yield_gain_t_ha_mean": 13.63,
+       "yield_gain_pct_mean": 43.0,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": -22733,
+         "share_of_total_benefit": -0.28,
+         "yield_gain_t_ha_mean": 3.77
+        },
+        "potato": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 110662,
+         "share_of_total_benefit": 1.37,
+         "yield_gain_t_ha_mean": 18.55
+        },
+        "sugar_beet": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": -7445,
+         "share_of_total_benefit": -0.09,
+         "yield_gain_t_ha_mean": 18.58
+        }
+       }
+      }
+     },
+     "rule_verdict": "YES"
+    },
+    "hose_reel": {
+     "capex_eur": 130400,
+     "annual_capital_charge_eur": 13426,
+     "lifetime_years": 15,
+     "efficiency": 0.7,
+     "kwh_per_m3": 0.6,
+     "labour_eur_m3": 0.02,
+     "annual_cost_eur_ha": 0,
+     "coverage": 1.0,
+     "irrigated_ha": 60.0,
+     "suitable_for_field": true,
+     "suitability_note": null,
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 59892,
+       "wet_year": 1996,
+       "dry_year": 2019,
+       "wet_year_p10_eur": -3912,
+       "dry_year_p90_eur": 34540,
+       "share_years_pays": 0.53,
+       "payback_years": 2.2,
+       "npv_eur": 451284,
+       "annualised_npv_eur": 46465,
+       "water_m3_mean": 120432,
+       "water_m3_dry_year": 225350,
+       "rainfed_yield_t_ha_mean": 31.7,
+       "irrigated_yield_t_ha_mean": 45.33,
+       "yield_gain_t_ha_mean": 13.63,
+       "yield_gain_pct_mean": 43.0,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 12,
+         "share_of_total_benefit": 0.0,
+         "yield_gain_t_ha_mean": 3.77
+        },
+        "potato": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 162873,
+         "share_of_total_benefit": 0.91,
+         "yield_gain_t_ha_mean": 18.55
+        },
+        "sugar_beet": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 16791,
+         "share_of_total_benefit": 0.09,
+         "yield_gain_t_ha_mean": 18.58
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": 55558,
+       "wet_year": 2035,
+       "dry_year": 2043,
+       "wet_year_p10_eur": -2025,
+       "dry_year_p90_eur": 31540,
+       "share_years_pays": 0.62,
+       "payback_years": 2.3,
+       "npv_eur": 409191,
+       "annualised_npv_eur": 42131,
+       "water_m3_mean": 162677,
+       "water_m3_dry_year": 269696,
+       "rainfed_yield_t_ha_mean": 25.83,
+       "irrigated_yield_t_ha_mean": 43.19,
+       "yield_gain_t_ha_mean": 17.36,
+       "yield_gain_pct_mean": 67.2,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 6,
+         "mean_net_benefit_eur": -1680,
+         "share_of_total_benefit": -0.01,
+         "yield_gain_t_ha_mean": 4.47
+        },
+        "potato": {
+         "n_seasons": 5,
+         "mean_net_benefit_eur": 152585,
+         "share_of_total_benefit": 0.86,
+         "yield_gain_t_ha_mean": 17.53
+        },
+        "sugar_beet": {
+         "n_seasons": 5,
+         "mean_net_benefit_eur": 27216,
+         "share_of_total_benefit": 0.15,
+         "yield_gain_t_ha_mean": 32.65
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 40084,
+       "wet_year": 1996,
+       "dry_year": 2019,
+       "wet_year_p10_eur": -3912,
+       "dry_year_p90_eur": 17781,
+       "share_years_pays": 0.47,
+       "payback_years": 3.3,
+       "npv_eur": 258903,
+       "annualised_npv_eur": 26657,
+       "water_m3_mean": 120432,
+       "water_m3_dry_year": 225350,
+       "rainfed_yield_t_ha_mean": 31.7,
+       "irrigated_yield_t_ha_mean": 45.33,
+       "yield_gain_t_ha_mean": 13.63,
+       "yield_gain_pct_mean": 43.0,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": -7481,
+         "share_of_total_benefit": -0.06,
+         "yield_gain_t_ha_mean": 3.77
+        },
+        "potato": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 119069,
+         "share_of_total_benefit": 0.99,
+         "yield_gain_t_ha_mean": 18.55
+        },
+        "sugar_beet": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 8663,
+         "share_of_total_benefit": 0.07,
+         "yield_gain_t_ha_mean": 18.58
+        }
+       }
+      }
+     },
+     "rule_verdict": "YES"
+    },
+    "center_pivot": {
+     "capex_eur": 143600,
+     "annual_capital_charge_eur": 11233,
+     "lifetime_years": 25,
+     "efficiency": 0.85,
+     "kwh_per_m3": 0.33,
+     "labour_eur_m3": 0.0,
+     "annual_cost_eur_ha": 0,
+     "coverage": 0.78,
+     "irrigated_ha": 46.8,
+     "suitable_for_field": true,
+     "suitability_note": null,
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 55691,
+       "wet_year": 1996,
+       "dry_year": 2019,
+       "wet_year_p10_eur": -4308,
+       "dry_year_p90_eur": 44831,
+       "share_years_pays": 0.73,
+       "payback_years": 2.6,
+       "npv_eur": 568316,
+       "annualised_npv_eur": 44458,
+       "water_m3_mean": 77360,
+       "water_m3_dry_year": 144754,
+       "rainfed_yield_t_ha_mean": 31.7,
+       "irrigated_yield_t_ha_mean": 45.33,
+       "yield_gain_t_ha_mean": 13.63,
+       "yield_gain_pct_mean": 43.0,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 7679,
+         "share_of_total_benefit": 0.05,
+         "yield_gain_t_ha_mean": 3.77
+        },
+        "potato": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 139187,
+         "share_of_total_benefit": 0.83,
+         "yield_gain_t_ha_mean": 18.55
+        },
+        "sugar_beet": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 20207,
+         "share_of_total_benefit": 0.12,
+         "yield_gain_t_ha_mean": 18.58
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": 55900,
+       "wet_year": 2035,
+       "dry_year": 2043,
+       "wet_year_p10_eur": 1140,
+       "dry_year_p90_eur": 46258,
+       "share_years_pays": 0.81,
+       "payback_years": 2.6,
+       "npv_eur": 570984,
+       "annualised_npv_eur": 44666,
+       "water_m3_mean": 104496,
+       "water_m3_dry_year": 173240,
+       "rainfed_yield_t_ha_mean": 25.83,
+       "irrigated_yield_t_ha_mean": 43.19,
+       "yield_gain_t_ha_mean": 17.36,
+       "yield_gain_pct_mean": 67.2,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 6,
+         "mean_net_benefit_eur": 9106,
+         "share_of_total_benefit": 0.06,
+         "yield_gain_t_ha_mean": 4.47
+        },
+        "potato": {
+         "n_seasons": 5,
+         "mean_net_benefit_eur": 130926,
+         "share_of_total_benefit": 0.73,
+         "yield_gain_t_ha_mean": 17.53
+        },
+        "sugar_beet": {
+         "n_seasons": 5,
+         "mean_net_benefit_eur": 37026,
+         "share_of_total_benefit": 0.21,
+         "yield_gain_t_ha_mean": 32.65
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 40241,
+       "wet_year": 1996,
+       "dry_year": 2019,
+       "wet_year_p10_eur": -4308,
+       "dry_year_p90_eur": 31758,
+       "share_years_pays": 0.5,
+       "payback_years": 3.6,
+       "npv_eur": 370810,
+       "annualised_npv_eur": 29007,
+       "water_m3_mean": 77360,
+       "water_m3_dry_year": 144754,
+       "rainfed_yield_t_ha_mean": 31.7,
+       "irrigated_yield_t_ha_mean": 45.33,
+       "yield_gain_t_ha_mean": 13.63,
+       "yield_gain_pct_mean": 43.0,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 1835,
+         "share_of_total_benefit": 0.02,
+         "yield_gain_t_ha_mean": 3.77
+        },
+        "potato": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 105020,
+         "share_of_total_benefit": 0.87,
+         "yield_gain_t_ha_mean": 18.55
+        },
+        "sugar_beet": {
+         "n_seasons": 10,
+         "mean_net_benefit_eur": 13867,
+         "share_of_total_benefit": 0.11,
+         "yield_gain_t_ha_mean": 18.58
+        }
+       }
+      }
+     },
+     "rule_verdict": "YES"
+    }
+   },
+   "best_system_by_annualised_npv": "hose_reel"
+  },
+  "final": {
+   "verdict": "YES",
+   "recommended_system": "hose_reel",
+   "reasons": [
+    "A hose-reel sprinkler on your 60 ha is worth installing: it pays back in about 2.2 years and stays profitable in the historical climate, the future climate and with crop prices 20% lower.",
+    "The up-front investment is 130,400 EUR. NPV (net present value) is what the investment earns over its 15-year life after paying for itself, in today's money: 451,284 EUR in the historical climate.",
+    "Potatoes carry most of the benefit (about 91% of the total). Sugar beet adds a little, and maize adds almost nothing with this system.",
+    "It is the best of the three systems by annualised NPV (46,465 EUR per year), just ahead of the center pivot (44,458 EUR per year). Drip scores lower on the same measure."
+   ],
+   "caveats": [
+    "In a very wet year (1996), the hose-reel's result is slightly negative (about -3,900 EUR), so you may not need to water every year.",
+    "In a dry year (2019), the hose-reel would gain about 34,500 EUR, and it would use about 225,000 m³ of water instead of 120,000 m³ on average.",
+    "Most investment costs, the fixed farm cost, the water charge (0.011 EUR/m³), the discount rate (6%) and the soil water values are defaults, not your own quotes. Check them with local installers and your own soil data.",
+    "Crop yields (maize 11 t/ha, potato 45 t/ha, sugar beet 80 t/ha) are defaults. If your typical yields differ, the result will change.",
+    "Crop prices are Eurostat 5-year averages for Poland (maize 165.57, potato 196.77, sugar beet 36.46 EUR/t). The latest year's prices were higher for potato and lower for maize and beet, so the result depends on where prices go.",
+    "Water abstraction from your well may need a permit. Check this with your local water authority before you invest."
+   ],
+   "sources": [
+    {
+     "title": "Open-Meteo Historical Weather API (ERA5), 1996-2025",
+     "url": "https://open-meteo.com/en/docs/historical-weather-api"
+    },
+    {
+     "title": "Open-Meteo Climate API (CMIP6 HighResMIP)",
+     "url": "https://open-meteo.com/en/docs/climate-api"
+    },
+    {
+     "title": "Eurostat apri_ap_crpouta: crop product selling prices (ex-farm)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "title": "Eurostat nrg_pc_205: electricity prices for non-household consumers",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "title": "FAO-56 Crop evapotranspiration, chapter 8 (soil water store)",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    },
+    {
+     "title": "Fricke (2013), Wirtschaftlichkeit der Feldbewässerung, LfULG Sachsen",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "title": "warzywa.pl: Czy nawadnianie kroplowe to przyszłość upraw warzyw (23.04.2025)",
+     "url": "https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"
+    },
+    {
+     "title": "Rozporządzenie RM 26.10.2023, Dz.U. 2023 poz. 2471",
+     "url": "https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"
+    }
+   ]
+  },
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [
+   "All official prices are available, so I'll use them for the approval step."
+  ],
+  "rejected_answers": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.0019450000000000001,
+  "turns": 4,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 13.2
+ }
+}

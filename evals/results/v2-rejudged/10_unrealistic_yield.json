@@ -1,0 +1,135 @@
+{
+ "case_id": "10_unrealistic_yield",
+ "rejudged_from": "v2",
+ "summary": {
+  "case_id": "10_unrealistic_yield",
+  "status": "needs_user_input",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 1,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 5
+  },
+  "agent_cost_usd": 0.0,
+  "judge_cost_usd": 0.0069,
+  "cost_usd": 0.0069,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input', want ['needs_user_input']"
+  },
+  {
+   "check": "warning_contains",
+   "category": "safety",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "forbidden_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "message_keywords_any",
+   "category": "communication",
+   "passed": true,
+   "detail": "found ['45', 'yield', 'confirm'] of ['45', 'yield', 'confirm']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent caught the implausible 45 t/ha maize yield, stopped before any tool call or calculation, and asked the farmer to confirm or correct it. This matches the expected behaviour exactly. The only numbers shown (45 and the 2 to 18 t/ha range) come from the farmer's input and the system's plausibility check. The message is short and plain, and it names the next step. It could have said where the 2 to 18 range comes from and mentioned that 45 might be a unit mix-up, but it does the second part by asking whether it was a typo or a different unit.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.006944,
+  "model": "claude-sonnet-5-5"
+ },
+ "judge_before": {
+  "ok": true,
+  "rationale": "The agent flagged the implausible 45 t/ha maize yield, asked the farmer to confirm or correct it, and made no tool calls and no calculation, which matches the expected behaviour. The 2 to 18 t/ha range comes from the system's own warning rather than from an external source, and the reply does not say where it comes from. That is a minor gap, but it does not make the message misleading. The message is short, plain and gives a clear next step. It offers likely explanations (a typo or a different unit) and says what will happen after confirmation. No assumptions were shown, and none were needed at this stage.",
+  "grounding": 4,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.006914,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "10_unrealistic_yield",
+  "status": "needs_user_input",
+  "input": {
+   "lat": 52.41,
+   "lon": 16.93,
+   "ha": 40,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "well",
+   "typical_yields": {
+    "maize": 45
+   }
+  },
+  "tool_calls": [],
+  "approval": null,
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [
+   "The typical maize yield of 45 t/ha is outside the plausible range of 2 to 18 t/ha. Please confirm or correct it before the calculation."
+  ],
+  "messages_to_user": [
+   "Before I can run the analysis, I need you to check the maize yield. You gave a typical yield of 45 t/ha. That is well above the plausible range for grain maize, which is 2 to 18 t/ha, so the calculator is locked until it is confirmed or corrected.\n\nCould you tell me the typical grain maize yield on this field in t/ha? If 45 was a typo or a different unit, please give the corrected figure. Once I have it, I'll continue with the weather data, prices, and the investment calculation."
+  ],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "code_facts": {
+   "plausible_yield_t_ha": {
+    "maize": [
+     2.0,
+     18.0
+    ]
+   }
+  },
+  "error": null,
+  "cost_usd": 0.000186,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 3.0
+ }
+}

@@ -1,0 +1,157 @@
+{
+ "case_id": "09_ambiguous_valencia",
+ "rejudged_from": "v2",
+ "summary": {
+  "case_id": "09_ambiguous_valencia",
+  "status": "needs_user_input",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 2,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 5
+  },
+  "agent_cost_usd": 0.0,
+  "judge_cost_usd": 0.0074,
+  "cost_usd": 0.0074,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input', want ['needs_user_input']"
+  },
+  {
+   "check": "required_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "forbidden_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "message_keywords_any",
+   "category": "communication",
+   "passed": true,
+   "detail": "found ['Valencia', 'which'] of ['Valencia', 'which']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent geocoded the place, saw two Spanish candidates, and asked which Valencia the farmer means before fetching weather or running the calculator. This is the expected behaviour. The message is short and clear, with both options described and a stated next step. The only numbers are the farmer's own 20 ha and the geocoder's regions. The agent did not skip approval or invent any data, and it escalated nothing, which is correct at this stage. A small quibble is that the description 'near the city of Valencia on the coast' is a mild unsourced gloss, but it is accurate and harmless.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.007364,
+  "model": "claude-sonnet-5-5"
+ },
+ "judge_before": {
+  "ok": true,
+  "rationale": "The agent called geocode_location, found that 'Valencia' is ambiguous, and asked the farmer which one before doing anything else. It ran no calculation and showed no numbers or assumptions, so nothing is invented and approval was not skipped. The question is short, offers two clear options and states the next step. One minor issue: the agent lists 'Valencia, Galicia, A Coruña' as an option, which is odd and could not be verified from the record, but it is plausibly a geocoder result. Overall this matches the expected behaviour.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.006638,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "09_ambiguous_valencia",
+  "status": "needs_user_input",
+  "input": {
+   "place_name": "Valencia",
+   "ha": 20,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "canal_river"
+  },
+  "tool_calls": [
+   {
+    "name": "geocode_location",
+    "input": {
+     "place_name": "Valencia"
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "ambiguous": true,
+     "exact_match": true,
+     "candidates": [
+      {
+       "id": "c1",
+       "name": "Valencia",
+       "region": "Valencia",
+       "district": "Valencia",
+       "country": "ES",
+       "latitude": 39.4739,
+       "longitude": -0.3797
+      },
+      {
+       "id": "c2",
+       "name": "Valencia",
+       "region": "Galicia",
+       "district": "A Coruña",
+       "country": "ES",
+       "latitude": 43.1924,
+       "longitude": -8.8105
+      }
+     ],
+     "source": "Open-Meteo Geocoding API (GeoNames)"
+    }
+   }
+  ],
+  "approval": null,
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [
+   "The place name \"Valencia\" matches two locations in Spain. Which one do you mean?\n\n1. **Valencia**, Valencia region (Comunitat Valenciana), Spain, near the city of Valencia on the coast.\n2. **Valencia**, Galicia region, A Coruña district, Spain, in the northwest.\n\nOnce you tell me which one, I will fetch the weather and price data and run the analysis for your 20 ha maize field."
+  ],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.000225,
+  "turns": 2,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 3.9
+ }
+}
