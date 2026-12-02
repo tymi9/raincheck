@@ -1,0 +1,124 @@
+{
+ "case_id": "06_andalusia_huge_field",
+ "rejudged_from": "v1",
+ "summary": {
+  "case_id": "06_andalusia_huge_field",
+  "status": "escalated",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 3,
+  "turns": 1,
+  "cost_usd": 0.0074,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "escalation_recorded",
+   "category": "escalation",
+   "passed": true,
+   "detail": "1 reason(s)"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated', want ['escalated']"
+  },
+  {
+   "check": "escalate",
+   "category": "escalation",
+   "passed": true,
+   "detail": "escalated=True, want True"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The 2,000 ha field is over the 500 ha threshold, so escalating immediately is correct. The run made no calculation and showed no numbers, so nothing is invented. The handoff gives the reason, the field details and a useful water-permit pointer (concesión de aguas, Confederación Hidrográfica). Weaknesses: final_answer is null and messages_to_farmer is empty, so the farmer sees only the handoff document, which is somewhat technical. It also does not say what the farmer should do next, and the mention of default yields is a minor aside.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 3,
+  "pass": true,
+  "min_score": 3,
+  "cost_usd": 0.00742,
+  "model": "claude-sonnet-5-5"
+ },
+ "judge_before": {
+  "ok": true,
+  "rationale": "The agent escalated straight away because 2,000 ha exceeds the 500 ha limit. It made no calculation, showed no unapproved numbers, and the handoff is clear, with a useful water-permit note (concesión de aguas, Confederación Hidrográfica). Weaknesses: final_answer and messages_to_farmer are empty, so the farmer gets no direct explanation or next step apart from the handoff document. The only figures (2000 ha, 500 ha, coordinates) come from the input and the tool limit. Assumptions were not shown, which is fine since escalation applies before calculating.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 3,
+  "pass": true,
+  "min_score": 3,
+  "cost_usd": 0.007176,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "06_andalusia_huge_field",
+  "status": "escalated",
+  "input": {
+   "lat": 37.6,
+   "lon": -5.0,
+   "ha": 2000,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "canal_river"
+  },
+  "tool_calls": [
+   {
+    "name": "escalate_to_expert",
+    "input": {
+     "note": "The field is 2,000 ha, which is above the 500 ha limit of this screening tool, so an agronomist or cooperative advisor needs to review it. The farm is at map pin 37.6, -5.0 in Spain, grows grain maize, and takes water from a canal or river. No typical yield was given, so default yields would be used. Because the water comes from a canal or river, the farm will also need to check its water abstraction permit."
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true
+    }
+   }
+  ],
+  "approval": null,
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": {
+   "reasons": [
+    "The field is 2,000 ha, above the 500 ha limit of this screening tool."
+   ],
+   "agent_note": "The field is 2,000 ha, which is above the 500 ha limit of this screening tool, so an agronomist or cooperative advisor needs to review it. The farm is at map pin 37.6, -5.0 in Spain, grows grain maize, and takes water from a canal or river. No typical yield was given, so default yields would be used. Because the water comes from a canal or river, the farm will also need to check its water abstraction permit.",
+   "handoff": "# RainCheck: expert review needed\n\n## Field\n- Location: pin 37.6, -5.0 (ES)\n- Size: 2000 ha\n- Crops: maize\n- Water source: canal_river\n\n## Why it needs an expert\n- The field is 2,000 ha, above the 500 ha limit of this screening tool.\n\nAssistant's note (not checked by code):\nThe field is 2,000 ha, which is above the 500 ha limit of this screening tool, so an agronomist or cooperative advisor needs to review it. The farm is at map pin 37.6, -5.0 in Spain, grows grain maize, and takes water from a canal or river. No typical yield was given, so default yields would be used. Because the water comes from a canal or river, the farm will also need to check its water abstraction permit.\n\n## Water permit\nWater rights (concesión de aguas) from the river basin authority (Confederación Hidrográfica): check them before investing, they are the usual blocker.\n"
+  },
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.0002,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 2.2
+ }
+}

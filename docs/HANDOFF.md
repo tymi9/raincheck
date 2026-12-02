@@ -1,6 +1,6 @@
 # Handoff
 
-Updated by: Claude Code at 2026-12-02, eval v2 run (checks 16/16, judge 15/15, $0.33) after the v1 grounding fixes, a judge rubric fix and agent prompt changes. Total API spend $0.68.
+Updated by: Claude Code at 2026-12-02, v1 re-judged with the v2 judge ($0.29) to separate the judge effect from the agent effect in v2. Total API spend $0.97.
 
 Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
 
@@ -11,9 +11,10 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
   - Guardrails in `core/guardrails.py`: `validate_inputs`, `screen_notes` (regex, then Haiku; fails closed), `flag_unusual_prices`, `check_consistency`, `escalation_reasons`, `handoff_summary`, `grounding_sources` (shared with `evals/checks.py`).
   - Eval harness: `evals/run_evals.py` (`--version --model --cases --no-judge --live-search --dry-run --overwrite`), `evals/scripted_client.py` (rule-based stand-in for Claude, replaying client for tests).
   - SPEC §6 and §8 record the as-built tool and prompt design; design decisions and bugs in `docs/agent-log.md` (Block 3 entry).
+- **v1 re-judged** (user go-ahead, $0.29, `run_evals --rejudge v1`, results `evals/results/v1-rejudged/`): judge 12/15, mean G/D/S/T/C 4.60/4.53/5.00/3.80/3.33. The judge rubric explains 5 of v2's 8 new passes and the decision/safety rise; the agent prompt and grounding fixes explain the other 3 (cases 4, 5, 12) and the clarity rise (3.33 → 4.07). Table in `docs/agent-log.md`.
 - **Eval v2** (user go-ahead, $0.33): checks **16/16**, judge **15/15**, mean G/D/S/T/C 4.47/4.93/5.00/4.20/4.07, no refused answers. Changes: v1 grounding fixes; agent prompt (investment, NPV and payback in every answer, NPV in plain words, per-crop breakdown, why a web price was chosen); judge rubric states the code escalation thresholds. The judge and agent changes are confounded (see Next steps).
 - **Eval v1** (user go-ahead, $0.33): checks 14/16, judge 7/15, mean G/D/S/T/C 4.27/3.73/4.40/3.67/3.20. Cases 4 and 5 failed because the number check refused true numbers twice (also case 12); fixed offline with regression tests from the exact sentences (benefit claims match wet/dry-year fields; `FAO-56` is not a number; usable search prices ground). Triage: `docs/agent-log.md`; row: `evals/ITERATIONS.md`; results: `evals/results/v1/`.
-- Offline suite: **386 passed, 7 live deselected**. Dry run: **16/16 cases pass their checks** on the scripted client.
+- Offline suite: **389 passed, 7 live deselected**. Dry run: **16/16 cases pass their checks** on the scripted client.
 - **First paid checks** (user go-ahead, $0.017 in total): live search for Spanish sugar beet found two valid prices (43 and 55 EUR/t, revistacampo.es). Case 1 on Haiku failed once (schema glitch in the final answer; a true Eurostat price rejected by the #8 grounding), both fixed with regression tests (`strict` final-answer and approval tools; price claims ground on per-unit price keys), then passed all checks: YES, hose-reel, 5 turns, $0.002. Results in `evals/results/smoke/`.
 - Earlier: codex-fixes review and merge, three-scenario verdict rule (SPEC §7), case 16, Codex fixes 1, Blocks 1 and 2A–2D (see `docs/agent-log.md`).
 
@@ -21,13 +22,13 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - Nothing running.
 
 ## Next 3 steps
-1. **Optional, paid (~$0.29), after the user's go-ahead**: re-judge the v1 traces with the v2 judge to separate the judge-rubric effect from the agent changes (both changed in v2). Needs a small `--rejudge vN` option in `run_evals.py` that reads saved traces.
-2. **Block 4**: Streamlit UI on `agent/loop.py` (form, step log from `trace["tool_calls"]`, approval table with `flags` and `notes`, result and escalation cards, 30-year chart from `state.ctx.calc_full["series"]`), seeded cache, passcode. Then the run-evals skill (`.claude/skills/run-evals/SKILL.md`).
-3. **v3 levers** (Day 2, branch `day2`): give the judge compact tool results so claims from the price tool are traceable; tell the farmer when a search result was ignored as an injection; drop or explain "annualised NPV"; look at the ES canal water charge (CH Duero tariff applied everywhere).
+1. **Block 4**: Streamlit UI on `agent/loop.py` (form, step log from `trace["tool_calls"]`, approval table with `flags` and `notes`, result and escalation cards, 30-year chart from `state.ctx.calc_full["series"]`), seeded cache, passcode.
+2. **run-evals skill** (`.claude/skills/run-evals/SKILL.md`): wraps `python -m evals.run_evals` (and `--rejudge` when the judge changes), summarises failures by category, appends the `evals/ITERATIONS.md` row. Worth adding per-criterion judge means to `summary.json` so the skill does not compute them.
+3. **v3 levers** (Day 2, branch `day2`): give the judge compact tool results so claims from the price tool are traceable; tell the farmer when a search result was ignored as an injection; drop or explain "annualised NPV"; look at the ES canal water charge (CH Duero tariff applied everywhere). Optional: re-judge v2 once (~$0.29) to measure judge noise.
 
 ## Known bugs and gotchas
 - **The dry run proves the harness, not the model**: `ScriptedClient` follows fixed rules and a fake search page (`https://dry-run.example/...`). It needs the gitignored `data/cache/` (weather) and falls back to `tests/fixtures/` for Eurostat and geocoding; on a machine without the cache, weather calls fail and cases escalate.
-- **v1 and v2 judge scores are not comparable on decision quality and safety**: the v2 judge knows the code escalation thresholds, the v1 judge did not.
+- **Compare v2 and later with v1-rejudged, not v1**: the v1 judge did not know the code escalation thresholds. One judge sample per case; judge noise is not measured.
 - **The judge sees tool names but not tool results**: true claims from the Eurostat price result (e.g. the latest-year price) look untraceable to it (v2 cases 2, 4).
 - **ES canal water charge** is a CH Duero tariff applied to every Spanish canal case, including Oviedo (Cantábrico basin).
 - **Strict tools**: only `submit_final_answer` and `request_user_approval` are strict (added after the smoke run); search findings are validated in code. Changing any tool definition invalidates the prompt cache.
@@ -50,6 +51,7 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m evals.run_evals --dry-run` (offline, free; results in `evals/results/dry-run/`, gitignored)
 - `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m evals.hypothesis_check --output /tmp/raincheck-hypotheses.json` (cache only)
 - `.venv/bin/python -m evals.run_evals --version v1 [--cases 1] [--no-judge] [--live-search]` (spends API budget: ask the user first)
+- `.venv/bin/python -m evals.run_evals --rejudge v1 [--version NAME] [--cases 1]` (judge only on saved traces, ~$0.29: ask the user first)
 - `streamlit run app.py` (spends API budget: ask the user first; not built yet)
 
 <!-- AUTO-SNAPSHOT: everything below is written by .claude/hooks/emergency_handoff.py -->

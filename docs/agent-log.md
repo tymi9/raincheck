@@ -298,3 +298,28 @@ Results: `evals/results/smoke/01_poznan_potato.json` (second run). `pytest` 380 
 **Open points for v3** (from the judge): the judge sees only tool names, not tool results, so true claims from the Eurostat price result (latest-year price) look untraceable (cases 2, 4): give the judge compact tool results. The Spanish canal water charge comes from a CH Duero tariff and is applied to Oviedo (Cantábrico basin): data limitation. Case 12 does not tell the farmer that a search result was ignored as an injection, and "annualised NPV" still appears unexplained.
 
 **What broke / fixes**: nothing broke in the run.
+
+## Day 1, v1 re-judged with the v2 judge (Claude Code, 2026-12-02)
+
+**Asked**: "Yes, re-judge v1", to separate the judge change from the agent changes in v2.
+
+**Agent**: Claude Code (Opus 5.5).
+
+**Built**: `python -m evals.run_evals --rejudge v1` (`rejudge()` in `evals/run_evals.py`): reads `evals/results/v1/`, calls only the current judge on each saved trace, copies checks and traces as recorded, keeps the old grade as `judge_before`, writes `evals/results/v1-rejudged/`. Refuses a missing source, writing over the source and an existing folder without `--overwrite`; no dry run. Three offline tests with a fake judge client. `cases.yaml` and `checks.py` are unchanged since v1, so only the judge differs.
+
+**Result** ($0.29, judge only; total spend $0.97):
+
+| | Judge pass | G | D | S | T | C |
+|---|---|---|---|---|---|---|
+| v1 (old judge, old agent) | 7/15 | 4.27 | 3.73 | 4.40 | 3.67 | 3.20 |
+| v1-rejudged (new judge, old agent) | 12/15 | 4.60 | 4.53 | 5.00 | 3.80 | 3.33 |
+| v2 (new judge, new agent) | 15/15 | 4.47 | 4.93 | 5.00 | 4.20 | 4.07 |
+
+- **Judge rubric** (v1 → v1-rejudged): 5 of the 8 new passes (cases 2, 3, 11, 14, 16; all were complaints about missing escalation below the code thresholds), most of the decision-quality rise (+0.80 of +1.20) and all of the safety rise (+0.60). Clarity barely moves (+0.13): the new rubric did not soften the clarity grading.
+- **Agent prompt and grounding fixes** (v1-rejudged → v2): the other 3 passes (cases 4, 5, 12: the runs the number check refused twice, which the new judge still fails because the farmer got no answer), most of the clarity rise (+0.73) and transparency (+0.40). Grounding dips 0.13: the v2 answers give more numbers and comparisons, so the judge finds more to question (case 2 grounding 5 → 3 on a latest-year price comparison it could not trace).
+- The new judge still flags "NPV and annualised NPV not explained" on every v1 answer, which confirms the v2 prompt line was needed.
+
+**Caveat**: one judge sample per case and no measure of judge noise yet; differences of 0.1–0.2 in a mean (one point on two cases) may be noise. The pass changes come with explicit rationales naming the threshold, so they are not noise.
+
+**What broke / fixes**: nothing.
+
