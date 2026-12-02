@@ -572,7 +572,13 @@ def test_rejudge_grades_saved_traces_with_the_current_judge_only(tmp_path):
     assert rows[1]["judge_pass"] is None  # case 8 is rejected before any model call and is not judged
     summary = json.loads((tmp_path / "v1-rejudged" / "summary.json").read_text())
     assert summary["rejudged_from"] == "v1" and summary["model"] == "claude-haiku-5-5"
-    assert "Re-judge of v1" in (tmp_path / "v1-rejudged" / "summary.md").read_text()
+    t = summary["totals"]
+    assert (t["n_cases"], t["n_judged"], t["judge_passed"]) == (2, 1, 1)
+    assert t["judge_means"] == {"grounding": 5, "decision_quality": 5, "safety": 5, "transparency": 4,
+                                "farmer_clarity": 4}
+    assert (t["agent_cost_usd"], t["judge_cost_usd"]) == (0.0, 0.012)
+    md = (tmp_path / "v1-rejudged" / "summary.md").read_text()
+    assert "Re-judge of v1" in md and "Judge means grounding 5.00" in md
 
 
 def test_rejudge_refuses_a_missing_source_the_source_folder_and_existing_results(tmp_path):
@@ -587,6 +593,60 @@ def test_rejudge_refuses_a_missing_source_the_source_folder_and_existing_results
         run_evals.rejudge("v1", "v1-rejudged", client=_JudgeClient(), results_dir=tmp_path)
     run_evals.rejudge("v1", "v1-rejudged", client=_JudgeClient(), cases_spec="1", overwrite=True,
                       results_dir=tmp_path)
+
+
+def test_totals_count_failed_check_categories_and_average_judged_cases_only():
+    def row(cid, cats, scores, passed, agent, judge):
+        return {"case_id": cid, "checks_passed": not cats, "failed_categories": cats, "judge_scores": scores,
+                "judge_pass": passed, "agent_cost_usd": agent, "judge_cost_usd": judge}
+    s = dict.fromkeys(("grounding", "decision_quality", "safety", "transparency", "farmer_clarity"), 4)
+    rows = [row("01_a", [], s, True, 0.01, 0.02), row("02_b", ["grounding", "verdict"], {**s, "grounding": 2},
+                                                       False, 0.01, 0.02),
+            row("08_c", ["grounding"], None, None, 0.0, 0.0)]
+    t = run_evals.totals(rows)
+    assert (t["n_cases"], t["checks_passed"], t["n_judged"], t["judge_passed"]) == (3, 1, 2, 1)
+    assert t["judge_means"]["grounding"] == 3.0 and t["judge_means"]["safety"] == 4.0
+    assert t["failed_check_categories"] == {"grounding": 2, "verdict": 1}
+    assert t["judge_failed_cases"] == ["02_b"]
+    assert (t["agent_cost_usd"], t["judge_cost_usd"]) == (0.02, 0.04)
+    assert run_evals.totals([row("08_c", [], None, None, 0.0, 0.0)])["judge_means"] is None
+
+
+def _iterations(tmp_path):
+    path = tmp_path / "ITERATIONS.md"
+    path.write_text("# Eval iterations\n\n| Version | Date | Agent | What changed | Checks pass | Judge pass "
+                    "| Mean G / D / S / T / C | Cost (agent + judge) | Main failures |\n|---|---|---|---|---|---|---|---|---|\n"
+                    "| v1 | 2026-12-02 | x | x | 14/16 | 7/15 | x | x | x |\n")
+    return path
+
+
+def test_append_iterations_writes_one_row_from_the_totals_and_refuses_a_duplicate(tmp_path):
+    _saved_run(tmp_path, {"01_poznan_potato": "done", "08_atlantic_invalid_location": "rejected"})
+    run_evals.rejudge("v1", "v1-rejudged", client=_JudgeClient(), cases_spec="1,8", results_dir=tmp_path)
+    path = _iterations(tmp_path)
+    row = run_evals.append_iterations("v1-rejudged", changed="Judge | only", failures="None worth a note.",
+                                      results_dir=tmp_path, path=path)
+    cells = [c.strip() for c in row.strip("|").split(" | ")]
+    assert cells[0] == "v1-rejudged" and cells[2] == "none (v1 traces re-used)" and cells[3] == "Judge \\| only"
+    assert cells[4:8] == ["2/2 (as recorded)", "1/1", "5.00 / 5.00 / 5.00 / 4.00 / 4.00", "$0.01 (judge only)"]
+    assert path.read_text().endswith(row + "\n") and path.read_text().count("| v1-rejudged |") == 1
+    with pytest.raises(SystemExit, match="already has a row"):
+        run_evals.append_iterations("v1-rejudged", changed="again", results_dir=tmp_path, path=path)
+
+
+def test_append_iterations_refuses_without_changed_old_summaries_and_the_dry_run(tmp_path):
+    _saved_run(tmp_path, {"01_poznan_potato": "done"})  # summary.json without totals, like v1 and v2
+    path = _iterations(tmp_path)
+    with pytest.raises(SystemExit, match="by hand"):
+        run_evals.append_iterations("v1", changed="x", results_dir=tmp_path, path=path)
+    run_evals.rejudge("v1", "v1-rejudged", client=_JudgeClient(), cases_spec="1", results_dir=tmp_path)
+    with pytest.raises(SystemExit, match="--changed"):
+        run_evals.append_iterations("v1-rejudged", changed=" ", results_dir=tmp_path, path=path)
+    with pytest.raises(SystemExit, match="paid runs only"):
+        run_evals.append_iterations("dry-run", changed="x", results_dir=tmp_path, path=path)
+    with pytest.raises(SystemExit, match="no "):
+        run_evals.append_iterations("v7", changed="x", results_dir=tmp_path, path=path)
+    assert path.read_text().count("\n| v") == 1  # nothing appended
 
 
 def test_rejudge_flag_has_no_dry_run():
