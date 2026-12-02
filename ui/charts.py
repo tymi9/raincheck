@@ -30,18 +30,19 @@ def net_benefit_chart(series: dict, calc: dict, system: str, scenario: str = "hi
         pts = [y for y in yearly if y["crop"] == crop]
         fig.add_bar(
             x=[p["year"] for p in pts], y=[p["net_benefit_eur"] for p in pts], name=CROP_NAMES[crop],
+            width=0.8,  # one season wide: in a rotation each crop's own bars are years apart
             marker={"color": CROP_COLORS[crop], "cornerradius": 4, "line": {"width": 0}},
             hovertemplate=f"{CROP_NAMES[crop]}, %{{x}}<br>Net benefit EUR %{{y:,.0f}}<extra></extra>",
         )
-    fig.add_hline(y=charge, line={"dash": "dash", "color": TEXT_SECONDARY, "width": 2},
-                  annotation={"text": f"Yearly cost of the {SYSTEM_NAMES.get(system, system).lower()}: "
-                                      f"EUR {charge:,.0f}",
-                              "font": {"color": TEXT_SECONDARY, "size": 12}, "xanchor": "left", "x": 0},
-                  annotation_position="top left")
+    years = [y["year"] for y in yearly]
+    fig.add_scatter(  # a legend entry instead of a text label that would sit on the bars
+        x=[min(years) - 0.5, max(years) + 0.5], y=[charge, charge], mode="lines",
+        name=f"Yearly cost of the {SYSTEM_NAMES.get(system, system).lower()} (EUR {charge:,.0f})",
+        line={"dash": "dash", "color": TEXT_SECONDARY, "width": 2}, hoverinfo="skip")
     fig.add_hline(y=0, line={"color": TEXT_SECONDARY, "width": 1})
     fig.update_layout(
         barmode="overlay", bargap=0.2, height=380, margin={"l": 10, "r": 10, "t": 30, "b": 10},
-        showlegend=len(crops) > 1, legend={"orientation": "h", "y": 1.08, "x": 0, "title": None},
+        showlegend=True, legend={"orientation": "h", "y": 1.12, "x": 0, "title": None},
         plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
         yaxis={"title": "Net benefit per season (EUR)", "tickformat": ",.0f", "gridcolor": GRID, "zeroline": False},
         xaxis={"title": None, "showgrid": False, "dtick": 2},

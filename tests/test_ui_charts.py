@@ -24,15 +24,16 @@ def test_one_bar_per_season_coloured_by_crop_with_the_capital_charge_line():
     assert sum(len(t.x) for t in bars(fig)) == 30
     assert [t.name for t in bars(fig)] == ["Maize", "Potato", "Sugar beet"]
     assert [t.marker.color for t in bars(fig)] == [charts.CROP_COLORS[c] for c in ROTATION]
-    lines = [s for s in fig.layout.shapes if s.line.dash == "dash"]
-    assert len(lines) == 1 and lines[0].y0 == CALC2["systems"]["hose_reel"]["annual_capital_charge_eur"]
-    assert fig.layout.showlegend is True
+    assert {t.width for t in bars(fig)} == {0.8}  # rotation bars must not widen to the gap between seasons
+    lines = [t for t in fig.data if t.type == "scatter"]
+    charge = CALC2["systems"]["hose_reel"]["annual_capital_charge_eur"]
+    assert len(lines) == 1 and set(lines[0].y) == {charge} and lines[0].line.dash == "dash"
+    assert f"{charge:,.0f}" in lines[0].name and fig.layout.showlegend is True
 
 
-def test_single_crop_has_no_legend_and_keeps_its_colour():
+def test_single_crop_keeps_its_colour():
     fig = charts.net_benefit_chart(fake_series(["potato"]), CALC1, "hose_reel", "future")
     assert len(bars(fig)) == 1 and bars(fig)[0].marker.color == charts.CROP_COLORS["potato"]
-    assert fig.layout.showlegend is False
 
 
 def test_captions_explain_each_scenario():

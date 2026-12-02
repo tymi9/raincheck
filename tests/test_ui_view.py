@@ -64,7 +64,7 @@ def test_scenario_table_has_every_system_and_scenario_from_the_calculator():
     names = view.scenario_names(T2["calculator"])
     assert names["low_price"] == "Crop prices 20% lower" and names["historical"].endswith("(1996–2025)")
     reel = next(r for r in rows if r["System"] == "Hose-reel sprinkler")
-    assert reel[f"NPV: {names['future']} (EUR)"] == T2["calculator"]["systems"]["hose_reel"]["scenarios"]["future"]["npv_eur"]
+    assert reel["NPV, future climate (EUR)"] == T2["calculator"]["systems"]["hose_reel"]["scenarios"]["future"]["npv_eur"]
 
 
 def test_per_crop_table_only_for_rotations():

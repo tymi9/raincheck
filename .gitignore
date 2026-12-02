@@ -19,3 +19,6 @@ data/cache/
 
 # eval dry runs (offline, scripted client)
 evals/results/dry-run/
+
+# Playwright MCP page snapshots (scratch)
+.playwright-mcp/

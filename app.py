@@ -302,8 +302,10 @@ def approval_table(trace: dict, *, editable: bool) -> None:
 
 def scenario_section(trace: dict) -> None:
     calc = trace["calculator"]
-    st.markdown("**All systems in all three scenarios** (NPV: what the system earns over its life after paying "
-                "for itself, in today's money)")
+    names = view.scenario_names(calc)
+    st.markdown("**All systems in all three scenarios**: " + "; ".join(names.values()) + ". NPV is what the "
+                "system earns over its life after paying for itself, in today's money; payback is in the "
+                "historical climate.")
     money = st.column_config.NumberColumn(format="localized")
     table = pd.DataFrame(view.scenario_table(calc))
     st.dataframe(table, hide_index=True,
@@ -320,13 +322,15 @@ def result_screen(trace: dict, series: dict | None) -> None:
                        else f" · Best of the three systems: {h['system_name']}")
     box(f"**{final['verdict']}**: {view.VERDICT_TEXT[final['verdict']]}{system_line}", icon=icon)
     if h:
-        m = st.columns(5)
+        m = st.columns(3)
         m[0].metric("Up-front investment", view.eur(h["capex_eur"]))
         m[1].metric(f"NPV, {h['first_year']}–{h['last_year']} climate", view.eur(h["npv_eur"]))
         m[2].metric("Payback", view.payback_text(h["payback_years"], h["lifetime_years"]))
-        m[3].metric("Water per year (average)", f"{h['water_m3_mean']:,.0f} m³")
-        gain = f"{h['yield_gain_t_ha']:g} t/ha" + (f" (+{h['yield_gain_pct']:g}%)" if h["yield_gain_pct"] else "")
-        m[4].metric("Yield gain", gain)
+        m = st.columns(3)
+        m[0].metric("Water per year (average)", f"{h['water_m3_mean']:,.0f} m³")
+        m[1].metric("Water in a dry year", f"{h['water_m3_dry_year']:,.0f} m³")
+        m[2].metric("Yield gain", f"{h['yield_gain_t_ha']:g} t/ha",
+                    delta=f"+{h['yield_gain_pct']:g}%" if h["yield_gain_pct"] else None)
     st.markdown("#### Why")
     for r in final["reasons"]:
         agent_text(r, trace, checked=True)
@@ -458,8 +462,10 @@ def main() -> None:
         runs = demo_runs.load_demo_runs()
         choice = st.selectbox("Saved run", range(len(runs)), format_func=lambda i: runs[i]["label"], key="replay")
         run = runs[choice]
-        st.info(f"A saved real run of the assistant ({run['model']}, from `{run['source']}`), with the farmer's "
-                "approval given as proposed. Replaying it makes no API call.")
+        approved = (run["trace"].get("approval") or {}).get("approved")
+        st.info(f"A saved real run of the assistant ({run['model']}, from `{run['source']}`)"
+                + (", with the assumptions approved as proposed" if approved else "")
+                + ". Replaying it makes no API call.")
         render_run(run["trace"], run["series"], live=False)
     elif not access.live_configured() or not SS.unlocked:
         st.info("Live analysis needs the passcode (sidebar). Meanwhile, replay a saved run.")

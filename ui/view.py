@@ -158,15 +158,18 @@ def scenario_names(calc: dict) -> dict[str, str]:
     }
 
 
+SHORT_SCENARIO = {"historical": "historical climate", "future": "future climate", "low_price": "lower prices"}
+
+
 def scenario_table(calc: dict) -> list[dict]:
-    names = scenario_names(calc)
+    """Short column names; the page explains the scenarios (`scenario_names`) above it."""
     rows = []
     for key, s in calc["systems"].items():
         sc = s["scenarios"]
         rows.append({"System": SYSTEM_NAMES.get(key, key), "Up-front cost (EUR)": s["capex_eur"],
-                     **{f"NPV: {names[n]} (EUR)": sc[n]["npv_eur"] for n in SCENARIOS},
-                     "Payback, historical (years)": sc["historical"]["payback_years"],
-                     "Life (years)": s["lifetime_years"], "Verdict by rule": s["rule_verdict"],
+                     **{f"NPV, {SHORT_SCENARIO[n]} (EUR)": sc[n]["npv_eur"] for n in SCENARIOS},
+                     "Payback (years)": sc["historical"]["payback_years"],
+                     "Life (years)": s["lifetime_years"], "Verdict": s["rule_verdict"],
                      "Fits the field": "yes" if s["suitable_for_field"] else (s.get("suitability_note") or "no")})
     return rows
 
