@@ -43,11 +43,11 @@ A. Core maths
 - [x] `tests/test_model.py` `(cx)`: Peff both branches + continuity at 250 mm; ETc hand calc; loss clamp; I_net = 0 in a wet season; rotation year→crop; calibration; NPV vs hand annuity; payback = ∞ when benefit ≤ 0; verdict truth table; low_price = 0.8×; drier → bigger benefit; crop shares sum to 1 *(+ `tests/test_crops.py`)*
 
 B. Data clients `(cx)`
-- [ ] `core/http.py`: `fetch_json(url, params)` with 10 s timeout, 1 retry, gzip disk cache in `data/cache/` (gitignored), `{"ok": False, "error"}` on failure, fault injection hook
-- [ ] `core/weather.py`: `geocode(name)` (PL/ES candidates), `country_for_point(lat, lon)`, `get_history(lat, lon)` (30 full years, monthly), `get_projection(lat, lon)` (delta method), `hargreaves_et0()`, `summary_for_agent()`
-- [ ] `core/prices.py`: `parse_jsonstat()`, `get_crop_prices(country, crops)` (`apri_ap_crpouta`, unit conversion to EUR/t), `get_electricity_price(country)` (`nrg_pc_205`, non-household, excl. VAT)
-- [ ] `tests/test_weather.py`, `tests/test_prices.py` on recorded fixtures; `pytest -m live` smoke tests against the free APIs (Poznań, Valladolid; ES returns no crop price)
-- Explore with the Open-Meteo MCP while building (logged for the report)
+- [x] `core/http.py`: `fetch_json(url, params)` with 10 s timeout, 1 retry, gzip disk cache in `data/cache/` (gitignored), `{"ok": False, "error"}` on failure, fault injection hook *(+ 429 wait for Open-Meteo; fault injection moves to tool dispatch in Block 3)*
+- [x] `core/weather.py`: `geocode(name)` (PL/ES candidates), `country_for_point(lat, lon)`, `get_history(lat, lon)` (30 full years, monthly), `get_projection(lat, lon)` (delta method), `hargreaves_et0()`, `summary_for_agent()` *(border polygons instead of boxes; coordinates snapped to 0.1°)*
+- [x] `core/prices.py`: `parse_jsonstat()`, `get_crop_prices(country, crops)` (`apri_ap_crpouta`, unit conversion to EUR/t), `get_electricity_price(country)` (`nrg_pc_205`, non-household, excl. VAT) *(Spain has Eurostat crop prices: see SPEC section 6 note)*
+- [x] `tests/test_weather.py`, `tests/test_prices.py` on recorded fixtures; `pytest -m live` smoke tests against the free APIs (Poznań, Valladolid; ES returns no crop price) *(+ `tests/test_http.py`; live: `tests/test_live_data.py`, 7 passing)*
+- [x] Explore with the Open-Meteo MCP while building (logged for the report)
 
 C. Evals
 - [ ] `evals/cases.yaml`: 15 cases with `input`, `expect` (verdicts, escalate, required tools, price source, forbidden strings) and `harness` (auto-approve, approval edits, fail_tools, poison_search, scripted user replies)

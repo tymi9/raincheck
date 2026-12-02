@@ -9,13 +9,13 @@ crop_prices_eur_t:
     potato:     {value: 276.3, source: "Eurostat apri_ap_crpouta, PL, 2024, code 05120000 (27.63 EUR/100 kg)", status: sourced}
     sugar_beet: {value: 40.97, source: "Eurostat apri_ap_crpouta, PL, 2024, code 02400000", status: sourced}
   ES:
-    maize:      {value: 220.0, source: research, status: research}
-    potato:     {value: 250.0, source: research, status: research}
-    sugar_beet: {value: 45.0,  source: research, status: research}
+    maize:      {value: 226.4, source: "Eurostat apri_ap_crpouta, ES, 2024, code 01500000 (22.64 EUR/100 kg), fetched 2026-12-02", status: sourced}
+    potato:     {value: 453.0, source: "Eurostat apri_ap_crpouta, ES, 2024, code 05120000 (45.30 EUR/100 kg), fetched 2026-12-02", status: sourced}
+    sugar_beet: {value: 56.4,  source: "Eurostat apri_ap_crpouta, ES, 2024 (provisional), code 02400000, fetched 2026-12-02", status: sourced}
 
 electricity_eur_kwh:   # non-household, excl. VAT; live value from Eurostat nrg_pc_205 replaces this
-  PL: {value: 0.17, source: research, status: research}
-  ES: {value: 0.14, source: research, status: research}
+  PL: {value: 0.265,  source: "Eurostat nrg_pc_205, PL, 2026-S1, band IB 20-499 MWh, excl. VAT, fetched 2026-12-02", status: sourced}
+  ES: {value: 0.1631, source: "Eurostat nrg_pc_205, ES, 2026-S1, band IB 20-499 MWh, excl. VAT, fetched 2026-12-02", status: sourced}
 
 water_price_eur_m3:    # by water source; pumping energy is costed separately
   PL:

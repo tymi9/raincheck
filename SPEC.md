@@ -80,6 +80,14 @@ Kc per month: derive from FAO-56 Tables 11 and 12, store in `data/crops.yaml` wi
 
 All HTTP tools: 10-second timeout, one retry, disk cache keyed by request, and a structured `{"ok": false, "error": ...}` result on failure so the agent can react instead of crashing.
 
+**Data-source findings, 2026-12-02** (Block 2B, see `docs/agent-log.md`):
+- **Eurostat `apri_ap_crpouta` now has Spain** (2021–2024) for all three crops: 2024 maize 22.64 EUR/100 kg, main crop potatoes 45.30 EUR/100 kg, sugar beet 56.40 EUR/t (provisional). The "Spain does not" premise above is out of date. Eval case 3 must force the fallback in its harness or test a different gap (decision pending, see `docs/HANDOFF.md`).
+- Electricity: `nrg_pc_205`, band IB (20–499 MWh/year), excluding VAT and recoverable taxes, latest semester (2026-S1: PL 0.2650, ES 0.1631 EUR/kWh).
+- Open-Meteo: 30 years of daily ERA5 took 8.5 s, so the archive and climate calls use a 30 s timeout. The free tier answers back-to-back multi-decade requests with HTTP 429 "Minutely API request limit exceeded": weather calls wait 61 s and retry once, coordinates snap to 0.1 deg so nearby pins share the cache, and the climate call asks only for precipitation and ET0 (temperatures only for a model missing ET0, for the Hargreaves fallback). The disk cache must be warm before evals and the demo.
+- Climate API: `et0_fao_evapotranspiration_sum` is available for EC_Earth3P_HR, MRI_AGCM3_2_S and MPI_ESM1_2_XR (checked with the Open-Meteo MCP), so Hargreaves is only a gap filler.
+- Geocoding is queried per country (`countryCode=PL`, `ES`). "Valencia" has two exact matches in Spain (the city and a village in Galicia), and "Poznań" two in Poland (the city and a village in Lublin voivodeship). Eval cases other than case 9 should therefore pass map coordinates.
+- Country check for map pins uses coarse PL / ES border polygons (plus a Balearics box) instead of bounding boxes: a Spain bounding box would include all of Portugal.
+
 ### Defaults already found (Eurostat `apri_ap_crpouta`, Poland, 2024, EUR, ex-farm)
 
 | Crop | Price |

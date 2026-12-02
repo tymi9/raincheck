@@ -8,4 +8,5 @@ def isolated_budget(tmp_path, monkeypatch):
     monkeypatch.setenv("RAINCHECK_USAGE_LOG", str(log))
     monkeypatch.delenv("BUDGET_CAP_USD", raising=False)
     monkeypatch.setenv("RAINCHECK_ANTHROPIC_KEY", "test-key-not-real")
+    monkeypatch.setenv("RAINCHECK_CACHE_DIR", str(tmp_path / "http_cache"))
     return log
