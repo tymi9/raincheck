@@ -25,7 +25,7 @@ Review #8 (2026-12-02) made the match signed and field-aware:
   "payback is 15 years" fails when the system never pays back.
 - A number with a unit (%, t/ha, m3, mm, kWh) or after a metric word (NPV, capex,
   benefit, price, water) matches only source fields of that kind (the last two key
-  levels name the field). Without this, the more numbers the calculator returns, the
+  levels name the field; a price also matches per-unit keys such as `latest_eur_t`). Without this, the more numbers the calculator returns, the
   more invented numbers ground by coincidence. Escalation thresholds (keys with
   `trigger` or `threshold`) may be quoted in any context.
 """
@@ -67,7 +67,7 @@ _METRIC_WORDS = (
     (re.compile(r"\bNPV\b|net present value", re.I), ("npv",)),
     (re.compile(r"\bcapex\b|\binvest(?:ment)?\b|up-?front|to install|to buy", re.I), ("capex",)),
     (re.compile(r"\bbenefit|\bprofit", re.I), ("benefit",)),
-    (re.compile(r"\bprices?\b", re.I), ("price",)),
+    (re.compile(r"\bprices?\b", re.I), ("price", "eur_t", "eur_kwh", "eur_m3")),  # per-unit price keys
     (re.compile(r"\bwater\b", re.I), ("water", "m3")),
 )
 _ANY_CONTEXT = ("trigger", "threshold")

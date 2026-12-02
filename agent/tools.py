@@ -91,12 +91,14 @@ TOOLS: list[dict] = [
                        "calculate_irrigation_roi. Code fills in every value and source; you choose only the crop price "
                        "source for each crop: official (Eurostat result), web_search (with a finding_id) or default "
                        "(the sourced default). Needs the weather history and climate projection first.",
+        "strict": True,
         "input_schema": {"type": "object", "properties": {"crop_prices": {"type": "array", "items": {
             "type": "object", "properties": {
                 "crop": {"type": "string", "enum": ["maize", "potato", "sugar_beet"]},
                 "choice": {"type": "string", "enum": ["official", "web_search", "default"]},
-                "finding_id": {"type": ["string", "null"]},
-            }, "required": ["crop", "choice"], "additionalProperties": False}}},
+                "finding_id": {"anyOf": [{"type": "string"}, {"type": "null"}],
+                               "description": "Search finding id for choice web_search, otherwise null"},
+            }, "required": ["crop", "choice", "finding_id"], "additionalProperties": False}}},
             "required": ["crop_prices"], "additionalProperties": False},
     },
     {
@@ -118,14 +120,16 @@ TOOLS: list[dict] = [
         "name": "submit_final_answer",
         "description": "Finish with the verdict. Code checks it: the verdict must equal the rule_verdict of the "
                        "recommended system, and every number must match a tool result.",
+        "strict": True,
         "input_schema": {"type": "object", "properties": {
             "verdict": {"type": "string", "enum": ["YES", "NO", "MARGINAL"]},
-            "recommended_system": {"type": ["string", "null"], "enum": ["drip", "hose_reel", "center_pivot", None]},
+            "recommended_system": {"anyOf": [{"type": "string", "enum": ["drip", "hose_reel", "center_pivot"]},
+                                             {"type": "null"}]},
             "reasons": {"type": "array", "items": {"type": "string"}, "description": "1-5 short sentences, verdict first"},
             "caveats": {"type": "array", "items": {"type": "string"}, "description": "At most 6"},
             "sources": {"type": "array", "items": {"type": "object", "properties": {
-                "title": {"type": "string"}, "url": {"type": ["string", "null"]}},
-                "required": ["title"], "additionalProperties": False}},
+                "title": {"type": "string"}, "url": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+                "required": ["title", "url"], "additionalProperties": False}},
         }, "required": ["verdict", "recommended_system", "reasons", "caveats", "sources"], "additionalProperties": False},
     },
 ]

@@ -273,3 +273,14 @@ def test_handoff_summary_names_reasons_assumptions_and_permit():
              "calculator": None}
     text = handoff_summary(trace, country="PL")
     assert "There is no water source." in text and "Crop price: potato" in text and "Wody Polskie" in text
+
+
+def test_price_claim_grounds_on_per_unit_price_fields():
+    """Smoke run case 1 (2026-12-02): Haiku quoted the latest Eurostat price from the
+    price tool result; its key `prices.potato.latest_eur_t` has no 'price' in its
+    last two levels, so the field-aware check (#8) rejected a true number."""
+    tool_result = {"prices": {"potato": {"eur_t": 196.77, "latest_eur_t": 276.3}}}
+    text = "The latest year's price is higher (276.3 EUR/t), so the real price may be better."
+    assert guardrails.ungrounded_numbers(text, tool_result) == []
+    assert guardrails.ungrounded_numbers("The latest year's price is higher (296.3 EUR/t).", tool_result) == ["296.3 EUR"]
+    assert guardrails.ungrounded_numbers("The electricity price is 0.265 EUR/kWh.", {"eur_kwh": 0.265}) == []

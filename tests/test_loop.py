@@ -513,3 +513,27 @@ def test_run_case_without_live_search_disables_the_search_tool():
     sr = [c for c in trace["tool_calls"] if c["name"] == "web_search"]
     assert sr and sr[0]["ok"] is False and sr[0]["result_summary"]["error"] == search.DISABLED
     assert trace["approval"]["final"][0]["status"] == "default_sourced"
+
+
+def test_final_answer_and_approval_tools_are_strict():
+    """Smoke run case 1: Haiku once wrote the caveats parameter as markup inside the
+    reasons string. Strict tools guarantee schema-valid arguments."""
+    by_name = {t["name"]: t for t in tools.TOOLS}
+    for name in ("submit_final_answer", "request_user_approval"):
+        assert by_name[name].get("strict") is True
+
+    def check(schema):
+        if schema.get("type") == "object" or "properties" in schema:
+            assert schema.get("additionalProperties") is False
+            assert sorted(schema.get("required", [])) == sorted(schema.get("properties", {}))
+            for sub in schema.get("properties", {}).values():
+                check(sub)
+        for sub in schema.get("anyOf", []):
+            check(sub)
+        if "items" in schema:
+            check(schema["items"])
+        for banned in ("minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum"):
+            assert banned not in schema
+
+    for name in ("submit_final_answer", "request_user_approval"):
+        check(by_name[name]["input_schema"])
