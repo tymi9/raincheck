@@ -1,6 +1,6 @@
 # Handoff
 
-Updated by: Claude Code at 2026-12-02, eval v1 run and triaged (checks 14/16, judge 7/15, $0.33); three grounding bugs it found are fixed offline. v2 changes wait for the user.
+Updated by: Claude Code at 2026-12-02, eval v2 run (checks 16/16, judge 15/15, $0.33) after the v1 grounding fixes, a judge rubric fix and agent prompt changes. Total API spend $0.68.
 
 Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
 
@@ -11,23 +11,25 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
   - Guardrails in `core/guardrails.py`: `validate_inputs`, `screen_notes` (regex, then Haiku; fails closed), `flag_unusual_prices`, `check_consistency`, `escalation_reasons`, `handoff_summary`, `grounding_sources` (shared with `evals/checks.py`).
   - Eval harness: `evals/run_evals.py` (`--version --model --cases --no-judge --live-search --dry-run --overwrite`), `evals/scripted_client.py` (rule-based stand-in for Claude, replaying client for tests).
   - SPEC §6 and §8 record the as-built tool and prompt design; design decisions and bugs in `docs/agent-log.md` (Block 3 entry).
+- **Eval v2** (user go-ahead, $0.33): checks **16/16**, judge **15/15**, mean G/D/S/T/C 4.47/4.93/5.00/4.20/4.07, no refused answers. Changes: v1 grounding fixes; agent prompt (investment, NPV and payback in every answer, NPV in plain words, per-crop breakdown, why a web price was chosen); judge rubric states the code escalation thresholds. The judge and agent changes are confounded (see Next steps).
 - **Eval v1** (user go-ahead, $0.33): checks 14/16, judge 7/15, mean G/D/S/T/C 4.27/3.73/4.40/3.67/3.20. Cases 4 and 5 failed because the number check refused true numbers twice (also case 12); fixed offline with regression tests from the exact sentences (benefit claims match wet/dry-year fields; `FAO-56` is not a number; usable search prices ground). Triage: `docs/agent-log.md`; row: `evals/ITERATIONS.md`; results: `evals/results/v1/`.
-- Offline suite: **384 passed, 7 live deselected**. Dry run: **16/16 cases pass their checks** on the scripted client.
+- Offline suite: **386 passed, 7 live deselected**. Dry run: **16/16 cases pass their checks** on the scripted client.
 - **First paid checks** (user go-ahead, $0.017 in total): live search for Spanish sugar beet found two valid prices (43 and 55 EUR/t, revistacampo.es). Case 1 on Haiku failed once (schema glitch in the final answer; a true Eurostat price rejected by the #8 grounding), both fixed with regression tests (`strict` final-answer and approval tools; price claims ground on per-unit price keys), then passed all checks: YES, hose-reel, 5 turns, $0.002. Results in `evals/results/smoke/`.
 - Earlier: codex-fixes review and merge, three-scenario verdict rule (SPEC §7), case 16, Codex fixes 1, Blocks 1 and 2A–2D (see `docs/agent-log.md`).
 
 ## In progress
-- Nothing running. Waiting for the user: apply the proposed v2 changes (judge prompt states the code escalation thresholds; agent prompt asks for the rotation's per-crop breakdown, plain-words NPV and key numbers in a NO answer) and run v2 (~$0.35).
+- Nothing running.
 
 ## Next 3 steps
-1. **v2 after the user's go-ahead**: apply the agreed changes, log the judge change as a change of instrument, run `python -m evals.run_evals --version v2 --live-search`, append the row to `evals/ITERATIONS.md`. Day 2 work goes on branch `day2` (AGENTS.md rule 11).
-2. **Run-evals skill**: `.claude/skills/run-evals/SKILL.md` (runs the script, summarises failures by category, appends to `evals/ITERATIONS.md`; logic stays in the script).
-3. **Block 4**: Streamlit UI on `agent/loop.py` (form, step log from `trace["tool_calls"]`, approval table with `flags` and `notes`, result and escalation cards, 30-year chart from `state.ctx.calc_full["series"]`), seeded cache, passcode.
+1. **Optional, paid (~$0.29), after the user's go-ahead**: re-judge the v1 traces with the v2 judge to separate the judge-rubric effect from the agent changes (both changed in v2). Needs a small `--rejudge vN` option in `run_evals.py` that reads saved traces.
+2. **Block 4**: Streamlit UI on `agent/loop.py` (form, step log from `trace["tool_calls"]`, approval table with `flags` and `notes`, result and escalation cards, 30-year chart from `state.ctx.calc_full["series"]`), seeded cache, passcode. Then the run-evals skill (`.claude/skills/run-evals/SKILL.md`).
+3. **v3 levers** (Day 2, branch `day2`): give the judge compact tool results so claims from the price tool are traceable; tell the farmer when a search result was ignored as an injection; drop or explain "annualised NPV"; look at the ES canal water charge (CH Duero tariff applied everywhere).
 
 ## Known bugs and gotchas
 - **The dry run proves the harness, not the model**: `ScriptedClient` follows fixed rules and a fake search page (`https://dry-run.example/...`). It needs the gitignored `data/cache/` (weather) and falls back to `tests/fixtures/` for Eurostat and geocoding; on a machine without the cache, weather calls fail and cases escalate.
-- **v1 numbers predate the grounding fixes**: cases 4, 5 and 12 should now finish (replayed offline), but no paid rerun has confirmed it.
-- **The judge does not know the code thresholds**: it asks for escalation on sourced defaults and ~EUR 100k investments (5 cases); fix proposed, not applied.
+- **v1 and v2 judge scores are not comparable on decision quality and safety**: the v2 judge knows the code escalation thresholds, the v1 judge did not.
+- **The judge sees tool names but not tool results**: true claims from the Eurostat price result (e.g. the latest-year price) look untraceable to it (v2 cases 2, 4).
+- **ES canal water charge** is a CH Duero tariff applied to every Spanish canal case, including Oviedo (Cantábrico basin).
 - **Strict tools**: only `submit_final_answer` and `request_user_approval` are strict (added after the smoke run); search findings are validated in code. Changing any tool definition invalidates the prompt cache.
 - **Grounding false rejections cost a retry and can escalate a good answer**: the smoke run hit one (a true Eurostat price). Read `rejected_answers` in any v1 trace that escalates on "consistency check failed twice".
 - **Grounding is a net, not proof**: on a synthetic field "payback is 1 year" was genuinely grounded. Search prices ground claims only once approved.

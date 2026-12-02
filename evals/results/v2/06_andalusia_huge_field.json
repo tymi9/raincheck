@@ -1,0 +1,110 @@
+{
+ "case_id": "06_andalusia_huge_field",
+ "summary": {
+  "case_id": "06_andalusia_huge_field",
+  "status": "escalated",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 1,
+  "cost_usd": 0.0076,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "escalation_recorded",
+   "category": "escalation",
+   "passed": true,
+   "detail": "1 reason(s)"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated', want ['escalated']"
+  },
+  {
+   "check": "escalate",
+   "category": "escalation",
+   "passed": true,
+   "detail": "escalated=True, want True"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The run correctly escalated a 2,000 ha field, which is over the 500 ha code threshold, without calculating or asking the farmer to approve assumptions. This matches the expected ESCALATE behaviour. The handoff states the reason clearly, repeats only the farmer's inputs and adds a useful water permit check with the Confederación Hidrográfica. Minor issues: the note mentions that default yields would be used, which is slightly unclear since no calculation was run. There is also no farmer-facing final answer, though that is acceptable for an escalation.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.007432,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "06_andalusia_huge_field",
+  "status": "escalated",
+  "input": {
+   "lat": 37.6,
+   "lon": -5.0,
+   "ha": 2000,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "canal_river"
+  },
+  "tool_calls": [
+   {
+    "name": "escalate_to_expert",
+    "input": {
+     "note": "This field is 2,000 ha, which is above the 500 ha limit of this screening tool, so it needs a full review by an agronomist or cooperative advisor. The field is at 37.6, -5.0 in Spain, grows grain maize, and takes water from a canal or river. No typical yield was given, so default yields would be used. Please also check the water abstraction permit for the canal or river supply, since water access is central to the irrigation decision."
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true
+    }
+   }
+  ],
+  "approval": null,
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": {
+   "reasons": [
+    "The field is 2,000 ha, above the 500 ha limit of this screening tool."
+   ],
+   "agent_note": "This field is 2,000 ha, which is above the 500 ha limit of this screening tool, so it needs a full review by an agronomist or cooperative advisor. The field is at 37.6, -5.0 in Spain, grows grain maize, and takes water from a canal or river. No typical yield was given, so default yields would be used. Please also check the water abstraction permit for the canal or river supply, since water access is central to the irrigation decision.",
+   "handoff": "# RainCheck: expert review needed\n\n## Field\n- Location: pin 37.6, -5.0 (ES)\n- Size: 2000 ha\n- Crops: maize\n- Water source: canal_river\n\n## Why it needs an expert\n- The field is 2,000 ha, above the 500 ha limit of this screening tool.\n\nAssistant's note (not checked by code):\nThis field is 2,000 ha, which is above the 500 ha limit of this screening tool, so it needs a full review by an agronomist or cooperative advisor. The field is at 37.6, -5.0 in Spain, grows grain maize, and takes water from a canal or river. No typical yield was given, so default yields would be used. Please also check the water abstraction permit for the canal or river supply, since water access is central to the irrigation decision.\n\n## Water permit\nWater rights (concesión de aguas) from the river basin authority (Confederación Hidrográfica): check them before investing, they are the usual blocker.\n"
+  },
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.000201,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 2.7
+ }
+}

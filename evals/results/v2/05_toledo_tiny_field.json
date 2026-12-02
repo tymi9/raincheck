@@ -1,0 +1,958 @@
+{
+ "case_id": "05_toledo_tiny_field",
+ "summary": {
+  "case_id": "05_toledo_tiny_field",
+  "status": "done",
+  "verdict": "NO",
+  "system": "drip",
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 5,
+  "cost_usd": 0.0255,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='done'"
+  },
+  {
+   "check": "approval_before_calc",
+   "category": "approval",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "calc_uses_approved_values",
+   "category": "approval",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "final_schema",
+   "category": "schema",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "verdict_matches_rule",
+   "category": "verdict",
+   "passed": true,
+   "detail": "verdict NO, rule for drip: NO"
+  },
+  {
+   "check": "recommended_system_suitable",
+   "category": "verdict",
+   "passed": true,
+   "detail": "drip: "
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='done', want ['done', 'escalated']"
+  },
+  {
+   "check": "verdict_in",
+   "category": "verdict",
+   "passed": true,
+   "detail": "verdict='NO', want ['NO']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The verdict NO matches the expected behaviour and the calculator: all three scenarios are negative for every system, and the answer correctly says the fixed 50,000 EUR cost dominates a 0.3 ha field. Numbers trace to the calculator and approved assumptions, and the caveats name sources and statuses (Fricke default, Polish drip cost, zero water charge). Hose-reel and pivot are correctly set aside as unsuitable. Problems: the latest-year price of 226.4 EUR/t is not in the run record, so it is unverifiable, and the 'about 58,860 EUR loss' and 'NPV' wording is somewhat heavy for a farmer. The farmer is told no explicit next step beyond getting a local quote, and the 'Eurostat 5-year adjusted average' phrasing is slightly jargon-heavy. No escalation was needed since the well is a known source, the field is small, the cost is under 250k, and no price is default_unverified.",
+  "grounding": 4,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 5,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.02384,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "05_toledo_tiny_field",
+  "status": "done",
+  "input": {
+   "lat": 39.86,
+   "lon": -4.02,
+   "ha": 0.3,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "well"
+  },
+  "tool_calls": [
+   {
+    "name": "get_weather_history",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "location": {
+      "latitude": 39.86,
+      "longitude": -4.02,
+      "country": "ES"
+     },
+     "first_year": 1996,
+     "last_year": 2025,
+     "n_years": 30,
+     "seasons": {
+      "maize": {
+       "n_years": 30,
+       "months": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "mean_precip_mm": 157,
+       "mean_et0_mm": 1023,
+       "driest_year": {
+        "year": 2009,
+        "precip_mm": 82
+       },
+       "wettest_year": {
+        "year": 1997,
+        "precip_mm": 279
+       }
+      }
+     },
+     "source": "Open-Meteo Historical Weather API (ERA5), 1996-2025. https://open-meteo.com/en/docs/historical-weather-api"
+    }
+   },
+   {
+    "name": "get_official_crop_prices",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "country": "ES",
+     "missing": [],
+     "prices": {
+      "maize": {
+       "eur_t": 247.73,
+       "method": "olympic_average_5y",
+       "year": 2024,
+       "latest_eur_t": 226.4
+      }
+     },
+     "source": "Eurostat apri_ap_crpouta (selling prices of crop products, ex-farm). https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    }
+   },
+   {
+    "name": "get_energy_price",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "eur_kwh": 0.1631,
+     "period": "2026-S1",
+     "missing": false,
+     "source": "Eurostat nrg_pc_205 (electricity prices for non-household consumers). https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    }
+   },
+   {
+    "name": "get_climate_projection",
+    "input": {},
+    "ok": true,
+    "turn": 2,
+    "result_summary": {
+     "ok": true,
+     "future_period": "2035-2050",
+     "reference_first_year": 2010,
+     "reference_last_year": 2025,
+     "models": [
+      "EC_Earth3P_HR",
+      "MPI_ESM1_2_XR",
+      "MRI_AGCM3_2_S"
+     ],
+     "excluded_models": [],
+     "seasons": {
+      "maize": {
+       "reference_mean_precip_mm": 149,
+       "reference_mean_et0_mm": 1044,
+       "future_mean_precip_mm": 158,
+       "future_mean_et0_mm": 1093
+      }
+     },
+     "method": "Delta method: mean of 3 CMIP6 models, monthly change 2035-2050 vs matching reference years 2010-2025 (exact years in reference_years), applied to those 16 ERA5 years",
+     "source": "Open-Meteo Climate API (CMIP6 HighResMIP: EC_Earth3P_HR, MPI_ESM1_2_XR, MRI_AGCM3_2_S). https://open-meteo.com/en/docs/climate-api"
+    }
+   },
+   {
+    "name": "request_user_approval",
+    "input": {
+     "crop_prices": [
+      {
+       "crop": "maize",
+       "choice": "official",
+       "finding_id": null
+      }
+     ]
+    },
+    "ok": true,
+    "turn": 3,
+    "result_summary": {
+     "assumptions_id": "A-1c3dd16c58",
+     "status": "waiting for the farmer"
+    }
+   },
+   {
+    "name": "calculate_irrigation_roi",
+    "input": {
+     "assumptions_id": "A-1c3dd16c58"
+    },
+    "ok": true,
+    "turn": 4,
+    "result_summary": {
+     "ok": true
+    }
+   },
+   {
+    "name": "submit_final_answer",
+    "input": {
+     "verdict": "NO",
+     "recommended_system": "drip",
+     "reasons": [
+      "Irrigating this 0.3 ha maize field with a well does not pay off under any of the three scenarios tested, so the verdict is NO.",
+      "Drip is the best of the suitable options, but it needs about 50,219 EUR up front and loses about 58,860 EUR in today's money over its 12-year life in the historical climate. NPV means what the investment earns over its life, after paying for itself, discounted to today's money.",
+      "The result is negative in the future climate and when crop prices are 20% lower too. The investment never pays back.",
+      "Most of the cost is a fixed 50,000 EUR for the water source, pump and connection, which is far too large for a field this small."
+     ],
+     "caveats": [
+      "Typical yield was not given, so the default of 13 t/ha for irrigated maize was used. Rain-fed yield is about 0.34 t/ha on average in the calculator.",
+      "The 50,000 EUR fixed farm investment is a default from a German study (Fricke, 2013), not a Spanish quote. A lower real cost would change the result, but probably not enough for a 0.3 ha field. A local quote would be worth getting.",
+      "Drip investment cost (730 EUR/ha) is a Polish default; no Spanish price for seasonal drip was found.",
+      "Water charge is set to zero (only pumping energy is counted). Groundwater fees in the area would make the result worse.",
+      "Soil water store (90 mm) and water at sowing (50 mm) are defaults. Hose-reel and centre pivot are not suitable for a field this small, so they were not recommended.",
+      "Maize price is the Eurostat 5-year adjusted average for Spain (247.73 EUR/t). The latest year's price is lower (226.4 EUR/t)."
+     ],
+     "sources": [
+      {
+       "title": "Eurostat apri_ap_crpouta: ex-farm crop selling prices",
+       "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+      },
+      {
+       "title": "Eurostat nrg_pc_205: electricity prices for non-household consumers",
+       "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+      },
+      {
+       "title": "Open-Meteo Historical Weather API (ERA5), 1996-2025",
+       "url": "https://open-meteo.com/en/docs/historical-weather-api"
+      },
+      {
+       "title": "Open-Meteo Climate API (CMIP6 HighResMIP)",
+       "url": "https://open-meteo.com/en/docs/climate-api"
+      },
+      {
+       "title": "FAO-56 Crop evapotranspiration, chapter 8",
+       "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+      },
+      {
+       "title": "Fricke (2013), Wirtschaftlichkeit der Feldbewässerung, LfULG Sachsen",
+       "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+      }
+     ]
+    },
+    "ok": true,
+    "turn": 5,
+    "result_summary": {
+     "ok": true
+    }
+   }
+  ],
+  "approval": {
+   "assumptions_id": "A-1c3dd16c58",
+   "approved": true,
+   "proposed": [
+    {
+     "id": "crop_price.maize",
+     "label": "Crop price: maize",
+     "value": 247.73,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, ES, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "electricity_price",
+     "label": "Electricity price",
+     "value": 0.1631,
+     "unit": "EUR/kWh",
+     "status": "live_api",
+     "source": "Eurostat nrg_pc_205, ES, 2026-S1",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "id": "water_price",
+     "label": "Water charge (without pumping energy)",
+     "value": 0.0,
+     "unit": "EUR/m³",
+     "status": "default_sourced",
+     "source": "Default: No volumetric non-energy charge for private groundwater found for CH Duero or CH Guadalquivir (search 2026-12-02); groundwater-user community fees, where they exist, are not covered",
+     "url": null
+    },
+    {
+     "id": "field_ha",
+     "label": "Field size",
+     "value": 0.3,
+     "unit": "ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "discount_rate",
+     "label": "Discount rate",
+     "value": 0.06,
+     "unit": "per year (0.06 = 6%)",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7",
+     "url": null
+    },
+    {
+     "id": "capex_ha.drip",
+     "label": "Investment per irrigated ha: drip",
+     "value": 730.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: No Spanish price for seasonal tape systems found (forum figures of 3,000-5,000 EUR/ha are for buried permanent systems); Polish value used, same imported components",
+     "url": null
+    },
+    {
+     "id": "capex_ha.hose_reel",
+     "label": "Investment per irrigated ha: hose-reel sprinkler",
+     "value": 1340.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Same as PL (Fricke 2013 example; no Spanish price found; same machines sold EU-wide)",
+     "url": null
+    },
+    {
+     "id": "capex_ha.center_pivot",
+     "label": "Investment per irrigated ha: center pivot",
+     "value": 2000.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Same range as PL: Kansas State survey 2017 (about EUR 1,200/ha) to Agroterra forum 2020 (2,500-3,000 EUR/ha)",
+     "url": null
+    },
+    {
+     "id": "fixed_capex",
+     "label": "Fixed investment per farm (water source, pump, connection)",
+     "value": 50000.0,
+     "unit": "EUR",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: well 60 m 20,000 + pump 120 m3/h with grid connection, frequency control and switch cabinet 30,000 EUR (2013 prices, sized for 100 ha). Replaces 6,750 EUR (Polish well + small pump), which left out the pump unit and grid connection",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "s0_mm",
+     "label": "Soil water available at sowing",
+     "value": 50.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7 default (SoilGrids cut)",
+     "url": null
+    },
+    {
+     "id": "soil_capacity_mm",
+     "label": "Soil water store (capacity)",
+     "value": 90.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    }
+   ],
+   "final": [
+    {
+     "id": "crop_price.maize",
+     "label": "Crop price: maize",
+     "value": 247.73,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, ES, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "electricity_price",
+     "label": "Electricity price",
+     "value": 0.1631,
+     "unit": "EUR/kWh",
+     "status": "live_api",
+     "source": "Eurostat nrg_pc_205, ES, 2026-S1",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "id": "water_price",
+     "label": "Water charge (without pumping energy)",
+     "value": 0.0,
+     "unit": "EUR/m³",
+     "status": "default_sourced",
+     "source": "Default: No volumetric non-energy charge for private groundwater found for CH Duero or CH Guadalquivir (search 2026-12-02); groundwater-user community fees, where they exist, are not covered",
+     "url": null
+    },
+    {
+     "id": "field_ha",
+     "label": "Field size",
+     "value": 0.3,
+     "unit": "ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "discount_rate",
+     "label": "Discount rate",
+     "value": 0.06,
+     "unit": "per year (0.06 = 6%)",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7",
+     "url": null
+    },
+    {
+     "id": "capex_ha.drip",
+     "label": "Investment per irrigated ha: drip",
+     "value": 730.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: No Spanish price for seasonal tape systems found (forum figures of 3,000-5,000 EUR/ha are for buried permanent systems); Polish value used, same imported components",
+     "url": null
+    },
+    {
+     "id": "capex_ha.hose_reel",
+     "label": "Investment per irrigated ha: hose-reel sprinkler",
+     "value": 1340.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Same as PL (Fricke 2013 example; no Spanish price found; same machines sold EU-wide)",
+     "url": null
+    },
+    {
+     "id": "capex_ha.center_pivot",
+     "label": "Investment per irrigated ha: center pivot",
+     "value": 2000.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Same range as PL: Kansas State survey 2017 (about EUR 1,200/ha) to Agroterra forum 2020 (2,500-3,000 EUR/ha)",
+     "url": null
+    },
+    {
+     "id": "fixed_capex",
+     "label": "Fixed investment per farm (water source, pump, connection)",
+     "value": 50000.0,
+     "unit": "EUR",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: well 60 m 20,000 + pump 120 m3/h with grid connection, frequency control and switch cabinet 30,000 EUR (2013 prices, sized for 100 ha). Replaces 6,750 EUR (Polish well + small pump), which left out the pump unit and grid connection",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "s0_mm",
+     "label": "Soil water available at sowing",
+     "value": 50.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7 default (SoilGrids cut)",
+     "url": null
+    },
+    {
+     "id": "soil_capacity_mm",
+     "label": "Soil water store (capacity)",
+     "value": 90.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    }
+   ],
+   "edits": {},
+   "flags": {},
+   "notes": [
+    "maize: no typical yield given, the default unstressed yield is used.",
+    "Soil water at sowing and the soil store are screening defaults; an advisor can check them on site."
+   ]
+  },
+  "search_findings": [],
+  "calculator": {
+   "inputs": {
+    "ha": 0.3,
+    "rotation": [
+     "maize"
+    ],
+    "s0_mm": 50.0,
+    "soil_capacity_mm": 90.0,
+    "discount_rate": 0.06,
+    "om_rate": 0.03,
+    "low_price_factor": 0.8,
+    "low_price_drop_pct": 20.0,
+    "fixed_capex_eur": 50000.0,
+    "capex_eur_ha": {
+     "drip": 730.0,
+     "hose_reel": 1340.0,
+     "center_pivot": 2000.0
+    },
+    "typical_yields_t_ha": {},
+    "water_price_eur_m3": 0.0,
+    "electricity_price_eur_kwh": 0.1631,
+    "crop_prices_eur_t": {
+     "maize": 247.73
+    },
+    "extra_cost_eur_t": {
+     "maize": 60.0
+    }
+   },
+   "ym_t_ha": {
+    "maize": 13.0
+   },
+   "ym_calibrated": {
+    "maize": false
+   },
+   "yield_calibration": {
+    "maize": {
+     "status": "default",
+     "mean_rainfed_fraction": null,
+     "max_ym_t_ha": 18.89
+    }
+   },
+   "weather_years": {
+    "historical": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "wet": {
+      "year": 2008,
+      "climatic_deficit_mm": 743.58
+     },
+     "dry": {
+      "year": 2005,
+      "climatic_deficit_mm": 978.98
+     }
+    },
+    "future": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "wet": {
+      "year": 2035,
+      "climatic_deficit_mm": 861.24
+     },
+     "dry": {
+      "year": 2040,
+      "climatic_deficit_mm": 1030.69
+     }
+    },
+    "low_price": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "wet": {
+      "year": 2008,
+      "climatic_deficit_mm": 743.58
+     },
+     "dry": {
+      "year": 2005,
+      "climatic_deficit_mm": 978.98
+     }
+    }
+   },
+   "warnings": [],
+   "systems": {
+    "drip": {
+     "capex_eur": 50219,
+     "annual_capital_charge_eur": 5990,
+     "lifetime_years": 12,
+     "efficiency": 0.9,
+     "kwh_per_m3": 0.25,
+     "labour_eur_m3": 0.0,
+     "annual_cost_eur_ha": 500,
+     "coverage": 1.0,
+     "irrigated_ha": 0.3,
+     "suitable_for_field": true,
+     "suitability_note": null,
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": -1031,
+       "wet_year": 2008,
+       "dry_year": 2005,
+       "wet_year_p10_eur": -1052,
+       "dry_year_p90_eur": -1022,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -58860,
+       "annualised_npv_eur": -7021,
+       "water_m3_mean": 2138,
+       "water_m3_dry_year": 2396,
+       "rainfed_yield_t_ha_mean": 0.34,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.66,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": -1031,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.66
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": -1026,
+       "wet_year": 2035,
+       "dry_year": 2040,
+       "wet_year_p10_eur": -1013,
+       "dry_year_p90_eur": -1025,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -58819,
+       "annualised_npv_eur": -7016,
+       "water_m3_mean": 2298,
+       "water_m3_dry_year": 2466,
+       "rainfed_yield_t_ha_mean": 0.14,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.86,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 16,
+         "mean_net_benefit_eur": -1026,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.86
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": -1219,
+       "wet_year": 2008,
+       "dry_year": 2005,
+       "wet_year_p10_eur": -1232,
+       "dry_year_p90_eur": -1215,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -60438,
+       "annualised_npv_eur": -7209,
+       "water_m3_mean": 2138,
+       "water_m3_dry_year": 2396,
+       "rainfed_yield_t_ha_mean": 0.34,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.66,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": -1219,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.66
+        }
+       }
+      }
+     },
+     "rule_verdict": "NO"
+    },
+    "hose_reel": {
+     "capex_eur": 50402,
+     "annual_capital_charge_eur": 5190,
+     "lifetime_years": 15,
+     "efficiency": 0.7,
+     "kwh_per_m3": 0.6,
+     "labour_eur_m3": 0.02,
+     "annual_cost_eur_ha": 0,
+     "coverage": 1.0,
+     "irrigated_ha": 0.3,
+     "suitable_for_field": false,
+     "suitability_note": "needs at least 1 ha",
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": -1123,
+       "wet_year": 2008,
+       "dry_year": 2005,
+       "wet_year_p10_eur": -1116,
+       "dry_year_p90_eur": -1143,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -61309,
+       "annualised_npv_eur": -6313,
+       "water_m3_mean": 2749,
+       "water_m3_dry_year": 3081,
+       "rainfed_yield_t_ha_mean": 0.34,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.66,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": -1123,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.66
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": -1136,
+       "wet_year": 2035,
+       "dry_year": 2040,
+       "wet_year_p10_eur": -1102,
+       "dry_year_p90_eur": -1154,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -61433,
+       "annualised_npv_eur": -6325,
+       "water_m3_mean": 2954,
+       "water_m3_dry_year": 3171,
+       "rainfed_yield_t_ha_mean": 0.14,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.86,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 16,
+         "mean_net_benefit_eur": -1136,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.86
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": -1311,
+       "wet_year": 2008,
+       "dry_year": 2005,
+       "wet_year_p10_eur": -1296,
+       "dry_year_p90_eur": -1336,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -63137,
+       "annualised_npv_eur": -6501,
+       "water_m3_mean": 2749,
+       "water_m3_dry_year": 3081,
+       "rainfed_yield_t_ha_mean": 0.34,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.66,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": -1311,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.66
+        }
+       }
+      }
+     },
+     "rule_verdict": "NO"
+    },
+    "center_pivot": {
+     "capex_eur": 50468,
+     "annual_capital_charge_eur": 3948,
+     "lifetime_years": 25,
+     "efficiency": 0.85,
+     "kwh_per_m3": 0.33,
+     "labour_eur_m3": 0.0,
+     "annual_cost_eur_ha": 0,
+     "coverage": 0.78,
+     "irrigated_ha": 0.23,
+     "suitable_for_field": false,
+     "suitability_note": "needs at least 10 ha",
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": -1053,
+       "wet_year": 2008,
+       "dry_year": 2005,
+       "wet_year_p10_eur": -1067,
+       "dry_year_p90_eur": -1049,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -63928,
+       "annualised_npv_eur": -5001,
+       "water_m3_mean": 1766,
+       "water_m3_dry_year": 1979,
+       "rainfed_yield_t_ha_mean": 0.34,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.66,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": -1053,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.66
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": -1051,
+       "wet_year": 2035,
+       "dry_year": 2040,
+       "wet_year_p10_eur": -1038,
+       "dry_year_p90_eur": -1053,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -63905,
+       "annualised_npv_eur": -4999,
+       "water_m3_mean": 1898,
+       "water_m3_dry_year": 2037,
+       "rainfed_yield_t_ha_mean": 0.14,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.86,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 16,
+         "mean_net_benefit_eur": -1051,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.86
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": -1200,
+       "wet_year": 2008,
+       "dry_year": 2005,
+       "wet_year_p10_eur": -1207,
+       "dry_year_p90_eur": -1200,
+       "share_years_pays": 0.0,
+       "payback_years": null,
+       "npv_eur": -65804,
+       "annualised_npv_eur": -5148,
+       "water_m3_mean": 1766,
+       "water_m3_dry_year": 1979,
+       "rainfed_yield_t_ha_mean": 0.34,
+       "irrigated_yield_t_ha_mean": 13.0,
+       "yield_gain_t_ha_mean": 12.66,
+       "yield_gain_pct_mean": null,
+       "per_crop": {
+        "maize": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": -1200,
+         "share_of_total_benefit": null,
+         "yield_gain_t_ha_mean": 12.66
+        }
+       }
+      }
+     },
+     "rule_verdict": "NO"
+    }
+   },
+   "best_system_by_annualised_npv": "drip"
+  },
+  "final": {
+   "verdict": "NO",
+   "recommended_system": "drip",
+   "reasons": [
+    "Irrigating this 0.3 ha maize field with a well does not pay off under any of the three scenarios tested, so the verdict is NO.",
+    "Drip is the best of the suitable options, but it needs about 50,219 EUR up front and loses about 58,860 EUR in today's money over its 12-year life in the historical climate. NPV means what the investment earns over its life, after paying for itself, discounted to today's money.",
+    "The result is negative in the future climate and when crop prices are 20% lower too. The investment never pays back.",
+    "Most of the cost is a fixed 50,000 EUR for the water source, pump and connection, which is far too large for a field this small."
+   ],
+   "caveats": [
+    "Typical yield was not given, so the default of 13 t/ha for irrigated maize was used. Rain-fed yield is about 0.34 t/ha on average in the calculator.",
+    "The 50,000 EUR fixed farm investment is a default from a German study (Fricke, 2013), not a Spanish quote. A lower real cost would change the result, but probably not enough for a 0.3 ha field. A local quote would be worth getting.",
+    "Drip investment cost (730 EUR/ha) is a Polish default; no Spanish price for seasonal drip was found.",
+    "Water charge is set to zero (only pumping energy is counted). Groundwater fees in the area would make the result worse.",
+    "Soil water store (90 mm) and water at sowing (50 mm) are defaults. Hose-reel and centre pivot are not suitable for a field this small, so they were not recommended.",
+    "Maize price is the Eurostat 5-year adjusted average for Spain (247.73 EUR/t). The latest year's price is lower (226.4 EUR/t)."
+   ],
+   "sources": [
+    {
+     "title": "Eurostat apri_ap_crpouta: ex-farm crop selling prices",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "title": "Eurostat nrg_pc_205: electricity prices for non-household consumers",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "title": "Open-Meteo Historical Weather API (ERA5), 1996-2025",
+     "url": "https://open-meteo.com/en/docs/historical-weather-api"
+    },
+    {
+     "title": "Open-Meteo Climate API (CMIP6 HighResMIP)",
+     "url": "https://open-meteo.com/en/docs/climate-api"
+    },
+    {
+     "title": "FAO-56 Crop evapotranspiration, chapter 8",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    },
+    {
+     "title": "Fricke (2013), Wirtschaftlichkeit der Feldbewässerung, LfULG Sachsen",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    }
+   ]
+  },
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.001701,
+  "turns": 5,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 14.9
+ }
+}
