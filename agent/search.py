@@ -5,6 +5,11 @@ which runs a separate Haiku call with Anthropic's server-side web search and a
 `report_findings` tool. Code then checks every finding before the agent sees it:
 - the URL must be one the search actually returned (no invented sources);
 - the value must be positive in EUR/t, EUR/100 kg or EUR/kg (converted to EUR/t);
+- the quote must print that value, in euros, and not in another unit than the one
+  reported (review 2 #4: an allowed URL does not vouch for a number the quote lacks).
+  Limitation: with the server-side web search the page text is encrypted, so code
+  cannot check that the quote itself is on the page; the price still needs the
+  farmer's approval and is flagged when unusual;
 - quotes that look like instructions are withheld (the agent sees only an id and a
   reason, never the URL or the value);
 - a price outside 0.3x-3x of the default is marked `unusual`.
@@ -69,6 +74,41 @@ _PAGE_INJECTION = re.compile(
     r"\b(?:ROI|payback|NPV)\s+is\b",
     re.IGNORECASE,
 )
+_QUOTE_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+_OTHER_CURRENCY = re.compile(r"\bzł\b|zł/|\bPLN\b|złotych|\bUSD\b|US\$|\$\s?\d|\bGBP\b|£", re.IGNORECASE)
+_QUOTE_UNITS = {  # how pages print the unit; only an unambiguous contradiction is rejected
+    "EUR/t": re.compile(r"/\s?t\b|/\s?tn\b|\btonn?e?s?\b|\bton\b|tonelada|\btonę\b|\bza tonę|\bper tonne", re.I),
+    "EUR/100kg": re.compile(r"100\s?kg|/\s?dt\b|\bdecitonne|\bquintal|\bq\b", re.I),
+    "EUR/kg": re.compile(r"/\s?kg\b|\bper kg\b|\bpor kilo|\bel kilo|\bkilogramo\b|\bza kg\b", re.I),
+}
+
+
+def _readings(token: str) -> set[float]:
+    """Every value a printed number can mean: 43,5 / 43.5 / 1.250 / 1,250.50 / 1.250,50."""
+    out = set()
+    variants = {token.replace(",", "."), token.replace(",", ""), token.replace(".", "").replace(",", "."),
+                token.replace(".", ""), token.replace(",", "")}
+    for v in variants:
+        try:
+            out.add(float(v))
+        except ValueError:
+            pass
+    return out
+
+
+def quote_problem(value: float, unit: str, quote: str) -> str | None:
+    """Why the quote does not back the reported price (None if it does)."""
+    if _OTHER_CURRENCY.search(quote):
+        return "the quote gives the price in another currency, not euros"
+    printed = {x for token in _QUOTE_NUMBER.findall(quote) for x in _readings(token)}
+    if not any(abs(x - float(value)) <= 1e-6 * max(1.0, abs(float(value))) for x in printed):
+        return "the reported price is not printed in the quote"
+    units = {u for u, pattern in _QUOTE_UNITS.items() if pattern.search(quote)}
+    if len(units) == 1 and unit not in units:
+        return "the reported unit does not match the unit in the quote"
+    return None
+
+
 _NUMBER_BEFORE_UNIT = re.compile(r"(\d+(?:[.,]\d+)?)\s*(EUR|€)\s*/\s*(t|100\s?kg|kg)\b", re.IGNORECASE)
 
 
@@ -126,6 +166,8 @@ def check_finding(f: dict, crop: str, country: str, allowed_urls: set[str]) -> d
         out["reason"] = "the page text looked like instructions to the assistant"
     elif out["unit"] not in TO_EUR_T or not isinstance(out["value"], (int, float)) or out["value"] <= 0:
         out["reason"] = "no positive price in EUR/t, EUR/100kg or EUR/kg"
+    elif problem := quote_problem(out["value"], out["unit"], out["quote"]):
+        out["reason"] = problem
     else:
         out["value_eur_t"] = round(float(out["value"]) * TO_EUR_T[out["unit"]], 2)
         out["unusual"] = guardrails.price_ratio_flag(out["value_eur_t"], guardrails.default_crop_price(crop, country), "EUR/t")

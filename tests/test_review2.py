@@ -293,3 +293,46 @@ def test_3_percent_form_only_for_shares_and_only_with_a_percent_sign():
 @pytest.mark.xfail(strict=True, reason="documented limitation: numbers written out in words are not extracted")
 def test_3_numbers_in_words_are_a_documented_limitation():
     assert _claim_problems(saved("v2", "15"), "Payback is one year.") != []
+
+
+# ---------------------------------------------------------------- #4 search price vs quote
+
+from agent import search  # noqa: E402
+
+URL = "https://example.org/crop-price"
+
+
+def finding(value, quote, unit="EUR/t"):
+    return search.check_finding({"value": value, "unit": unit, "url": URL, "quote": quote, "year": 2026},
+                                "sugar_beet", "ES", {URL})
+
+
+def test_4_a_price_the_quote_does_not_print_is_withheld():
+    """Probe `contradictory_search_value`: value 100 with a quote saying 40 was usable."""
+    r = finding(100, "Sugar beet price is 40 EUR/t.")
+    assert not r["usable"] and "quote" in r["reason"] and r["value_eur_t"] is None
+
+
+@pytest.mark.parametrize("value,unit,quote,why", [
+    (43, "EUR/100kg", "oferta de 43 euros por tonelada", "unit"),     # 430 EUR/t from a per-tonne quote
+    (180, "EUR/t", "Cena buraków cukrowych: 180 zł/t netto", "currency"),
+    (4.3, "EUR/kg", "precio de 43 euros por tonelada", "quote"),
+])
+def test_4_unit_or_currency_that_contradicts_the_quote_is_withheld(value, unit, quote, why):
+    r = finding(value, quote, unit)
+    assert not r["usable"] and why in r["reason"]
+
+
+@pytest.mark.parametrize("name,trace", [(n, t) for n, t in saved_traces("v1", "v2") if t.get("search_findings")],
+                         ids=lambda x: x if isinstance(x, str) else "")
+def test_4_every_finding_haiku_reported_in_v1_and_v2_keeps_its_verdict(name, trace):
+    for f in trace["search_findings"]:
+        r = search.check_finding({"value": f["value"], "unit": f["unit"], "url": f["url"], "quote": f["quote"],
+                                  "year": 2026}, f["crop"], "ES", {f["url"]})
+        assert r["usable"] == f["usable"], (name, f["quote"], r["reason"])
+
+
+@pytest.mark.parametrize("value,quote", [
+    (43.5, "a 43,5 euros por tonelada"), (1250, "1.250 €/t"), (55, "55 euros/tonelada con ayudas"), (0.045, "0,045 €/kg")])
+def test_4_decimal_commas_and_thousands_separators_match(value, quote):
+    assert finding(value, quote, "EUR/kg" if value < 1 else "EUR/t")["usable"]
