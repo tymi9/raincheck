@@ -13,6 +13,7 @@ Trace contract (produced by `agent/loop.py` in Block 3, read here and by the jud
     approval               {assumptions_id, approved: bool,
                             proposed: [Assumption], final: [Assumption], edits: {...}}
                            (Assumption = agent.schemas.Assumption as a dict)
+    search_findings        [{crop, value, unit, url, quote}] from agent/search.py (untrusted web text)
     calculator             core.model.summary_for_agent() of the last successful calculator call
     final                  submit_final_answer input (agent.schemas.FinalAnswer) or None
     escalation             {reasons: [code-computed trigger texts], agent_note: str} or None

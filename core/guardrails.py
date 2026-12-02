@@ -116,6 +116,18 @@ def _matches(x: float, allowed: Iterable[float]) -> bool:
     return False
 
 
+def wrap_untrusted(text: Any, source: str) -> str:
+    """Wrap untrusted text (farmer notes, web pages, search findings) for a prompt.
+
+    `&`, `<` and `>` are escaped, so text such as `</untrusted>` or `</case>` cannot
+    close a tag around it. Shared by the agent and the judge (review #11).
+    """
+    name = re.sub(r"[^a-z0-9_]", "_", str(source).lower())
+    body = "" if text is None else str(text)
+    body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return f'<untrusted source="{name}">{body}</untrusted>'
+
+
 def ungrounded_numbers(text: str, *sources: Any) -> list[str]:
     pairs = _allowed_pairs(*sources)
     allowed = {v for _, v in pairs}

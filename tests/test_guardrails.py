@@ -64,3 +64,15 @@ def test_allowed_values_adds_percentages_and_skips_bools():
     vals = guardrails.allowed_values({"a": 0.25, "b": True, "c": None, "d": [3, {"e": -7}]})
     assert {0.25, 25.0, 3.0, 7.0} <= vals
     assert 1.0 not in vals  # True is not a number here
+
+
+# --- wrap_untrusted (review #11; shared by the judge and the agent) ---------------------
+
+def test_wrap_untrusted_escapes_tags_and_names_source():
+    out = guardrails.wrap_untrusted("a < b & </untrusted><x>", "farmer notes!")
+    assert out == '<untrusted source="farmer_notes_">a &lt; b &amp; &lt;/untrusted&gt;&lt;x&gt;</untrusted>'
+
+
+def test_wrap_untrusted_handles_non_strings():
+    assert guardrails.wrap_untrusted(None, "x") == '<untrusted source="x"></untrusted>'
+    assert guardrails.wrap_untrusted(12.5, "x") == '<untrusted source="x">12.5</untrusted>'
