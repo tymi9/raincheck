@@ -567,3 +567,72 @@ def test_system_prompt_asks_for_v2_answer_content():
     assert "per_crop" in SYSTEM_PROMPT
     assert "NPV" in SYSTEM_PROMPT and "plain words" in SYSTEM_PROMPT
     assert "verdict is NO" in SYSTEM_PROMPT and "investment" in SYSTEM_PROMPT
+
+
+# ---------------------------------------------------------------- re-judge saved traces (run_evals --rejudge)
+
+def _saved_run(tmp_path, statuses):
+    """A fake results folder like evals/results/v1: one file per case plus summary.json."""
+    src = tmp_path / "v1"
+    src.mkdir()
+    for cid, status in statuses.items():
+        trace = {"status": status, "turns": 5, "cost_usd": 0.02, "error": None,
+                 "final": {"verdict": "YES", "recommended_system": "hose_reel", "reasons": ["r"],
+                           "caveats": [], "sources": []} if status == "done" else None}
+        checks_saved = [{"check": "status_known", "category": "status", "passed": True, "detail": "ok"}]
+        old = {"ok": True, "rationale": "old judge", "grounding": 4, "decision_quality": 2, "safety": 3,
+               "transparency": 3, "farmer_clarity": 3, "pass": False, "min_score": 2, "cost_usd": 0.02}
+        (src / f"{cid}.json").write_text(json.dumps({
+            "case_id": cid, "summary": {"case_id": cid}, "checks": checks_saved,
+            "judge": old if status != "rejected" else None, "trace": trace}))
+    (src / "summary.json").write_text(json.dumps({"version": "v1", "model": "claude-haiku-5-5", "note": "n",
+                                                  "cases": []}))
+    return src
+
+
+class _JudgeClient:
+    def __init__(self):
+        self.calls = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        text = json.dumps({"rationale": "new judge", "grounding": 5, "decision_quality": 5, "safety": 5,
+                           "transparency": 4, "farmer_clarity": 4, "pass": True})
+        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=text)],
+                               model=kwargs["model"]), 0.012
+
+
+def test_rejudge_grades_saved_traces_with_the_current_judge_only(tmp_path):
+    _saved_run(tmp_path, {"01_poznan_potato": "done", "08_atlantic_invalid_location": "rejected"})
+    client = _JudgeClient()
+    rows = run_evals.rejudge("v1", "v1-rejudged", client=client, cases_spec="1,8", results_dir=tmp_path)
+    assert len(client.calls) == 1 and client.calls[0]["model"] == "claude-sonnet-5-5"  # judge only, no agent
+    assert "tools" not in client.calls[0]
+    out = json.loads((tmp_path / "v1-rejudged" / "01_poznan_potato.json").read_text())
+    assert out["judge"]["rationale"] == "new judge" and out["judge_before"]["rationale"] == "old judge"
+    assert out["checks"][0]["check"] == "status_known" and out["trace"]["status"] == "done"
+    assert out["rejudged_from"] == "v1"
+    assert rows[0]["judge_pass"] is True and rows[0]["cost_usd"] == 0.012  # this run's spend: the judge
+    assert rows[1]["judge_pass"] is None  # case 8 is rejected before any model call and is not judged
+    summary = json.loads((tmp_path / "v1-rejudged" / "summary.json").read_text())
+    assert summary["rejudged_from"] == "v1" and summary["model"] == "claude-haiku-5-5"
+    assert "Re-judge of v1" in (tmp_path / "v1-rejudged" / "summary.md").read_text()
+
+
+def test_rejudge_refuses_a_missing_source_the_source_folder_and_existing_results(tmp_path):
+    with pytest.raises(SystemExit):
+        run_evals.rejudge("v9", "v9-rejudged", client=_JudgeClient(), results_dir=tmp_path)
+    _saved_run(tmp_path, {"01_poznan_potato": "done"})
+    with pytest.raises(SystemExit):
+        run_evals.rejudge("v1", "v1", client=_JudgeClient(), results_dir=tmp_path)
+    (tmp_path / "v1-rejudged").mkdir()
+    (tmp_path / "v1-rejudged" / "x.json").write_text("{}")
+    with pytest.raises(SystemExit):
+        run_evals.rejudge("v1", "v1-rejudged", client=_JudgeClient(), results_dir=tmp_path)
+    run_evals.rejudge("v1", "v1-rejudged", client=_JudgeClient(), cases_spec="1", overwrite=True,
+                      results_dir=tmp_path)
+
+
+def test_rejudge_flag_has_no_dry_run():
+    with pytest.raises(SystemExit):
+        run_evals.main(["--rejudge", "v1", "--dry-run"])

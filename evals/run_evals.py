@@ -3,6 +3,7 @@
     python -m evals.run_evals --dry-run                    # offline: scripted client, cached data, no API
     python -m evals.run_evals --version v1 --cases 1       # PAID: Haiku agent + Sonnet judge
     python -m evals.run_evals --version v1 --no-judge --live-search
+    python -m evals.run_evals --rejudge v1                 # PAID: judge only, on the saved v1 traces
 
 Paid runs spend the shared budget (AGENTS.md rule 6: only with the user's go-ahead);
 every call goes through `core.budget.make_client()` and stops at the cap. Live web
@@ -13,6 +14,11 @@ The harness drives each case like `cases.yaml` says: it approves at the gate ("a
 or the listed edits) and stops at the first question the agent asks the farmer.
 Results: `evals/results/<version>/<case_id>.json`, `summary.json`, `summary.md`
 (the dry run writes to `evals/results/dry-run/`, gitignored). Checks: `evals/checks.py`.
+
+`--rejudge vN` grades the saved traces of `evals/results/vN/` again with the current
+judge and writes `evals/results/vN-rejudged/` (or `--version`): no agent calls, checks
+and traces copied as recorded, the earlier grade kept as `judge_before`. Use it when
+the judge changes, so a score change can be told apart from an agent change.
 """
 from __future__ import annotations
 
@@ -131,6 +137,49 @@ def write_markdown(path: Path, version: str, model: str, rows: list[dict], note:
     path.write_text("\n".join(lines) + "\n")
 
 
+def rejudge(source: str, version: str, *, client: Any, cases_spec: str | None = None, overwrite: bool = False,
+            results_dir: Path = RESULTS_DIR) -> list[dict]:
+    """Grade the saved traces of `source` again with the current judge (see module docstring).
+    Spends API budget (judge calls only)."""
+    from evals.judge import JUDGE_MODEL
+    src_dir, out_dir = results_dir / source, results_dir / version
+    if not (src_dir / "summary.json").exists():
+        raise SystemExit(f"{src_dir} has no results to re-judge")
+    if out_dir.resolve() == src_dir.resolve():
+        raise SystemExit("re-judged results need their own --version folder")
+    if out_dir.exists() and any(out_dir.iterdir()) and not overwrite:
+        raise SystemExit(f"{out_dir} already has results: pass --overwrite or choose another --version")
+    src_summary = json.loads((src_dir / "summary.json").read_text())
+    note = (f"Re-judge of {source}: its saved traces and checks, graded again by the current judge "
+            f"({JUDGE_MODEL}) on {date.today().isoformat()}. No agent calls; cost is the judge only.")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for case in select_cases(checks.load_cases()["cases"], cases_spec):
+        path = src_dir / f"{case['id']}.json"
+        if not path.exists():
+            print(f"skip {case['id']}: not in {source}", file=sys.stderr)
+            continue
+        saved = json.loads(path.read_text())
+        trace = saved["trace"]
+        judged = None if trace["status"] == "rejected" else safe_judge(case, trace, client)
+        row = summary_row(case, trace, saved["checks"], judged)
+        row["cost_usd"] = round((judged or {}).get("cost_usd", 0.0), 4)
+        rows.append(row)
+        (out_dir / f"{case['id']}.json").write_text(json.dumps(
+            {"case_id": case["id"], "rejudged_from": source, "summary": row, "checks": saved["checks"],
+             "judge": judged, "judge_before": saved.get("judge"), "trace": trace},
+            ensure_ascii=False, indent=1, default=str) + "\n")
+        before, after = saved.get("judge") or {}, judged or {}
+        print(f"{case['id']:<34} judge {before.get('pass')!s:<5} -> {after.get('pass')!s:<5} "
+              f"min {before.get('min_score')} -> {after.get('min_score')} ${row['cost_usd']:.4f}"
+              + (f" {after['error']}" if after.get("error") else ""))
+    (out_dir / "summary.json").write_text(json.dumps({"version": version, "model": src_summary.get("model"),
+                                                      "note": note, "rejudged_from": source, "cases": rows},
+                                                     indent=1) + "\n")
+    write_markdown(out_dir / "summary.md", version, src_summary.get("model", "?"), rows, note)
+    return rows
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--version", default=None, help="results folder name, e.g. v1 (required for paid runs)")
@@ -140,7 +189,21 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--live-search", action="store_true", help="allow paid web search where a case asks for it")
     p.add_argument("--dry-run", action="store_true", help="scripted client, cached data, no API calls")
     p.add_argument("--overwrite", action="store_true", help="replace an existing results folder")
+    p.add_argument("--rejudge", default=None, metavar="SOURCE",
+                   help="grade the saved traces of evals/results/SOURCE with the current judge (paid, judge only)")
     args = p.parse_args(argv)
+
+    if args.rejudge:
+        if args.dry_run or args.no_judge:
+            raise SystemExit("--rejudge only calls the judge: it has no dry run and needs the judge")
+        from core.budget import cap_usd, make_client, remaining_usd
+        print(f"Budget: ${remaining_usd():.2f} left of ${cap_usd():.2f}", file=sys.stderr)
+        rows = rejudge(args.rejudge, args.version or f"{args.rejudge}-rejudged", client=make_client(),
+                       cases_spec=args.cases, overwrite=args.overwrite)
+        judged = [r for r in rows if r["judge_pass"] is not None]
+        print(f"\njudge pass {sum(bool(r['judge_pass']) for r in judged)}/{len(judged)}; "
+              f"cost ${sum(r['cost_usd'] for r in rows):.4f}")
+        return 0
 
     cases = select_cases(checks.load_cases()["cases"], args.cases)
     if args.dry_run:
