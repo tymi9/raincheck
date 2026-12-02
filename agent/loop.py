@@ -1,0 +1,220 @@
+"""The agent loop (plan Block 3): a manual tool-use loop around `BudgetedClient`.
+
+    state = start_run(form)                          # validates, screens notes, runs turns
+    state.status == "awaiting_approval"  -> show state.trace["approval"], then
+    state = resume_after_approval(state, approved=True, edits={"crop_price.potato": 400})
+    state.status == "needs_user_input"   -> show the last message, then
+    state = resume_with_reply(state, "Valencia city", confirm_yields=False)
+
+Statuses: rejected (invalid input, no model call) | awaiting_approval | needs_user_input
+| done | escalated | error. `state.trace` follows the contract in `evals/checks.py`.
+
+API pattern (claude-api skill, Haiku 5.5): adaptive thinking is on by default, effort
+low; the full `response.content` is appended unchanged (thinking blocks included,
+earlier turns never edited); tool results of one turn go back in one user message;
+the frozen system prompt carries an explicit cache breakpoint and top-level
+`cache_control` caches the growing conversation; `pause_turn` is resumed by
+re-sending; `refusal` and `max_tokens` end the run with status `error`. Every call
+goes through `BudgetedClient` (rule 5), so the $9 cap stops it.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from agent import prompts, tools
+from agent.tools import RunContext, Services
+from core import guardrails
+from core.budget import BudgetExceeded
+from core.guardrails import wrap_untrusted
+
+DEFAULT_MODEL = "claude-haiku-5-5"
+MAX_TURNS = 12
+MAX_TOKENS = 8000
+EFFORT = "low"
+
+
+@dataclass
+class RunState:
+    ctx: RunContext
+    client: Any
+    model: str = DEFAULT_MODEL
+    messages: list = field(default_factory=list)
+    pending_results: list = field(default_factory=list)  # tool results held while the farmer reviews
+    pending_approval: tuple | None = None                 # (tool_use_id, assumptions_id)
+
+    @property
+    def trace(self) -> dict:
+        return self.ctx.trace
+
+    @property
+    def status(self) -> str:
+        return self.ctx.trace["status"]
+
+
+def new_trace(form: dict, *, case_id: str | None = None, model: str = DEFAULT_MODEL) -> dict:
+    return {"case_id": case_id, "status": "running", "input": dict(form or {}), "tool_calls": [],
+            "approval": None, "search_findings": [], "calculator": None, "final": None, "escalation": None,
+            "warnings": [], "messages_to_user": [], "agent_notes": [], "rejected_answers": [], "code_facts": {},
+            "error": None, "cost_usd": 0.0, "turns": 0, "model": model}
+
+
+def request_kwargs(state: RunState) -> dict:
+    return {
+        "model": state.model,
+        "max_tokens": MAX_TOKENS,
+        "system": [{"type": "text", "text": prompts.SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+        "tools": tools.TOOLS,
+        "messages": state.messages,
+        "output_config": {"effort": EFFORT},
+        "cache_control": {"type": "ephemeral"},
+    }
+
+
+def _tool_result(tool_use_id: str, content: Any, is_error: bool = False) -> dict:
+    text = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False, default=str)
+    block = {"type": "tool_result", "tool_use_id": tool_use_id, "content": text}
+    if is_error:
+        block["is_error"] = True
+    return block
+
+
+def _finish(state: RunState, status: str, error: str | None = None) -> RunState:
+    state.trace["status"] = status
+    if error:
+        state.trace["error"] = error
+    return state
+
+
+def start_run(form: dict, *, client: Any = None, model: str = DEFAULT_MODEL, services: Services | None = None,
+              harness: dict | None = None, case_id: str | None = None, screen_notes_with_model: bool = True) -> RunState:
+    """Validate the form (no model call if it is rejected), screen the notes, run turns
+    until the agent pauses, asks, finishes or escalates."""
+    trace = new_trace(form, case_id=case_id, model=model)
+    v = guardrails.validate_inputs(form)
+    trace["warnings"] += v["warnings"]
+    clean = v["clean"]
+    ctx = RunContext(form=clean, services=services, trace=trace, harness=dict(harness or {}),
+                     country=v["country"], lat=clean.get("lat"), lon=clean.get("lon"), chat_only=v["chat_only"],
+                     unconfirmed_yields=v["unconfirmed_yields"])
+    state = RunState(ctx=ctx, client=client, model=model)
+    if not v["ok"]:
+        trace["messages_to_user"].append(v["message"])
+        return _finish(state, "rejected")
+    if client is None:
+        from core.budget import make_client
+        state.client = client = make_client()
+    if services is None:
+        ctx.services = tools.live_services(search_client=client)
+    if ctx.unconfirmed_yields:
+        trace["code_facts"]["plausible_yield_t_ha"] = {c: [lo, hi] for c, (_, lo, hi) in ctx.unconfirmed_yields.items()}
+    if not ctx.chat_only:
+        ctx.upfront_escalations = guardrails.escalation_reasons(water_source=ctx.water_source, ha=clean["ha"])
+        screen = guardrails.screen_notes(clean.get("notes", ""), client=client if screen_notes_with_model else None)
+        trace["cost_usd"] += screen["cost_usd"]
+        ctx.notes_text, ctx.notes_removed = screen["text"], screen["removed"]
+        if screen["warning"]:
+            trace["warnings"].append(screen["warning"])
+    state.messages.append({"role": "user", "content": prompts.initial_message(ctx)})
+    return _advance(state)
+
+
+def resume_after_approval(state: RunState, approved: bool = True, edits: dict | None = None) -> RunState:
+    """Give the farmer's answer at the approval gate to the agent and continue."""
+    if state.status != "awaiting_approval" or not state.pending_approval:
+        raise ValueError(f"run is {state.status}, not awaiting approval")
+    tool_use_id, assumptions_id = state.pending_approval
+    content = tools.apply_approval(state.ctx, assumptions_id, approved, edits)
+    results = state.pending_results + [_tool_result(tool_use_id, content)]
+    state.pending_results, state.pending_approval = [], None
+    state.messages.append({"role": "user", "content": results})
+    return _advance(state)
+
+
+def resume_with_reply(state: RunState, reply: str, *, confirm_yields: bool = False) -> RunState:
+    """Give the farmer's reply to the agent's question and continue. `confirm_yields`
+    is the UI's confirm button for a typical yield outside the plausible band."""
+    if state.status != "needs_user_input":
+        raise ValueError(f"run is {state.status}, not waiting for the farmer")
+    text = "The farmer replied:\n" + wrap_untrusted(reply, "farmer_message")
+    ctx = state.ctx
+    if confirm_yields and ctx.unconfirmed_yields:
+        confirmed = ", ".join(f"{c.replace('_', ' ')} {v:g} t/ha" for c, (v, _, _) in ctx.unconfirmed_yields.items())
+        ctx.unconfirmed_yields = {}
+        state.trace["warnings"].append(f"Typical yield confirmed by the farmer: {confirmed}.")
+        text += f"\n\nCode: the farmer confirmed the typical yield ({confirmed}). Approval and the calculator are unlocked."
+    state.messages.append({"role": "user", "content": text})
+    return _advance(state)
+
+
+def _advance(state: RunState) -> RunState:
+    ctx, trace = state.ctx, state.trace
+    trace["status"] = "running"
+    while True:
+        if ctx.turn >= MAX_TURNS:
+            return _finish(state, "error", f"turn limit reached ({MAX_TURNS} turns)")
+        try:
+            response, cost = state.client.create(**request_kwargs(state))
+        except BudgetExceeded as e:
+            return _finish(state, "error", f"budget cap: {e}")
+        except Exception as e:  # API or network error after the SDK's own retries
+            return _finish(state, "error", f"model call failed: {type(e).__name__}: {str(e)[:200]}")
+        ctx.turn += 1
+        trace["turns"] = ctx.turn
+        trace["cost_usd"] += cost
+        content = list(response.content or [])
+        state.messages.append({"role": "assistant", "content": response.content})
+        stop = response.stop_reason
+        if stop == "refusal":
+            return _finish(state, "error", "the model refused to continue")
+        if stop == "max_tokens":
+            return _finish(state, "error", f"the reply hit max_tokens ({MAX_TOKENS})")
+        if stop == "pause_turn":
+            continue
+        texts = [b.text for b in content if getattr(b, "type", "") == "text" and b.text.strip()]
+        tool_uses = [b for b in content if getattr(b, "type", "") == "tool_use"]
+        if not tool_uses:
+            if not texts:
+                return _finish(state, "error", "empty reply")
+            trace["messages_to_user"].append("\n\n".join(texts).strip())
+            return _finish(state, "needs_user_input")
+        if texts:
+            trace["agent_notes"].append("\n\n".join(texts))  # narration between tool calls: not shown as an answer
+        results, pause, ended = [], None, False
+        for tu in tool_uses:
+            if ended:
+                break
+            if pause and tu.name == "request_user_approval":
+                results.append(_tool_result(tu.id, {"ok": False, "error": "one approval request at a time"}, True))
+                continue
+            outcome = tools.dispatch(ctx, tu.name, tu.input)
+            if outcome.control == "pause":
+                pause = (tu.id, outcome.content["assumptions_id"])
+            elif outcome.control in ("done", "escalated"):
+                ended = True
+            else:
+                results.append(_tool_result(tu.id, outcome.content, outcome.is_error))
+        if ended:
+            return state  # status set by the tool
+        if pause:
+            state.pending_results, state.pending_approval = results, pause
+            return _finish(state, "awaiting_approval")
+        state.messages.append({"role": "user", "content": results})
+
+
+def auto_approve(state: RunState, approval: Any = "auto") -> RunState:
+    """Eval harness approval: "auto" approves as proposed; {"edits": {"crop_price": {crop:
+    {"multiply": x}}}} edits crop prices first (case 15)."""
+    edits = {}
+    if isinstance(approval, dict):
+        proposed = {r["id"]: r["value"] for r in state.trace["approval"]["proposed"]}
+        for group, by_key in (approval.get("edits") or {}).items():
+            for key, rule in by_key.items():
+                rid = f"{group}.{key}"
+                if rid in proposed and "multiply" in rule:
+                    edits[rid] = round(proposed[rid] * float(rule["multiply"]), 6)
+                elif rid in proposed and "value" in rule:
+                    edits[rid] = float(rule["value"])
+    return resume_after_approval(state, approved=True, edits=edits)
+

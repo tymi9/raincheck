@@ -15,3 +15,6 @@ __pycache__/
 
 # app caches and results scratch
 data/cache/
+
+# eval dry runs (offline, scripted client)
+evals/results/dry-run/

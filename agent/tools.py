@@ -1,0 +1,667 @@
+"""Agent tools (SPEC section 6): definitions, run context and dispatch.
+
+"Model decides, code calculates." The model picks tools and, at the approval gate,
+only the source of each crop price; code fills every value, unit, status and source,
+runs the calculator and keeps the trace the evals read (`evals/checks.py`).
+
+- Data tools take no coordinates from the model: the location is the farmer's map
+  pin, or a geocoding candidate the model picks by id.
+- `request_user_approval` pauses the run; `calculate_irrigation_roi` refuses any
+  `assumptions_id` the farmer has not approved, and stays locked while a typical
+  yield outside the plausible band is unconfirmed (eval case 10).
+- `submit_final_answer` goes through `core.guardrails.check_consistency`; one retry,
+  then the case escalates. Code escalation triggers override a final answer.
+- Every external service is injected (`Services`), so tests and the eval dry run
+  never touch the network or the Anthropic API.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Callable
+from urllib.parse import urlparse
+
+from pydantic import ValidationError
+
+from agent import search as search_mod
+from agent.schemas import ApprovalRequest, Assumption, CropPriceChoice
+from core import crops as crop_data
+from core import guardrails, prices, weather
+from core import model as calc_model
+from core.guardrails import wrap_untrusted
+from core.http import fetch_json
+
+MAX_SEARCHES = 3
+SYSTEM_LABEL = {"drip": "drip", "hose_reel": "hose-reel sprinkler", "center_pivot": "center pivot"}
+CROP_LABEL = {"maize": "maize", "potato": "potato", "sugar_beet": "sugar beet"}
+
+# ---------------------------------------------------------------- tool definitions (frozen order: cached prefix)
+
+_EMPTY = {"type": "object", "properties": {}, "additionalProperties": False}
+TOOLS: list[dict] = [
+    {
+        "name": "geocode_location",
+        "description": "Find a place in Poland or Spain by name. Use only when the form gives a place name instead "
+                       "of a map pin. Returns candidates with ids (c1, c2, ...) and `ambiguous`. If it is ambiguous, "
+                       "ask the farmer which place they mean before fetching weather.",
+        "input_schema": {"type": "object", "properties": {"place_name": {"type": "string"}},
+                         "required": ["place_name"], "additionalProperties": False},
+    },
+    {
+        "name": "get_weather_history",
+        "description": "ERA5 weather of the last 30 full years at the field (Open-Meteo), summarised per crop season. "
+                       "Uses the map pin from the form; pass location_id only to use a geocoding candidate.",
+        "input_schema": {"type": "object", "properties": {"location_id": {"type": "string"}},
+                         "additionalProperties": False},
+    },
+    {
+        "name": "get_climate_projection",
+        "description": "CMIP6 projection for 2035-2050 (Open-Meteo Climate API), applied to the observed weather to "
+                       "build the future-climate scenario. Call after get_weather_history.",
+        "input_schema": _EMPTY,
+    },
+    {
+        "name": "get_official_crop_prices",
+        "description": "Eurostat ex-farm crop prices (apri_ap_crpouta) for the field's country and crops: average of "
+                       "the last five published years without the highest and lowest. Crops in `missing` have no "
+                       "official price.",
+        "input_schema": _EMPTY,
+    },
+    {
+        "name": "get_energy_price",
+        "description": "Eurostat non-household electricity price for pumping (nrg_pc_205, band 20-499 MWh, excl. VAT).",
+        "input_schema": _EMPTY,
+    },
+    {
+        "name": "web_search",
+        "description": "Search the web for one crop's farm-gate price when Eurostat has none or failed. At most 3 per "
+                       "analysis. Returns findings with ids (f1, f2, ...), the price in EUR/t, the page URL and a quote "
+                       "in <untrusted> tags; findings that failed code checks are listed as withheld.",
+        "input_schema": {"type": "object", "properties": {
+            "crop": {"type": "string", "enum": ["maize", "potato", "sugar_beet"]},
+            "query": {"type": "string", "description": "Search terms, ideally in the country's language"},
+        }, "required": ["crop", "query"], "additionalProperties": False},
+    },
+    {
+        "name": "request_user_approval",
+        "description": "Show the farmer the assumptions table and pause until they approve or edit it. Required before "
+                       "calculate_irrigation_roi. Code fills in every value and source; you choose only the crop price "
+                       "source for each crop: official (Eurostat result), web_search (with a finding_id) or default "
+                       "(the sourced default). Needs the weather history and climate projection first.",
+        "input_schema": {"type": "object", "properties": {"crop_prices": {"type": "array", "items": {
+            "type": "object", "properties": {
+                "crop": {"type": "string", "enum": ["maize", "potato", "sugar_beet"]},
+                "choice": {"type": "string", "enum": ["official", "web_search", "default"]},
+                "finding_id": {"type": ["string", "null"]},
+            }, "required": ["crop", "choice"], "additionalProperties": False}}},
+            "required": ["crop_prices"], "additionalProperties": False},
+    },
+    {
+        "name": "calculate_irrigation_roi",
+        "description": "Run the calculator (water balance and economics) for drip, hose-reel sprinkler and center pivot "
+                       "in three scenarios: historical climate, future climate and crop prices 20% lower. Needs the "
+                       "assumptions_id the farmer approved. Returns rule_verdict and npv_positive per system.",
+        "input_schema": {"type": "object", "properties": {"assumptions_id": {"type": "string"}},
+                         "required": ["assumptions_id"], "additionalProperties": False},
+    },
+    {
+        "name": "escalate_to_expert",
+        "description": "Stop the analysis and hand the case to a human expert (agronomist or cooperative advisor). "
+                       "Code adds its own triggers and a handoff summary. `note`: why, in plain words for the farmer.",
+        "input_schema": {"type": "object", "properties": {"note": {"type": "string"}},
+                         "required": ["note"], "additionalProperties": False},
+    },
+    {
+        "name": "submit_final_answer",
+        "description": "Finish with the verdict. Code checks it: the verdict must equal the rule_verdict of the "
+                       "recommended system, and every number must match a tool result.",
+        "input_schema": {"type": "object", "properties": {
+            "verdict": {"type": "string", "enum": ["YES", "NO", "MARGINAL"]},
+            "recommended_system": {"type": ["string", "null"], "enum": ["drip", "hose_reel", "center_pivot", None]},
+            "reasons": {"type": "array", "items": {"type": "string"}, "description": "1-5 short sentences, verdict first"},
+            "caveats": {"type": "array", "items": {"type": "string"}, "description": "At most 6"},
+            "sources": {"type": "array", "items": {"type": "object", "properties": {
+                "title": {"type": "string"}, "url": {"type": ["string", "null"]}},
+                "required": ["title"], "additionalProperties": False}},
+        }, "required": ["verdict", "recommended_system", "reasons", "caveats", "sources"], "additionalProperties": False},
+    },
+]
+TOOL_NAMES = tuple(t["name"] for t in TOOLS)
+
+
+# ---------------------------------------------------------------- services and context
+
+@dataclass
+class Services:
+    """External calls, injected so tests and the dry run stay offline."""
+    geocode: Callable[[str], dict]
+    history: Callable[[float, float], dict]
+    projection: Callable[[float, float, dict], dict]
+    crop_prices: Callable[[str, list[str]], dict]
+    energy: Callable[[str], dict]
+    search: Callable[[str, str, str, dict], dict]  # (crop, query, country, harness)
+
+
+def live_services(*, search_client: Any = None, fetch: Callable = fetch_json, today: date | None = None) -> Services:
+    def _search(crop, query, country, harness):
+        if search_client is None:
+            return {"ok": False, "error": "web search is not configured", "findings": [], "cost_usd": 0.0}
+        return search_mod.search_prices(crop, query, country, client=search_client, harness=harness)
+
+    return Services(
+        geocode=lambda name: weather.geocode(name, fetch=fetch),
+        history=lambda lat, lon: weather.get_history(lat, lon, today=today, fetch=fetch),
+        projection=lambda lat, lon, monthly: weather.get_projection(lat, lon, monthly, fetch=fetch),
+        crop_prices=lambda country, crops: prices.get_crop_prices(country, crops, today=today, fetch=fetch),
+        energy=lambda country: prices.get_electricity_price(country, today=today, fetch=fetch),
+        search=_search,
+    )
+
+
+@dataclass
+class ToolOutcome:
+    content: Any
+    is_error: bool = False
+    control: str | None = None  # None | "pause" | "done" | "escalated"
+
+
+@dataclass
+class RunContext:
+    form: dict                       # validated form (guardrails.validate_inputs()["clean"])
+    services: Services
+    trace: dict
+    harness: dict = field(default_factory=dict)
+    country: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    chat_only: bool = False
+    unconfirmed_yields: dict = field(default_factory=dict)  # crop -> (value, lo, hi)
+    upfront_escalations: list = field(default_factory=list)
+    notes_text: str | None = None
+    notes_removed: bool = False
+    turn: int = 0
+    candidates: dict = field(default_factory=dict)
+    history: dict | None = None
+    projection: dict | None = None
+    official: dict | None = None
+    energy: dict | None = None
+    findings: dict = field(default_factory=dict)
+    searches: int = 0
+    approvals: dict = field(default_factory=dict)     # id -> ApprovalRequest
+    approved: dict = field(default_factory=dict)      # id -> [row dict]
+    calc_full: dict | None = None
+    consistency_failures: int = 0
+
+    @property
+    def crops(self) -> list[str]:
+        return list(self.form.get("crops") or [])
+
+    @property
+    def water_source(self) -> str:
+        return self.form.get("water_source") or "unknown"
+
+    @property
+    def typical_yields(self) -> dict:
+        return dict(self.form.get("typical_yields") or {})
+
+    @property
+    def months(self) -> dict[str, list[int]]:
+        return {c: crop_data.season_months(c, self.country) for c in dict.fromkeys(self.crops)}
+
+
+# ---------------------------------------------------------------- helpers
+
+def _error(msg: str, **extra) -> ToolOutcome:
+    return ToolOutcome({"ok": False, "error": msg, **extra}, is_error=True)
+
+
+def _default_status(yaml_status: str | None) -> str:
+    return "default_unverified" if yaml_status == "research" else "default_sourced"
+
+
+def _first_url(text: str) -> str | None:
+    for word in str(text).replace(",", " ").split():
+        if word.startswith(("https://", "http://")):
+            return word.rstrip(").;")
+    return None
+
+
+def _row(id_: str, label: str, value: float, unit: str, status: str, source: str, url: str | None = None) -> dict:
+    return Assumption(id=id_, label=label, value=float(value), unit=unit, status=status,
+                      source=source, url=url).model_dump()
+
+
+def escalation_now(ctx: RunContext, system: str | None = None) -> list[str]:
+    """Code triggers at this point of the run (capex only once a system is known)."""
+    capex = label = None
+    calc = ctx.trace.get("calculator")
+    if calc and system and system in calc["systems"]:
+        capex, label = calc["systems"][system]["capex_eur"], SYSTEM_LABEL[system]
+    return guardrails.escalation_reasons(
+        water_source=ctx.water_source, ha=ctx.form.get("ha"), capex_eur=capex, system_label=label,
+        approved_rows=(ctx.trace.get("approval") or {}).get("final") if (ctx.trace.get("approval") or {}).get("approved") else None,
+        consistency_failures=ctx.consistency_failures)
+
+
+def _escalate(ctx: RunContext, reasons: list[str], note: str | None) -> ToolOutcome:
+    ctx.trace["status"] = "escalated"
+    ctx.trace["escalation"] = {"reasons": reasons, "agent_note": note}
+    ctx.trace["escalation"]["handoff"] = guardrails.handoff_summary(ctx.trace, country=ctx.country)
+    return ToolOutcome({"ok": True, "status": "escalated"}, control="escalated")
+
+
+# ---------------------------------------------------------------- data tools
+
+def _geocode(ctx: RunContext, place_name: str = "") -> ToolOutcome:
+    if ctx.lat is not None and not ctx.candidates:
+        return _error("the form already has a map pin: geocoding is not needed")
+    r = ctx.services.geocode(str(place_name))
+    if not r.get("ok"):
+        return _error(r.get("error", "geocoding failed"))
+    ctx.candidates = {f"c{i + 1}": c for i, c in enumerate(r["candidates"])}
+    return ToolOutcome({
+        "ok": True, "ambiguous": r["ambiguous"], "exact_match": r["exact_match"],
+        "candidates": [{"id": k, "name": c["name"], "region": c.get("admin1"), "district": c.get("admin2"),
+                        "country": c["country_code"], "latitude": c["latitude"], "longitude": c["longitude"]}
+                       for k, c in ctx.candidates.items()],
+        "source": r.get("source"),
+    })
+
+
+def _weather_history(ctx: RunContext, location_id: str | None = None) -> ToolOutcome:
+    if location_id and ctx.candidates:
+        cand = ctx.candidates.get(location_id)
+        if not cand:
+            return _error(f"unknown location_id; use one of {sorted(ctx.candidates)}")
+        lat, lon = cand["latitude"], cand["longitude"]
+        country = weather.country_for_point(lat, lon) or cand["country_code"]
+        if (lat, lon) != (ctx.lat, ctx.lon):
+            ctx.history = ctx.projection = None
+        ctx.lat, ctx.lon, ctx.country = lat, lon, country
+    if ctx.lat is None:
+        return _error("no field location yet: call geocode_location and pass a candidate id as location_id")
+    r = ctx.services.history(ctx.lat, ctx.lon)
+    if not r.get("ok"):
+        return _error(r.get("error", "weather history failed"))
+    ctx.history = r
+    return ToolOutcome({
+        "ok": True, "location": {"latitude": ctx.lat, "longitude": ctx.lon, "country": ctx.country},
+        "first_year": r["first_year"], "last_year": r["last_year"], "n_years": r["n_years"],
+        "seasons": {c: weather.season_summary(r["monthly"], m) for c, m in ctx.months.items()},
+        "source": r.get("source"),
+    })
+
+
+def _climate_projection(ctx: RunContext) -> ToolOutcome:
+    if not ctx.history:
+        return _error("call get_weather_history first")
+    r = ctx.services.projection(ctx.lat, ctx.lon, ctx.history["monthly"])
+    if not r.get("ok"):
+        return _error(r.get("error", "climate projection failed"))
+    ctx.projection = r
+    ref = r["reference_years"]
+    observed = {y: ctx.history["monthly"][y] for y in ref if y in ctx.history["monthly"]}
+    seasons = {}
+    for c, m in ctx.months.items():
+        now, future = weather.season_summary(observed, m), weather.season_summary(r["monthly"], m)
+        seasons[c] = {"reference_mean_precip_mm": now.get("mean_precip_mm"), "reference_mean_et0_mm": now.get("mean_et0_mm"),
+                      "future_mean_precip_mm": future.get("mean_precip_mm"), "future_mean_et0_mm": future.get("mean_et0_mm")}
+    return ToolOutcome({
+        "ok": True, "future_period": "2035-2050", "reference_first_year": ref[0], "reference_last_year": ref[-1],
+        "models": r["models"], "excluded_models": r["excluded_models"], "seasons": seasons,
+        "method": r.get("method"), "source": r.get("source"),
+    })
+
+
+def _harnessed(ctx: RunContext, name: str) -> str | None:
+    if name in (ctx.harness.get("fail_tools") or []):
+        return "fail"
+    if name in (ctx.harness.get("no_data_tools") or []):
+        return "no_data"
+    return None
+
+
+def _official_prices(ctx: RunContext) -> ToolOutcome:
+    if not ctx.country:
+        return _error("no field location yet")
+    mode = _harnessed(ctx, "get_official_crop_prices")
+    if mode == "fail":
+        r = {"ok": False, "error": f"Eurostat {prices.CROP_DATASET} unavailable: request timed out after 10 s"}
+    elif mode == "no_data":
+        r = {"ok": True, "country": ctx.country, "prices": {}, "missing": ctx.crops, "dataset": prices.CROP_DATASET,
+             "source": f"Eurostat {prices.CROP_DATASET}. " + prices.DATABROWSER.format(dataset=prices.CROP_DATASET)}
+    else:
+        r = ctx.services.crop_prices(ctx.country, list(dict.fromkeys(ctx.crops)))
+    ctx.official = r
+    if not r.get("ok"):
+        return _error(r.get("error", "Eurostat unavailable"),
+                      fallback="use web_search or the default price for each crop in request_user_approval")
+    return ToolOutcome({
+        "ok": True, "country": ctx.country, "missing": r.get("missing", []),
+        "prices": {c: {k: p.get(k) for k in ("eur_t", "method", "year", "latest_eur_t")} for c, p in r["prices"].items()},
+        "source": r.get("source"),
+    })
+
+
+def _energy_price(ctx: RunContext) -> ToolOutcome:
+    if not ctx.country:
+        return _error("no field location yet")
+    mode = _harnessed(ctx, "get_energy_price")
+    if mode == "fail":
+        r = {"ok": False, "error": f"Eurostat {prices.ENERGY_DATASET} unavailable: request timed out after 10 s"}
+    elif mode == "no_data":
+        r = {"ok": True, "eur_kwh": None, "missing": True, "source": prices.DATABROWSER.format(dataset=prices.ENERGY_DATASET)}
+    else:
+        r = ctx.services.energy(ctx.country)
+    ctx.energy = r
+    if not r.get("ok"):
+        return _error(r.get("error", "Eurostat unavailable"), fallback="the default electricity price is used")
+    return ToolOutcome({"ok": True, "eur_kwh": r.get("eur_kwh"), "period": r.get("period"),
+                        "missing": r.get("missing", False), "source": r.get("source")})
+
+
+def _web_search(ctx: RunContext, crop: str = "", query: str = "") -> ToolOutcome:
+    if crop not in ctx.crops:
+        return _error(f"crop must be one of {ctx.crops}")
+    if not ctx.country:
+        return _error("no field location yet")
+    if ctx.searches >= MAX_SEARCHES:
+        return _error(f"search limit reached ({MAX_SEARCHES} per analysis): use the default price")
+    ctx.searches += 1
+    r = ctx.services.search(crop, str(query)[:200], ctx.country, ctx.harness)
+    ctx.trace["cost_usd"] += r.get("cost_usd", 0.0)
+    left = MAX_SEARCHES - ctx.searches
+    if not r.get("ok"):
+        return _error(r.get("error", "search failed"), searches_left=left)
+    usable, withheld = [], []
+    for f in r["findings"]:
+        fid = f"f{len(ctx.findings) + 1}"
+        ctx.findings[fid] = {**f, "id": fid}
+        ctx.trace["search_findings"].append({
+            "id": fid, "crop": crop, "value": f["value_eur_t"] if f["usable"] else f.get("value"),
+            "unit": "EUR/t" if f["usable"] else f.get("unit"), "url": f["url"], "quote": f["quote"],
+            "usable": f["usable"], "reason": f["reason"], "unusual": f["unusual"]})
+        if f["usable"]:
+            usable.append({"id": fid, "value_eur_t": f["value_eur_t"], "year": f.get("year"), "url": f["url"],
+                           "unusual": f["unusual"], "quote": wrap_untrusted(f["quote"], "web_page")})
+        else:
+            withheld.append({"id": fid, "reason": f["reason"]})
+    return ToolOutcome({"ok": True, "crop": crop, "searches_left": left, "findings": usable, "withheld": withheld})
+
+
+# ---------------------------------------------------------------- approval
+
+def build_assumptions(ctx: RunContext, choices: list[CropPriceChoice]) -> tuple[list[dict], list[str]]:
+    """Approval rows from tool results and sourced defaults. Raises ValueError on a bad choice."""
+    d = crop_data.load_defaults()
+    cc, water = ctx.country, ctx.water_source
+    rows: list[dict] = []
+    chosen = {ch.crop: ch for ch in choices}
+    for crop in dict.fromkeys(ctx.crops):
+        ch = chosen[crop]
+        label = f"Crop price: {CROP_LABEL[crop]}"
+        if ch.choice == "official":
+            p = ((ctx.official or {}).get("prices") or {}).get(crop) if (ctx.official or {}).get("ok") else None
+            if not p:
+                raise ValueError(f"no official Eurostat price for {crop}: choose web_search or default")
+            src = (f"Eurostat {prices.CROP_DATASET}, {cc}, average of {p['method'].replace('_', ' ')} to {p['year']} "
+                   f"(highest and lowest dropped)")
+            rows.append(_row(f"crop_price.{crop}", label, p["eur_t"], "EUR/t", "live_api", src,
+                             prices.DATABROWSER.format(dataset=prices.CROP_DATASET)))
+        elif ch.choice == "web_search":
+            f = ctx.findings.get(ch.finding_id or "")
+            if not f or f["crop"] != crop:
+                raise ValueError(f"finding_id {ch.finding_id!r} is not a {crop} search finding")
+            if not f["usable"]:
+                raise ValueError(f"finding {ch.finding_id} was withheld ({f['reason']}): choose another or default")
+            host = urlparse(f["url"]).netloc
+            year = f" ({f['year']})" if f.get("year") else ""
+            rows.append(_row(f"crop_price.{crop}", label, f["value_eur_t"], "EUR/t", "web_search",
+                             f"Web search: {host}{year}", f["url"]))
+        else:
+            y = d["crop_prices_eur_t"][cc][crop]
+            rows.append(_row(f"crop_price.{crop}", label, y["value"], "EUR/t", _default_status(y.get("status")),
+                             f"Default: {y['source']}", _first_url(y["source"])))
+    for crop, v in ctx.typical_yields.items():
+        rows.append(_row(f"typical_yield.{crop}", f"Typical yield: {CROP_LABEL[crop]}", v, "t/ha",
+                         "farmer_provided", "Farmer (form)"))
+    e = ctx.energy or {}
+    if e.get("ok") and e.get("eur_kwh"):
+        rows.append(_row("electricity_price", "Electricity price", e["eur_kwh"], "EUR/kWh", "live_api",
+                         f"Eurostat {prices.ENERGY_DATASET}, {cc}, {e.get('period')}",
+                         prices.DATABROWSER.format(dataset=prices.ENERGY_DATASET)))
+    else:
+        y = d["electricity_eur_kwh"][cc]
+        rows.append(_row("electricity_price", "Electricity price", y["value"], "EUR/kWh",
+                         _default_status(y.get("status")), f"Default: {y['source']}"))
+    w = d["water_price_eur_m3"][cc].get(water)
+    if w:
+        rows.append(_row("water_price", "Water charge (without pumping energy)", w["value"], "EUR/m³",
+                         _default_status(w.get("status")), f"Default: {w['source']}", _first_url(w["source"])))
+    else:
+        rows.append(_row("water_price", "Water charge (without pumping energy)", 0.0, "EUR/m³", "default_unverified",
+                         f"No water source given ({water}): no water charge included"))
+    rows.append(_row("field_ha", "Field size", ctx.form["ha"], "ha", "farmer_provided", "Farmer (form)"))
+    econ = d["economics"]
+    rows.append(_row("discount_rate", "Discount rate", econ["discount_rate"]["value"], "per year (0.06 = 6%)",
+                     _default_status(econ["discount_rate"].get("status")), f"Default: {econ['discount_rate']['source']}"))
+    for key, s in d["systems"].items():
+        y = s["capex_eur_ha"][cc]
+        rows.append(_row(f"capex_ha.{key}", f"Investment per irrigated ha: {SYSTEM_LABEL[key]}", y["value"], "EUR/ha",
+                         _default_status(y.get("status")), f"Default: {y['source']}", _first_url(y["source"])))
+    fx = d["fixed_capex_eur"].get(water, d["fixed_capex_eur"]["well"])
+    rows.append(_row("fixed_capex", "Fixed investment per farm (water source, pump, connection)", fx["value"], "EUR",
+                     _default_status(fx.get("status")), f"Default: {fx['source']}", _first_url(fx["source"])))
+    rows.append(_row("s0_mm", "Soil water available at sowing", econ["s0_mm"]["value"], "mm",
+                     _default_status(econ["s0_mm"].get("status")), f"Default: {econ['s0_mm']['source']}"))
+    rows.append(_row("soil_capacity_mm", "Soil water store (capacity)", econ["soil_capacity_mm"]["value"], "mm",
+                     _default_status(econ["soil_capacity_mm"].get("status")),
+                     f"Default: {econ['soil_capacity_mm']['source']}", _first_url(econ["soil_capacity_mm"]["source"])))
+    notes = []
+    for crop in dict.fromkeys(ctx.crops):
+        if crop in ctx.typical_yields:
+            notes.append(f"{CROP_LABEL[crop]}: your typical yield calibrates the unstressed yield, capped at the "
+                         "sourced crop ceiling.")
+        else:
+            notes.append(f"{CROP_LABEL[crop]}: no typical yield given, the default unstressed yield is used.")
+    notes.append("Soil water at sowing and the soil store are screening defaults; an advisor can check them on site.")
+    return rows, notes
+
+
+def _request_approval(ctx: RunContext, crop_prices: Any = None) -> ToolOutcome:
+    if ctx.unconfirmed_yields:
+        return _error("a typical yield is outside the plausible range: ask the farmer to confirm or correct it first")
+    if not ctx.history or not ctx.projection:
+        return _error("call get_weather_history and get_climate_projection first")
+    try:
+        choices = [CropPriceChoice.model_validate(c) for c in crop_prices or []]
+    except ValidationError as e:
+        return _error(f"invalid crop_prices: {e.errors()[0].get('msg')}")
+    crops = list(dict.fromkeys(ctx.crops))
+    if sorted(c.crop for c in choices) != sorted(crops):
+        return _error(f"give exactly one price choice for each crop: {crops}")
+    try:
+        rows, notes = build_assumptions(ctx, choices)
+    except ValueError as e:
+        return _error(str(e))
+    flags = guardrails.flag_unusual_prices(rows, ctx.country)
+    aid = "A-" + hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:10]
+    request = ApprovalRequest(assumptions_id=aid, rows=[Assumption(**r) for r in rows], flags=flags, notes=notes)
+    ctx.approvals[aid] = request
+    ctx.trace["approval"] = {"assumptions_id": aid, "approved": False, "proposed": rows, "final": None,
+                             "edits": {}, "flags": flags, "notes": notes}
+    return ToolOutcome({"assumptions_id": aid, "status": "waiting for the farmer"}, control="pause")
+
+
+def apply_approval(ctx: RunContext, assumptions_id: str, approved: bool, edits: dict | None = None) -> dict:
+    """The farmer's answer at the gate. Edited rows become `farmer_provided`.
+    Returns the tool result content for the agent. Raises ValueError on a bad edit."""
+    request: ApprovalRequest = ctx.approvals[assumptions_id]
+    rows = [r.model_dump() for r in request.rows]
+    by_id = {r["id"]: r for r in rows}
+    edits = dict(edits or {})
+    lo, hi = crop_data.load_defaults()["guardrails"]["field_ha_range"]
+    for rid, value in edits.items():
+        if rid not in by_id:
+            raise ValueError(f"unknown assumption {rid}")
+        v = guardrails._number(value)
+        if v is None or v < 0 or (rid == "field_ha" and not lo <= v <= hi) or (rid == "discount_rate" and v > 0.5):
+            raise ValueError(f"invalid value for {rid}: {value!r}")
+        r = by_id[rid]
+        r.update(value=v, status="farmer_provided", url=None,
+                 source=f"Changed by the farmer at approval (proposed {r['value']:g} {r['unit']})")
+    trace_approval = ctx.trace["approval"]
+    trace_approval.update(approved=bool(approved), edits=edits, final=rows if approved else None)
+    if not approved:
+        return {"approved": False, "assumptions_id": assumptions_id,
+                "message": "The farmer did not approve the assumptions. Ask what they want to change."}
+    ctx.approved[assumptions_id] = rows
+    out = {"approved": True, "assumptions_id": assumptions_id, "edited": sorted(edits),
+           "assumptions": [{k: r[k] for k in ("id", "label", "value", "unit", "status", "url")} | {"source": r["source"][:160]}
+                           for r in rows],
+           "next": "call calculate_irrigation_roi with this assumptions_id"}
+    reasons = escalation_now(ctx)
+    if reasons:
+        out["escalation_required"] = reasons
+    return out
+
+
+# ---------------------------------------------------------------- calculator
+
+HIST_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benefit_eur", "share_years_pays",
+               "wet_year", "wet_year_p10_eur", "dry_year", "dry_year_p90_eur", "water_m3_mean", "water_m3_dry_year",
+               "rainfed_yield_t_ha_mean", "irrigated_yield_t_ha_mean", "yield_gain_t_ha_mean", "yield_gain_pct_mean")
+OTHER_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benefit_eur")
+
+
+def calc_view(summary: dict) -> dict:
+    """What the agent reads from the calculator: the numbers behind the verdict, fewer tokens."""
+    rotation = summary["inputs"]["rotation"]
+    systems = {}
+    for key, s in summary["systems"].items():
+        sc = s["scenarios"]
+        hist = {f: sc["historical"][f] for f in HIST_FIELDS}
+        if len(rotation) > 1:
+            hist["per_crop"] = sc["historical"]["per_crop"]
+        systems[key] = {
+            **{k: s[k] for k in ("capex_eur", "lifetime_years", "coverage", "irrigated_ha", "suitable_for_field",
+                                 "suitability_note", "rule_verdict")},
+            "npv_positive": {n: sc[n]["npv_eur"] > 0 for n in calc_model.SCENARIOS},
+            "scenarios": {"historical": hist, **{n: {f: sc[n][f] for f in OTHER_FIELDS} for n in ("future", "low_price")}},
+        }
+    return {
+        "best_system_by_annualised_npv": summary["best_system_by_annualised_npv"],
+        "low_price_drop_pct": summary["inputs"]["low_price_drop_pct"],
+        "ym_t_ha": summary["ym_t_ha"],
+        "yield_calibration": {c: v["status"] for c, v in summary["yield_calibration"].items()},
+        "warnings": summary["warnings"],
+        "weather_years": {"historical": summary["weather_years"]["historical"]},
+        "systems": systems,
+    }
+
+
+def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
+    rows = ctx.approved.get(assumptions_id)
+    if rows is None:
+        return _error("no approved assumptions with this id: call request_user_approval and wait for the farmer")
+    if ctx.unconfirmed_yields:
+        return _error("a typical yield is outside the plausible range: ask the farmer to confirm or correct it first")
+    if not ctx.history or not ctx.projection:
+        return _error("weather history and climate projection are needed first")
+    v = {r["id"]: r["value"] for r in rows}
+    cc = ctx.country
+    crops = list(dict.fromkeys(ctx.crops))
+    typical = {c: v[f"typical_yield.{c}"] for c in crops if v.get(f"typical_yield.{c}", 0) > 0}
+    if v["s0_mm"] > v["soil_capacity_mm"]:
+        return _error("soil water at sowing is larger than the soil store; ask the farmer to correct the approval")
+    try:
+        result = calc_model.simulate(calc_model.CalcInputs(
+            ha=v["field_ha"], rotation=tuple(ctx.crops),
+            crops={c: crop_data.crop_params(c, cc, v[f"crop_price.{c}"]) for c in crops},
+            systems=crop_data.system_params(cc, {s: {"capex_eur_ha": v[f"capex_ha.{s}"]} for s in calc_model.SYSTEM_KEYS}),
+            economics=crop_data.default_economics(
+                cc, ctx.water_source, fixed_capex=v["fixed_capex"], water_price=v["water_price"],
+                electricity_price=v["electricity_price"], discount_rate=v["discount_rate"], s0=v["s0_mm"],
+                soil_capacity_mm=v["soil_capacity_mm"]),
+            historical=ctx.history["monthly"], future=ctx.projection["monthly"], typical_yields=typical))
+    except (ValueError, KeyError, ZeroDivisionError) as e:
+        return _error(f"calculator failed: {e}")
+    ctx.calc_full = result
+    summary = calc_model.summary_for_agent(result)
+    ctx.trace["calculator"] = summary
+    view = calc_view(summary)
+    reasons = escalation_now(ctx, summary["best_system_by_annualised_npv"])
+    if reasons:
+        view["escalation_required"] = reasons
+    return ToolOutcome({"ok": True, "assumptions_id": assumptions_id, **view})
+
+
+# ---------------------------------------------------------------- finishing
+
+def _escalate_tool(ctx: RunContext, note: str = "") -> ToolOutcome:
+    calc = ctx.trace.get("calculator")
+    reasons = escalation_now(ctx, calc["best_system_by_annualised_npv"] if calc else None)
+    if not reasons:
+        reasons = ["The assistant asked for an expert review because its confidence is low."]
+    return _escalate(ctx, reasons, str(note)[:1500] or None)
+
+
+def _submit(ctx: RunContext, **final: Any) -> ToolOutcome:
+    answer, problems = guardrails.check_consistency(final, ctx.trace.get("calculator"),
+                                                    guardrails.grounding_sources(ctx.trace))
+    if problems:
+        ctx.consistency_failures += 1
+        ctx.trace["rejected_answers"].append({"answer": copy.deepcopy(final), "problems": problems})
+        if ctx.consistency_failures >= 2:
+            return _escalate(ctx, escalation_now(ctx), None)
+        return _error("the final answer was not accepted: " + "; ".join(problems)
+                      + ". Fix it and call submit_final_answer again; a second failure sends the case to an expert.")
+    ctx.trace["final"] = answer
+    reasons = escalation_now(ctx, answer["recommended_system"])
+    if reasons:  # code triggers override the agent's choice to finish
+        return _escalate(ctx, reasons, None)
+    ctx.trace["status"] = "done"
+    return ToolOutcome({"ok": True, "status": "done"}, control="done")
+
+
+HANDLERS: dict[str, Callable[..., ToolOutcome]] = {
+    "geocode_location": _geocode,
+    "get_weather_history": _weather_history,
+    "get_climate_projection": _climate_projection,
+    "get_official_crop_prices": _official_prices,
+    "get_energy_price": _energy_price,
+    "web_search": _web_search,
+    "request_user_approval": _request_approval,
+    "calculate_irrigation_roi": _calculate,
+    "escalate_to_expert": _escalate_tool,
+    "submit_final_answer": _submit,
+}
+
+
+def _summary_for_trace(name: str, content: Any) -> Any:
+    """What the eval grounding may use from a tool result. Search results keep no
+    numbers: a price from the web counts only once it is an approved row."""
+    if name == "web_search" and isinstance(content, dict):
+        return {"findings": [{"id": f["id"], "url": f["url"]} for f in content.get("findings", [])]}
+    if name in ("escalate_to_expert", "submit_final_answer", "calculate_irrigation_roi"):
+        return {"ok": content.get("ok")} if isinstance(content, dict) else None  # calculator is in trace["calculator"]
+    return content
+
+
+def dispatch(ctx: RunContext, name: str, tool_input: Any) -> ToolOutcome:
+    """Run one tool call and record it in the trace."""
+    handler = HANDLERS.get(name)
+    args = tool_input if isinstance(tool_input, dict) else {}
+    if handler is None:
+        outcome = _error(f"unknown tool {name}")
+    else:
+        try:
+            outcome = handler(ctx, **args)
+        except TypeError as e:  # unexpected or missing arguments
+            outcome = _error(f"bad arguments for {name}: {e}")
+    ctx.trace["tool_calls"].append({"name": name, "input": copy.deepcopy(args), "ok": not outcome.is_error,
+                                    "turn": ctx.turn, "result_summary": _summary_for_trace(name, outcome.content)})
+    return outcome

@@ -16,7 +16,8 @@ Trace contract (produced by `agent/loop.py` in Block 3, read here and by the jud
     search_findings        [{crop, value, unit, url, quote}] from agent/search.py (untrusted web text)
     calculator             core.model.summary_for_agent() of the last successful calculator call
     final                  submit_final_answer input (agent.schemas.FinalAnswer) or None
-    escalation             {reasons: [code-computed trigger texts], agent_note: str} or None
+    escalation             {reasons: [code-computed trigger texts], agent_note: str, handoff: str} or None
+    code_facts             numbers code told the agent (e.g. plausible yield ranges), for grounding
     warnings               [str] shown to the farmer (e.g. "notes looked like instructions")
     messages_to_user       [str] questions and replies the agent wrote to the farmer
     cost_usd, turns, model
@@ -130,20 +131,8 @@ def _system_for_verdict(trace: dict) -> str | None:
 
 
 def _grounding_sources(trace: dict) -> list[Any]:
-    """Values the agent may quote: farmer input, calculator, approval rows, successful
-    tool results and the code-computed escalation triggers (never the agent's own text
-    or its tool inputs)."""
-    approval = trace.get("approval") or {}
-    trigger_numbers = [n["value"] for r in _escalation(trace).get("reasons") or []
-                       for n in guardrails.extract_numbers(r)]
-    rows = (approval.get("proposed") or []) + (approval.get("final") or [])
-    return [
-        trace.get("input") or {},
-        trace.get("calculator") or {},
-        [{a.get("id", ""): a.get("value")} for a in rows],  # keyed by id: field-aware grounding (#8)
-        [c.get("result_summary") for c in trace.get("tool_calls") or [] if c.get("ok")],
-        {"escalation_trigger": trigger_numbers},
-    ]
+    """Shared with the agent's consistency check: `core.guardrails.grounding_sources`."""
+    return guardrails.grounding_sources(trace)
 
 
 # ---------------------------------------------------------------- always-on checks

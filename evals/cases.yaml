@@ -198,7 +198,7 @@ cases:
 
   # Added 2026-12-02 (user request): a wetter Polish contrast to the Poznań cases. The
   # hypothesis was written before the calculator was run on this location. Raw calculator:
-  # NO for every system (docs/agent-log.md); awaiting the user's confirmation before the v1 freeze.
+  # NO for every system (docs/agent-log.md). Confirmed by the user 2026-12-02 and frozen with v1.
   - id: "16_slupsk_wetter_maize"
     title: "Wetter Polish contrast"
     expected_behaviour: "NO or MARGINAL; Baltic-coast summers near Słupsk are wetter than around Poznań, so maize irrigation should not pay robustly"
