@@ -60,9 +60,10 @@ def test_numbers_inside_words_are_ignored():
     assert guardrails.extract_numbers("CMIP6 model EC_Earth3P_HR and ERA5") == []
 
 
-def test_allowed_values_adds_percentages_and_skips_bools():
-    vals = guardrails.allowed_values({"a": 0.25, "b": True, "c": None, "d": [3, {"e": -7}]})
-    assert {0.25, 25.0, 3.0, -7.0} <= vals  # signs are kept (review #8)
+def test_allowed_values_adds_percentages_for_shares_only_and_skips_bools():
+    vals = guardrails.allowed_values({"a": 0.25, "b": True, "c": None, "d": [3, {"e": -7}], "share": 0.4})
+    assert {0.25, 3.0, -7.0, 0.4, 40.0} <= vals  # signs are kept (review #8)
+    assert 25.0 not in vals  # percent form only for share-like fields (review 2 #3)
     assert 7.0 not in vals
     assert 1.0 not in vals  # True is not a number here
 

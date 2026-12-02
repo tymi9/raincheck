@@ -28,6 +28,19 @@ Review #8 (2026-12-02) made the match signed and field-aware:
   levels name the field; a price also matches per-unit keys such as `latest_eur_t`). Without this, the more numbers the calculator returns, the
   more invented numbers ground by coincidence. Escalation thresholds (keys with
   `trigger` or `threshold`) may be quoted in any context.
+
+Review 2 #3 (2026-12-02):
+- The percent form (0.87 -> 87) exists only for share-like fields (share, rate,
+  factor, drop, coverage, efficiency) and only for a claim with "%" or "percent": a
+  water price of 0.011 EUR/m³ no longer grounds "1.1 EUR/m³", nor a payback of 0.5
+  years "50 years".
+- When the words before a number in its sentence name a system (drip, hose-reel or
+  sprinkler, centre pivot), the number may only use values of the systems named in that
+  sentence; the same for scenarios (historical, future, lower prices). Values outside
+  any system or scenario (prices, field, weather) are always allowed. A number with no
+  system named before it ("It is the best ... (46,465 EUR), just ahead of the centre
+  pivot", v2 case 2), or a sentence naming all three, is not restricted.
+- Limitation: numbers written out in words ("payback is one year") are not extracted.
 """
 from __future__ import annotations
 
@@ -46,7 +59,7 @@ _NUMBER = re.compile(
     r"(?P<sign2>[-−–]\s?)?"
     r"(?P<num>\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)"
     r"(?:\s?(?P<mult>million|mln|billion|bn|[kKmM](?![a-zA-Z²³/0-9])))?"
-    r"(?:\s?(?P<unit>%|t/ha|m³|m3|mm|kWh|EUR|€))?",
+    r"(?:\s?(?P<unit>%|percent\b|per\s?cent\b|t/ha|m³|m3|mm|kWh|EUR|€))?",
     re.IGNORECASE,
 )
 _MULT = {"k": 1e3, "m": 1e6, "million": 1e6, "mln": 1e6, "billion": 1e9, "bn": 1e9}
@@ -71,6 +84,21 @@ _METRIC_WORDS = (
     (re.compile(r"\bwater\b", re.I), ("water", "m3")),
 )
 _ANY_CONTEXT = ("trigger", "threshold")
+_PERCENT_OF = ("share", "rate", "factor", "drop", "coverage", "efficiency")  # fractions quoted as %
+SYSTEM_KEYS = ("drip", "hose_reel", "center_pivot")
+SCENARIO_KEYS = ("historical", "future", "low_price")
+_SYSTEM_WORDS = {
+    "drip": re.compile(r"\bdrip\b", re.I),
+    "hose_reel": re.compile(r"\bhose[- ]?reels?\b|\breels?\b|\bsprinklers?\b", re.I),
+    "center_pivot": re.compile(r"\bcent(?:er|re)[- ]pivots?\b|\bpivots?\b", re.I),
+}
+_SCENARIO_WORDS = {
+    "historical": re.compile(r"\bhistoric(?:al)?\b|\bpast (?:climate|weather|seasons|years)\b", re.I),
+    "future": re.compile(r"\bfuture\b", re.I),
+    "low_price": re.compile(r"\blow(?:er)?[- ]prices?\b|\blow[- ]price\b|\bprices?\s+(?:\d+(?:[.,]\d+)?\s?%\s+)?"
+                           r"(?:lower|down|drop|fall)", re.I),
+}
+_SENTENCE_END = re.compile(r"[.;!?](?=\s|$)|\n")
 
 
 def _parse(num: str) -> float:
@@ -113,6 +141,8 @@ def extract_numbers(text: str) -> list[dict]:
         if mult:
             value *= _MULT[mult]
         unit = (m.group("unit") or "").strip().lower()
+        if unit.startswith("per"):
+            unit = "%"
         before = text[max(0, m.start() - 40):m.start()]
         if m.group("sign1") or m.group("sign2") or _last_in_clause(_NEGATIVE, before):
             value = -value
@@ -121,18 +151,17 @@ def extract_numbers(text: str) -> list[dict]:
         strict = bool(money or mult or unit in _STRICT_UNITS or payback)
         fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before))
         out.append({"text": m.group(0).strip(), "value": value, "strict": strict, "unit": unit,
-                    "payback": payback, "fields": fields})
+                    "payback": payback, "fields": fields, "start": m.start(), "end": m.end()})
     return out
 
 
-def _walk(obj: Any, path: tuple[str, ...] = ()) -> Iterable[tuple[str, float]]:
-    """(last two key levels, number) for every numeric leaf; bools and None are skipped.
-    Two levels name the field even under crop or system keys ("typical_yields.maize")."""
+def _walk(obj: Any, path: tuple[str, ...] = ()) -> Iterable[tuple[tuple[str, ...], float]]:
+    """(key path, number) for every numeric leaf; bools and None are skipped."""
     if isinstance(obj, bool) or obj is None:
         return
     if isinstance(obj, (int, float)):
         if math.isfinite(obj):
-            yield ".".join(path[-2:]), float(obj)
+            yield path, float(obj)
     elif isinstance(obj, dict):
         for k, v in obj.items():
             yield from _walk(v, path + (str(k).lower(),))
@@ -141,17 +170,45 @@ def _walk(obj: Any, path: tuple[str, ...] = ()) -> Iterable[tuple[str, float]]:
             yield from _walk(v, path)
 
 
-def _allowed_pairs(*sources: Any) -> set[tuple[str, float]]:
-    pairs: set[tuple[str, float]] = set()
-    for key, v in _walk(list(sources)):
-        pairs.add((key, v))
-        if 0 < abs(v) <= 1:
-            pairs.add((key, round(v * 100, 6)))  # shares and rates as percentages
+def _allowed_pairs(*sources: Any) -> set[tuple[str, frozenset, frozenset, float, bool]]:
+    """(field, systems, scenarios, value, percent form) for every source number. The last
+    two key levels name the field even under crop or system keys ("typical_yields.maize");
+    systems and scenarios come from anywhere in the path ("systems.drip.scenarios.future",
+    or an approval id such as "capex_ha.drip")."""
+    pairs = set()
+    for path, v in _walk(list(sources)):
+        key = ".".join(path[-2:])
+        systems = frozenset(k for k in SYSTEM_KEYS for c in path if c == k or c.endswith("." + k))
+        scenarios = frozenset(c for c in path if c in SCENARIO_KEYS)
+        pairs.add((key, systems, scenarios, v, False))
+        if 0 < abs(v) <= 1 and any(f in key for f in _PERCENT_OF):
+            pairs.add((key, systems, scenarios, round(v * 100, 6), True))  # 0.87 -> 87 (%)
     return pairs
 
 
 def allowed_values(*sources: Any) -> set[float]:
-    return {v for _, v in _allowed_pairs(*sources)}
+    return {p[3] for p in _allowed_pairs(*sources)}
+
+
+def _sentence(text: str, start: int, end: int) -> tuple[str, str]:
+    """(the sentence or line around text[start:end], its part before the number)."""
+    begin, stop = 0, len(text)
+    for m in _SENTENCE_END.finditer(text):
+        if m.end() <= start:
+            begin = m.end()
+        elif m.start() >= end:
+            stop = m.end()
+            break
+    return text[begin:stop], text[begin:start]
+
+
+def _named(sentence: str, before: str, words: dict[str, re.Pattern]) -> frozenset:
+    """Keys the number may use: the ones named in its sentence, if any is named before
+    it; empty (no restriction) when none is named before it or all are named."""
+    if not any(pattern.search(before) for pattern in words.values()):
+        return frozenset()
+    named = frozenset(k for k, pattern in words.items() if pattern.search(sentence))
+    return frozenset() if len(named) == len(words) else named
 
 
 def _round_sig(x: float, sig: int) -> float:
@@ -191,19 +248,34 @@ def wrap_untrusted(text: Any, source: str) -> str:
     return f'<untrusted source="{name}">{body}</untrusted>'
 
 
+def _candidate(n: dict, key: str, systems: frozenset, scenarios: frozenset, percent_form: bool,
+               named_systems: frozenset, named_scenarios: frozenset) -> bool:
+    if percent_form and n["unit"] != "%":
+        return False
+    if named_systems and systems and not systems & named_systems:
+        return False  # "the hose-reel NPV" may not borrow the pivot's NPV (review 2 #3)
+    if named_scenarios and scenarios and not scenarios & named_scenarios:
+        return False
+    if n["payback"]:
+        return "payback" in key
+    if n["fields"]:
+        return any(f in key for f in n["fields"] + _ANY_CONTEXT)
+    return True
+
+
 def ungrounded_numbers(text: str, *sources: Any) -> list[str]:
+    text = text or ""
     pairs = _allowed_pairs(*sources)
     bad = []
     for n in extract_numbers(text):
         x = n["value"]
         if not n["strict"] and abs(x).is_integer() and (1900 <= abs(x) <= 2100 or abs(x) <= 50):
             continue
-        if n["payback"]:
-            candidates = {v for k, v in pairs if "payback" in k}
-        elif n["fields"]:
-            candidates = {v for k, v in pairs if any(f in k for f in n["fields"] + _ANY_CONTEXT)}
-        else:
-            candidates = {v for _, v in pairs}
+        sentence, before = _sentence(text, n["start"], n["end"])
+        named_systems = _named(sentence, before, _SYSTEM_WORDS)
+        named_scenarios = _named(sentence, before, _SCENARIO_WORDS)
+        candidates = {v for key, systems, scenarios, v, pct in pairs
+                      if _candidate(n, key, systems, scenarios, pct, named_systems, named_scenarios)}
         if not _matches(x, candidates):
             bad.append(n["text"])
     return bad

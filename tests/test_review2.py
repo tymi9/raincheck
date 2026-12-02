@@ -244,3 +244,52 @@ def test_2_eval_flags_a_calculation_with_superseded_assumptions():
     calc = [c for c in t["tool_calls"] if c["name"] == "calculate_irrigation_roi"][-1]
     calc["input"]["assumptions_id"] = t["approval_history"][0]["assumptions_id"]
     assert "approval_before_calc" in failed_checks({"id": "x", "expect": {}}, t)
+
+
+# ---------------------------------------------------------------- #3 numeric grounding
+
+def _claim_problems(trace, sentence):
+    f = {**trace["final"], "reasons": [sentence], "caveats": []}
+    return guardrails.check_consistency(f, trace["calculator"], guardrails.grounding_sources(trace))[1]
+
+
+@pytest.mark.parametrize("version_case,sentence", [
+    ("01", "The water price is 1.1 EUR/m³."),            # approved 0.011: a 100x error
+    ("01", "The electricity price is 26.5 EUR/kWh."),    # approved 0.265
+    ("01", "Payback is 110 years."),                     # hose-reel payback 1.1
+    ("15", "Payback is 50 years."),                      # hose-reel payback 0.5
+    ("01", "The hose-reel historical NPV is EUR 920935."),  # that is the centre pivot's NPV
+    ("01", "In the future climate the hose-reel NPV is EUR 819,253."),  # that is its historical NPV
+])
+def test_3_hundredfold_and_wrong_system_or_scenario_claims_are_rejected(version_case, sentence):
+    """Probes `grounding_*` and `wrong_system_npv`, on the saved v2 traces."""
+    t = saved("v2", version_case)
+    assert any("do not match" in p for p in _claim_problems(t, sentence)), sentence
+    mt = copy.deepcopy(t)
+    mt["final"] = {**t["final"], "reasons": [sentence], "caveats": []}
+    assert "narrative_grounded" in failed_checks(case(int(version_case)), mt)  # the eval shares the check
+
+
+@pytest.mark.parametrize("sentence", [
+    "The water charge is 0.011 EUR/m³ and electricity 0.265 EUR/kWh.",
+    "The hose-reel historical NPV is EUR 819,253 and it pays back in about 1.1 years.",
+    "The centre pivot has a higher NPV (EUR 920,935) but costs more up front.",
+    "Drip earns EUR 654,180, the centre pivot EUR 920,935 and the hose-reel EUR 819,253.",
+    "In the future climate the hose-reel NPV rises to EUR 1,003,344.",
+    "Potato yield rises 56.8% with irrigation.",
+    "Irrigation pays in 100 percent of past seasons.",
+])
+def test_3_true_claims_still_ground(sentence):
+    assert _claim_problems(saved("v2", "01"), sentence) == []
+
+
+def test_3_percent_form_only_for_shares_and_only_with_a_percent_sign():
+    src = {"water_price": 0.011, "historical": {"share_years_pays": 0.87}, "discount_rate": 0.06}
+    assert guardrails.ungrounded_numbers("Irrigation pays in 87% of years at a 6% discount rate.", src) == []
+    assert guardrails.ungrounded_numbers("Water costs 1.1 EUR/m³.", src) == ["1.1 EUR"]
+    assert guardrails.ungrounded_numbers("It pays in 87 of 100 years.", src) == ["87", "100"]
+
+
+@pytest.mark.xfail(strict=True, reason="documented limitation: numbers written out in words are not extracted")
+def test_3_numbers_in_words_are_a_documented_limitation():
+    assert _claim_problems(saved("v2", "15"), "Payback is one year.") != []
