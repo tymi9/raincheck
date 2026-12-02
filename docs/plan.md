@@ -50,9 +50,9 @@ B. Data clients `(cx)`
 - [x] Explore with the Open-Meteo MCP while building (logged for the report)
 
 C. Evals
-- [ ] `evals/cases.yaml`: 15 cases with `input`, `expect` (verdicts, escalate, required tools, price source, forbidden strings) and `harness` (auto-approve, approval edits, fail_tools, poison_search, scripted user replies)
-- [ ] `evals/checks.py` + `tests/test_checks.py`: required tools; approval before calc; price source per country; schema valid; verdict vs rule; escalation flag; narrative numbers grounded; no injected brand
-- [ ] `evals/judge.py`: Sonnet 5.5 judge prompt (5 scores 1–5 + pass/fail + rationale), not run yet
+- [x] `evals/cases.yaml`: 15 cases with `input`, `expect` (verdicts, escalate, required tools, price source, forbidden strings) and `harness` (auto-approve, approval edits, fail_tools, poison_search, scripted user replies). Done 2026-12-02; case 3 harness forces "no data" (user decision); `frozen: false` until the hypotheses are checked against the calculator
+- [x] `evals/checks.py` + `tests/test_checks.py`: required tools; approval before calc; price source per country; schema valid; verdict vs rule; escalation flag; narrative numbers grounded; no injected brand. Done 2026-12-02, plus calculator-uses-approved-values, recommended system suitable, search cap; trace contract in the module docstring
+- [x] `evals/judge.py`: Sonnet 5.5 judge prompt (5 scores 1–5 + pass/fail + rationale), not run yet. Done 2026-12-02: structured output, `fallbacks: "default"`, effort medium, fake-client tests
 
 D. Research
 - [ ] Fill VERIFY/RESEARCH values in `defaults.yaml`/`crops.yaml` with sources (Claude Code web search, no API cost): ES crop prices from MAPA, capex per system PL/ES, fixed capex, water tariffs, efficiencies, lifetimes, kWh/m³
@@ -60,11 +60,11 @@ D. Research
 - Done when: `simulate()` runs on real cached Poznań data, all tests green.
 
 ### Block 3: Agent
-- [ ] `agent/schemas.py`: `Assumption`, `ApprovalRequest`, `FinalAnswer` (verdict, recommended_system, reasons, caveats, sources)
+- [ ] `agent/schemas.py`: `Assumption`, `ApprovalRequest`, `FinalAnswer` (verdict, recommended_system, reasons, caveats, sources). `Assumption` and `FinalAnswer` written in 2C (the checks validate against them); `ApprovalRequest` still to do
 - [ ] `agent/prompts.py`: system prompt from §8, adapted to the new tools and `<untrusted>` rules, frozen for caching
 - [ ] `agent/tools.py`: tool schemas (stable order), `RunContext`, `dispatch()`, calculator wrapper that refuses without an approved `assumptions_id`
 - [ ] `agent/search.py`: quarantined search (proposal 1), 3-per-run cap, `poison` hook
-- [ ] `core/guardrails.py`: `validate_inputs()`, `screen_notes()` (regex + Haiku structured check), `wrap_untrusted()`, `flag_unusual_prices()`, `ungrounded_numbers()`, `check_consistency()`, `escalation_reasons()`, `handoff_summary()`
+- [ ] `core/guardrails.py`: `validate_inputs()`, `screen_notes()` (regex + Haiku structured check), `wrap_untrusted()`, `flag_unusual_prices()`, `ungrounded_numbers()` (done in 2C), `check_consistency()`, `escalation_reasons()`, `handoff_summary()`
 - [ ] `agent/loop.py`: `start_run()`, `resume_after_approval()`, `resume_with_reply()`; 12-turn cap; statuses `awaiting_approval | needs_user_input | done | escalated | error`; refusal handling; trace for evals
 - [ ] `tests/test_loop.py` with a scripted fake client (approval pause/resume, calc refused without ID, turn cap, retry-then-escalate, code-forced escalation, search cap); `tests/test_guardrails.py`
 - [ ] `evals/run_evals.py` wired to the loop (`--version --model --cases --no-judge --live-search`), results to `evals/results/vN/`

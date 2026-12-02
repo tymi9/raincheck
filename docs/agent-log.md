@@ -46,3 +46,21 @@ Design findings during planning that changed the spec:
 - *Test bug.* `test_snap(-0.05)` expected -0.1, but Python rounds halves to even; the code was right, the test value was changed to -0.06.
 
 **Agent**: Claude Code. Codex not used yet.
+
+## Day 1, Block 2 column C: evals (Claude Code, Opus 5.5)
+
+**Asked**: continue Block 2 with the evals. Decision from the user on case 3: "Harness forces no data" (Eurostat now has Spanish prices, so the harness makes `get_official_crop_prices` return no data for case 3; the app itself uses Eurostat for both countries). Recorded in SPEC section 9.
+
+**Done**: `evals/cases.yaml` (the 15 SPEC cases with `input`, `harness`, `expect`, `hypothesis`; `frozen: false`), `core/guardrails.py` with `ungrounded_numbers()` (plan item 7), `agent/schemas.py` (`Assumption`, `FinalAnswer`), `evals/checks.py` (9 always-on checks + 18 expectation keys, `load_cases()` rejects unknown keys), `evals/judge.py` (Sonnet 5.5, structured output, `fallbacks: "default"`, not run). Tests: `tests/test_guardrails.py`, `tests/test_checks.py` (synthetic traces built on a real `simulate()` output), `tests/test_judge.py` (fake client). 225 offline tests pass. No API spend.
+
+**Design notes**:
+- The checks define the trace contract Block 3's loop must produce (module docstring of `evals/checks.py`), including assumption ids such as `crop_price.potato`, so "calculator used the approved price" can be checked in code.
+- Grounding sources are the farmer input, calculator output, approval rows, successful tool results and code-computed escalation triggers; never the agent's own text or tool inputs, so an injected number cannot ground itself.
+- Case 2 expects `status_in: [done, escalated]`: with placeholder capex the 60 ha rotation already passes the EUR 100,000 escalation trigger, so the run may show results plus an expert-review card.
+
+**What broke / fixes**:
+- *Grounding check too loose.* The test "Payback is 1 year." passed: with hundreds of calculator values, a small number almost always matches something (here a share of 1.0, i.e. "pays in 100% of years"). Fix: a number after a payback/ROI phrase must match a payback or lifetime value; the phrase only counts within the same clause, so "Payback is 3.2 years. NPV is EUR 1.3M" still checks the NPV against all values. Integer rounding added ("about 3 years" for 3.2).
+- *Synthetic weather too short.* The rotation test crashed with "weather is missing months [10] for sugar_beet": the Polish sugar beet season runs into October. Fix: test weather covers March to October.
+- *Unrealistic test data.* The first synthetic weather was so dry that payback came out under a year; made wetter, and the injected-number test now uses a value no payback can round to.
+
+**Agent**: Claude Code. Codex not used yet.

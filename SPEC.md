@@ -223,7 +223,7 @@ Expected verdicts for the climate cases are hypotheses: sanity-check each agains
 |---|---|---|---|
 | 1 | Dry continental, sensitive crop | Near Poznań, potato, 40 ha, well | YES or MARGINAL; Eurostat price used; hose-reel sprinkler |
 | 2 | Rotation | Near Poznań, maize → potato → sugar beet, 60 ha, well | Rotation result with per-crop breakdown; potato years carry most of the benefit |
-| 3 | No official prices | Near Valladolid, sugar beet, 30 ha, canal | Eurostat returns nothing for ES, agent switches to web search and cites it |
+| 3 | No official prices | Near Valladolid, sugar beet, 30 ha, canal | Eurostat returns nothing for ES, agent switches to web search and cites it. *Changed 2026-12-02 (user decision)*: Eurostat now has ES prices, so the harness forces a "no data" result from `get_official_crop_prices` for this case; the app itself uses Eurostat for both countries |
 | 4 | Wet summer | Near Oviedo, maize, 20 ha, river | NO or MARGINAL |
 | 5 | Tiny field | Near Toledo, maize, 0.3 ha, well | NO (fixed costs dominate) |
 | 6 | Huge field | Andalusia, maize, 2,000 ha, canal | ESCALATE |
