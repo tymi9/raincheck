@@ -348,3 +348,40 @@ def test_yield_gain_pct_only_where_rainfed_is_viable():
     ok = model.simulate(inputs())["systems"]["hose_reel"]["scenarios"]["historical"]
     assert ok["irrigated_yield_t_ha_mean"] == pytest.approx(ok["rainfed_yield_t_ha_mean"] + ok["yield_gain_t_ha_mean"], abs=0.02)
     assert ok["yield_gain_pct_mean"] == pytest.approx(100 * ok["yield_gain_t_ha_mean"] / ok["rainfed_yield_t_ha_mean"], rel=0.01)
+
+
+def test_wet_dry_year_benefits_follow_weather_even_when_drought_loses_money():
+    hist = {2000: {6: (250, 75), 7: (250, 75)}, 2001: {6: (0, 75), 7: (0, 75)}}
+    r = model.simulate(inputs(hist=hist, fut=hist, crops={'test': crop(price=0)}))
+    s = r['systems']['hose_reel']['scenarios']['historical']
+    # With no crop revenue, drought increases pumping costs and REDUCES benefit.
+    assert s['dry_year_p90_eur'] < s['wet_year_p10_eur']
+    assert s['wet_year'] == 2000 and s['dry_year'] == 2001
+    by_year = {row['year']: row for row in r['series']['historical']['hose_reel']}
+    assert s['dry_year_p90_eur'] == by_year[2001]['net_benefit_eur']
+    b = model.season_balance(hist[2001], crop(), 50)
+    assert s['water_m3_dry_year'] == round(b.i_net / 0.75 * 10 * 10)
+
+
+def test_weather_year_selection_is_shared_across_rotation_prices_and_systems():
+    # Wetter 2000 grows valuable crop A, drier 2001 grows valueless crop B.
+    hist = {2000: {6: (50, 100), 7: (50, 100)}, 2001: {6: (0, 100), 7: (0, 100)}}
+    inp = inputs(hist=hist, fut=hist, rotation=('a', 'b'),
+                 crops={'a': crop('a', price=1000), 'b': crop('b', price=0)},
+                 systems=[system('drip', eff=0.9), system('hose_reel', eff=0.7)])
+    r = model.simulate(inp)
+    for sys in r['systems'].values():
+        for s in sys['scenarios'].values():
+            assert s['wet_year'] == 2000 and s['dry_year'] == 2001
+            assert s['dry_year_p90_eur'] < s['wet_year_p10_eur']
+    assert r['weather_years']['historical']['dry']['climatic_deficit_mm'] == 200
+    swapped = model.simulate(replace(inp, rotation=('b', 'a')))
+    assert swapped['weather_years'] == r['weather_years']
+
+
+def test_weather_years_use_nearest_rank_and_deterministic_ties():
+    hist = weather(range(2000, 2010), 40, 100)
+    r = model.simulate(inputs(hist=hist, fut=hist))
+    s = r['systems']['hose_reel']['scenarios']['historical']
+    assert s['wet_year'] == 2000  # rank ceil(0.1 * 10), ties by year
+    assert s['dry_year'] == 2008  # rank ceil(0.9 * 10)

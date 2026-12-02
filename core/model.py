@@ -247,12 +247,28 @@ def simulate(inp: CalcInputs) -> dict:
 
     # Season balances depend on weather and crop, not on the system: compute once.
     seasons: dict[str, list[tuple[int, str, SeasonBalance]]] = {}
+    weather_years = {}
+    representative_indices = {}
+    # Use one common calendar window for the whole rotation, independent of the
+    # crop grown in a particular year, prices, soil assumptions and irrigation system.
+    weather_months = sorted({m for c in inp.rotation for m in inp.crops[c].kc_month})
     for scen, weather in weather_for.items():
         rows = []
         for i, year in enumerate(sorted(weather)):
             c = crop_for_season(inp.rotation, i)
             rows.append((year, c, season_balance(weather[year], inp.crops[c], eco.s0, eco.soil_capacity_mm)))
         seasons[scen] = rows
+        scores = [sum(weather[y][m][1] - weather[y][m][0] for m in weather_months) for y, _, _ in rows]
+        ordered = sorted(range(len(rows)), key=lambda i: (scores[i], rows[i][0]))
+        wet_i = ordered[max(0, math.ceil(0.10 * len(rows)) - 1)]
+        dry_i = ordered[max(0, math.ceil(0.90 * len(rows)) - 1)]
+        representative_indices[scen] = wet_i, dry_i
+        weather_years[scen] = {
+            "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+            "months": weather_months,
+            "wet": {"year": rows[wet_i][0], "climatic_deficit_mm": _round(scores[wet_i], 2)},
+            "dry": {"year": rows[dry_i][0], "climatic_deficit_mm": _round(scores[dry_i], 2)},
+        }
 
     systems_out: dict[str, dict] = {}
     series: dict[str, dict[str, list[dict]]] = {s: {} for s in SCENARIOS}
@@ -294,19 +310,22 @@ def simulate(inp: CalcInputs) -> dict:
             mean_rainfed = sum(rainfed) / len(rainfed)
             mean_gain = sum(gains) / len(gains)
             pb = payback(capex, mean_benefit)
+            wet_i, dry_i = representative_indices[scen]
             scen_out[scen] = {
                 "n_seasons": len(benefits),
                 "first_year": seasons[scen][0][0],
                 "last_year": seasons[scen][-1][0],
                 "mean_net_benefit_eur": _round(mean_benefit),
-                "wet_year_p10_eur": _round(percentile(benefits, 10)),
-                "dry_year_p90_eur": _round(percentile(benefits, 90)),
+                "wet_year": seasons[scen][wet_i][0],
+                "dry_year": seasons[scen][dry_i][0],
+                "wet_year_p10_eur": _round(benefits[wet_i]),
+                "dry_year_p90_eur": _round(benefits[dry_i]),
                 "share_years_pays": _round(sum(x >= capital_charge for x in benefits) / len(benefits), 2),
                 "payback_years": _round(pb, 1),
                 "npv_eur": _round(npv_value),
                 "annualised_npv_eur": _round(npv_value * crf(eco.discount_rate, sysp.lifetime)),
                 "water_m3_mean": _round(sum(waters) / len(waters)),
-                "water_m3_dry_year": _round(percentile(waters, 90)),
+                "water_m3_dry_year": _round(waters[dry_i]),
                 "rainfed_yield_t_ha_mean": _round(mean_rainfed, 2),
                 "irrigated_yield_t_ha_mean": _round(mean_rainfed + mean_gain, 2),
                 "yield_gain_t_ha_mean": _round(mean_gain, 2),
@@ -363,6 +382,7 @@ def simulate(inp: CalcInputs) -> dict:
         "ym_t_ha": {c: _round(v, 2) for c, v in ym.items()},
         "ym_calibrated": {c: calibration[c]["status"] in {"calibrated", "capped_at_crop_maximum"} for c in ym},
         "yield_calibration": calibration,
+        "weather_years": weather_years,
         "warnings": warnings,
         "systems": systems_out,
         "best_system_by_annualised_npv": ranked[0] if ranked else None,

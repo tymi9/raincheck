@@ -145,7 +145,9 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 - `future`: 2035 to 2050 seasons from the CMIP6 projection
 - `low_price`: historical weather, crop prices minus 20%
 
-**Outputs per system and scenario**: capex, mean annual net benefit, net benefit in a wet year (P10) and a dry year (P90), share of years where irrigation pays, simple payback (capex / mean benefit), NPV over lifetime at the discount rate, mean and dry-year water use in m³, mean yield gain in t/ha and %.
+**Outputs per system and scenario**: capex, mean annual net benefit, net benefit in representative wet and dry weather years (nearest-rank P10/P90 of seasonal sum(ET0 − precipitation), ties ordered by year), share of years where irrigation pays, simple payback (capex / mean benefit), NPV over lifetime at the discount rate, mean and dry-year water use in m³, mean yield gain in t/ha and %.
+
+The weather ranking uses the same full calendar months (union of crop-season months) in every year of a rotation, independently of crop prices, rotation order and system. Benefit and dry-year water use come from the same selected year; calculator output identifies the years, weather metric and months. These are representative weather years, not financial percentiles.
 
 **Verdict rule** (checked in code, chosen by the agent): YES needs NPV > 0 in `historical` and `future`; MARGINAL if NPV > 0 in only one of them; NO if NPV <= 0 in both.
 
