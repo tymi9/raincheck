@@ -275,12 +275,9 @@ def step_log_expander(trace: dict) -> None:
                         + (f" — {view.md_escape(x['error'])}" if x["error"] else ""))
 
 
-def agent_text(text: str, trace: dict, *, checked: bool) -> None:
+def agent_text(text: str) -> None:
+    """Agent text that passed the code check (view.question, view.agent_note, view.final_problems)."""
     st.markdown(view.md_escape(text))
-    if not checked:
-        bad = view.unchecked_numbers(text, trace)
-        if bad:
-            st.caption("Not checked by code: " + ", ".join(view.md_escape(b) for b in bad))
 
 
 def approval_table(trace: dict, *, editable: bool) -> None:
@@ -318,6 +315,9 @@ def scenario_section(trace: dict) -> None:
 
 def result_screen(trace: dict, series: dict | None) -> None:
     final, calc = trace["final"], trace["calculator"]
+    if view.final_problems(trace):  # a saved answer the fixed runtime would refuse is never shown
+        st.error("This answer does not pass the current code checks, so it is not shown. Start a new analysis.")
+        return
     h = view.headline(trace)
     box, icon = VERDICT_BOX[final["verdict"]]
     system_line = ""
@@ -337,7 +337,7 @@ def result_screen(trace: dict, series: dict | None) -> None:
                     delta=f"+{h['yield_gain_pct']:g}%" if h["yield_gain_pct"] else None)
     st.markdown("#### Why")
     for r in final["reasons"]:
-        agent_text(r, trace, checked=True)
+        agent_text(r)
     st.caption("Written by the assistant; every number in it was checked against the calculator by code.")
     if h and series:
         st.markdown("#### Season by season")
@@ -360,7 +360,7 @@ def result_screen(trace: dict, series: dict | None) -> None:
     if final.get("caveats"):
         st.markdown("#### Keep in mind")
         for c in final["caveats"]:
-            agent_text(c, trace, checked=True)
+            agent_text(c)
     sources_section(trace)
 
 
@@ -384,10 +384,13 @@ def escalation_screen(trace: dict) -> None:
     st.markdown("#### Why")
     for r in esc.get("reasons") or []:
         st.markdown("- " + view.md_escape(r))
-    if esc.get("agent_note"):
+    note = view.agent_note(trace)
+    if note:
         st.markdown("#### The assistant's note")
-        agent_text(esc["agent_note"], trace, checked=False)
-        st.caption("Written by the assistant; not checked by code.")
+        agent_text(note)
+        st.caption("Written by the assistant; code checked that its numbers come from the data.")
+    elif esc.get("agent_note") or esc.get("withheld_note"):
+        st.caption("The assistant's note did not pass the code check, so it is not shown.")
     if trace.get("calculator"):
         scenario_section(trace)
     st.download_button("Download the summary for your advisor (Markdown)", data=esc.get("handoff") or "",
@@ -395,9 +398,12 @@ def escalation_screen(trace: dict) -> None:
 
 
 def question_screen(trace: dict, *, live: bool) -> None:
-    msg = (trace.get("messages_to_user") or [""])[-1]
+    msg = view.question(trace)
+    if msg is None:  # only a saved trace from before the fixes can get here
+        st.warning("The assistant's message did not pass the code check, so it is not shown. Start a new analysis.")
+        return
     with st.chat_message("assistant"):
-        agent_text(msg, trace, checked=False)
+        agent_text(msg)
     if not live:
         return
     state = SS.run

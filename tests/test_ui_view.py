@@ -108,11 +108,11 @@ def test_md_escape_neutralises_markdown(text):
     assert out.replace("\\", "") == text  # same characters, only escaped
 
 
-def test_unchecked_numbers_in_the_case_7_escalation_note():
+def test_case_7_escalation_note_passes_the_note_check():
     note = T7["escalation"]["agent_note"]
-    assert view.unchecked_numbers(note, T7) == []  # its prices and pin come from tool results and the form
-    found = view.unchecked_numbers("The pump costs 12,345 EUR.", T7)
-    assert len(found) == 1 and "12,345" in found[0]
+    assert view.agent_note(T7) == note  # its prices and pin come from tool results and the form
+    bad = {**T7, "escalation": {**T7["escalation"], "agent_note": "The pump costs 12,345 EUR."}}
+    assert view.agent_note(bad) is None
 
 
 def test_place_candidates_from_the_last_lookup():

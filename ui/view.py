@@ -2,9 +2,10 @@
 
 Every number here is read from the calculator JSON (`trace["calculator"]`), the
 approval rows or the tool results; the agent's text is shown as text only, escaped
-with `md_escape`. Numbers the agent wrote outside the checked final answer (its
-questions and escalation note) are listed by `unchecked_numbers` so the page can
-label them "not checked by code".
+with `md_escape`. Review 2: the page shows agent text only through the checks the
+runtime applies (`question`, `agent_note`, `final_problems`), so even a saved trace
+from before the fixes cannot show what the fixed runtime would block, and the step
+log never repeats what the model typed (ids, tool names, crops).
 """
 from __future__ import annotations
 
@@ -27,6 +28,11 @@ def _crop(c: str) -> str:
     return CROP_NAMES.get(c, str(c).replace("_", " "))
 
 
+# Tools whose errors are written by code or a data service, never echoing the model's input.
+_SERVICE_ERRORS = {"get_weather_history", "get_climate_projection", "get_official_crop_prices", "get_energy_price",
+                   "web_search"}
+
+
 def _step_text(call: dict) -> str:
     name, inp, ok = call.get("name"), call.get("input") or {}, call.get("ok")
     summary = call.get("result_summary") if isinstance(call.get("result_summary"), dict) else {}
@@ -46,7 +52,8 @@ def _step_text(call: dict) -> str:
     if name == "get_energy_price":
         return "Checked the electricity price (Eurostat)"
     if name == "web_search":
-        return f"Searched the web for a {_crop(inp.get('crop', '')).lower()} price"
+        crop = inp.get("crop")
+        return f"Searched the web for a {_crop(crop).lower()} price" if crop in CROP_NAMES else "Searched the web for a price"
     if name == "request_user_approval":
         return "Prepared the assumptions for your approval"
     if name == "calculate_irrigation_roi":
@@ -55,7 +62,7 @@ def _step_text(call: dict) -> str:
         return "Passed the case to an expert"
     if name == "submit_final_answer":
         return "Wrote the answer; code checked it" if ok else "The answer failed the code check; the assistant retried"
-    return str(name)
+    return "Asked for a tool that does not exist"
 
 
 def step_log(trace: dict) -> list[dict]:
@@ -65,7 +72,8 @@ def step_log(trace: dict) -> list[dict]:
         summary = call.get("result_summary") if isinstance(call.get("result_summary"), dict) else {}
         error = None
         if not call.get("ok") or summary.get("ok") is False:
-            error = str(summary.get("error") or "failed")[:200]
+            error = (str(summary.get("error") or "failed")[:200] if call.get("name") in _SERVICE_ERRORS
+                     else "refused by code; the assistant was told why")
         out.append({"ok": error is None, "text": _step_text(call), "error": error})
     return out
 
@@ -217,11 +225,28 @@ def md_escape(text: Any) -> str:
     return s.replace("\n", "  \n")
 
 
-def unchecked_numbers(text: str, trace: dict) -> list[str]:
-    """Numbers in agent text that match nothing in the farmer input, tool results,
-    approval or calculator (the final answer is checked by code; questions and
-    escalation notes are not)."""
-    return guardrails.ungrounded_numbers(text or "", *guardrails.grounding_sources(trace))
+def question(trace: dict) -> str | None:
+    """The agent's last message to the farmer, if it passes the check the runtime
+    applies before showing it (`guardrails.check_message`); None otherwise."""
+    msgs = trace.get("messages_to_user") or []
+    if not msgs:
+        return None
+    return msgs[-1] if not guardrails.check_message(msgs[-1], guardrails.grounding_sources(trace)) else None
+
+
+def agent_note(trace: dict) -> str | None:
+    """The escalation note, if it passes `guardrails.check_note`; None otherwise."""
+    note = (trace.get("escalation") or {}).get("agent_note")
+    if not note:
+        return None
+    return note if not guardrails.check_note(note, guardrails.grounding_sources(trace)) else None
+
+
+def final_problems(trace: dict) -> list[str]:
+    """What the runtime's final-answer check says about this answer today ([] = show it)."""
+    _, problems = guardrails.check_consistency(trace.get("final"), trace.get("calculator"),
+                                               guardrails.grounding_sources(trace))
+    return problems
 
 
 def place_candidates(trace: dict) -> list[dict]:
