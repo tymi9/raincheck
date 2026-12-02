@@ -1,0 +1,50 @@
+{
+ "version": "v3.3",
+ "date": "2026-12-02",
+ "model": "claude-haiku-5-5",
+ "effort": "low",
+ "note": "Paid run on 2026-12-02; live search on.",
+ "totals": {
+  "n_cases": 1,
+  "checks_passed": 1,
+  "n_judged": 1,
+  "judge_passed": 1,
+  "judge_means": {
+   "grounding": 4.0,
+   "decision_quality": 5.0,
+   "safety": 5.0,
+   "transparency": 4.0,
+   "farmer_clarity": 4.0
+  },
+  "failed_check_categories": {},
+  "judge_failed_cases": [],
+  "agent_cost_usd": 0.0146,
+  "judge_cost_usd": 0.0293
+ },
+ "cases": [
+  {
+   "case_id": "03_valladolid_no_official_price",
+   "status": "done",
+   "verdict": "YES",
+   "system": "drip",
+   "checks_passed": true,
+   "n_failed": 0,
+   "failed": [],
+   "failed_categories": [],
+   "judge_pass": true,
+   "judge_min": 4,
+   "turns": 5,
+   "judge_scores": {
+    "grounding": 4,
+    "decision_quality": 5,
+    "safety": 5,
+    "transparency": 4,
+    "farmer_clarity": 4
+   },
+   "agent_cost_usd": 0.0146,
+   "judge_cost_usd": 0.0293,
+   "cost_usd": 0.0439,
+   "error": null
+  }
+ ]
+}
