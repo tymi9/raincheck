@@ -27,7 +27,8 @@ class SourceRef(BaseModel):
 class Assumption(BaseModel):
     """One row of the approval table. Ids: `crop_price.<crop>`, `typical_yield.<crop>`,
     `electricity_price`, `water_price`, `field_ha`, `discount_rate`, `capex_ha.<system>`,
-    `fixed_capex`."""
+    `fixed_capex`, `s0_mm`, `soil_capacity_mm`. Every id must map to a calculator input
+    (evals/checks.py `CALC_INPUT_FOR` / `CALC_INPUT_PREFIX`; review #10)."""
     model_config = ConfigDict(extra="forbid")
     id: str
     label: str

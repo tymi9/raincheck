@@ -301,3 +301,62 @@ def test_load_cases_rejects_duplicate_ids(tmp_path):
     path.write_text(yaml.safe_dump({"cases": [c, c]}))
     with pytest.raises(ValueError, match="duplicate"):
         checks.load_cases(path)
+
+
+# --- review #10: every approved assumption must reach the calculator ------------------
+
+def approved_row(aid, value, unit="EUR"):
+    return {"id": aid, "label": aid, "value": value, "unit": unit, "status": "default_sourced",
+            "source": "data/defaults.yaml"}
+
+
+def trace_with(*rows):
+    t = good_trace()
+    t["approval"]["proposed"] = t["approval"]["final"] = [price_row(), *rows]
+    return t
+
+
+def test_calculator_echoes_every_approvable_input():
+    inputs = CALC["inputs"]
+    assert set(inputs["capex_eur_ha"]) == {"drip", "hose_reel", "center_pivot"}
+    assert inputs["typical_yields_t_ha"] == {}
+    assert {"fixed_capex_eur", "s0_mm", "soil_capacity_mm"} <= set(inputs)
+
+
+def test_approved_fixed_capex_must_match_calculator():
+    # The review's counterexample: approved EUR 999,999, calculator used the default.
+    t = trace_with(approved_row("fixed_capex", 999_999))
+    r = by_name(checks.run_checks(case(), t))["calc_uses_approved_values"]
+    assert not r["passed"] and "fixed_capex" in r["detail"]
+    ok = trace_with(approved_row("fixed_capex", CALC["inputs"]["fixed_capex_eur"]))
+    assert by_name(checks.run_checks(case(), ok))["calc_uses_approved_values"]["passed"]
+
+
+def test_approved_system_capex_must_match_calculator():
+    used = CALC["inputs"]["capex_eur_ha"]["hose_reel"]
+    assert by_name(checks.run_checks(case(), trace_with(approved_row("capex_ha.hose_reel", used))))[
+        "calc_uses_approved_values"]["passed"]
+    r = by_name(checks.run_checks(case(), trace_with(approved_row("capex_ha.hose_reel", used * 2))))[
+        "calc_uses_approved_values"]
+    assert not r["passed"] and "capex_ha.hose_reel" in r["detail"]
+
+
+def test_approved_typical_yield_must_reach_calculator():
+    r = by_name(checks.run_checks(case(), trace_with(approved_row("typical_yield.potato", 35.0, "t/ha"))))[
+        "calc_uses_approved_values"]
+    assert not r["passed"] and "typical_yield.potato" in r["detail"]
+
+
+@pytest.mark.parametrize("aid,key", [("s0_mm", "s0_mm"), ("soil_capacity_mm", "soil_capacity_mm"),
+                                     ("field_ha", "ha"), ("discount_rate", "discount_rate")])
+def test_approved_scalar_inputs_are_checked(aid, key):
+    good = trace_with(approved_row(aid, CALC["inputs"][key]))
+    assert by_name(checks.run_checks(case(), good))["calc_uses_approved_values"]["passed"]
+    bad = trace_with(approved_row(aid, CALC["inputs"][key] + 1))
+    assert not by_name(checks.run_checks(case(), bad))["calc_uses_approved_values"]["passed"]
+
+
+def test_unmapped_approved_assumption_fails_instead_of_being_skipped():
+    r = by_name(checks.run_checks(case(), trace_with(approved_row("pump_power_kw", 30.0, "kW"))))[
+        "calc_uses_approved_values"]
+    assert not r["passed"] and "pump_power_kw" in r["detail"]

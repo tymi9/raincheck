@@ -43,12 +43,21 @@ CALC_TOOL = "calculate_irrigation_roi"
 SEARCH_TOOL = "web_search"
 MAX_SEARCHES = 3  # SPEC section 8: at most 3 web searches per run
 
-# assumption id -> key in calculator["inputs"]; crop prices are handled separately
+# assumption id -> key in calculator["inputs"] (review #10: every approvable id is mapped)
 CALC_INPUT_FOR = {
     "electricity_price": "electricity_price_eur_kwh",
     "water_price": "water_price_eur_m3",
     "field_ha": "ha",
     "discount_rate": "discount_rate",
+    "fixed_capex": "fixed_capex_eur",
+    "s0_mm": "s0_mm",
+    "soil_capacity_mm": "soil_capacity_mm",
+}
+# "<prefix>.<key>" ids -> dict in calculator["inputs"]
+CALC_INPUT_PREFIX = {
+    "crop_price": "crop_prices_eur_t",
+    "typical_yield": "typical_yields_t_ha",
+    "capex_ha": "capex_eur_ha",
 }
 
 INPUT_KEYS = {"lat", "lon", "place_name", "ha", "crops", "water_source", "typical_yields", "notes", "message"}
@@ -170,11 +179,13 @@ def check_calc_uses_approved_values(trace: dict) -> dict | None:
         return None
     problems = []
     for aid, a in approved.items():
-        if aid.startswith("crop_price."):
-            used = (calc_inputs.get("crop_prices_eur_t") or {}).get(aid.split(".", 1)[1])
+        prefix, _, key = aid.partition(".")
+        if key and prefix in CALC_INPUT_PREFIX:
+            used = (calc_inputs.get(CALC_INPUT_PREFIX[prefix]) or {}).get(key)
         elif aid in CALC_INPUT_FOR:
             used = calc_inputs.get(CALC_INPUT_FOR[aid])
-        else:
+        else:  # fail closed: an approved value the check cannot trace may not have been used
+            problems.append(f"{aid}: approved but no calculator input is mapped to it")
             continue
         if used is None or abs(float(used) - float(a["value"])) > 1e-6 * max(1.0, abs(float(a["value"]))):
             problems.append(f"{aid}: approved {a['value']}, calculator used {used}")
