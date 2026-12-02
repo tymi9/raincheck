@@ -82,6 +82,33 @@ def test_partial_month_scales_effective_rain():
     assert half.peff == pytest.approx(full.peff / 2)
 
 
+def test_monthly_balance_does_not_use_later_rain_to_erase_drought():
+    b = model.season_balance({6: (0, 75), 7: (250, 75)}, crop(), s0=0)
+    assert b.i_net == pytest.approx(75)
+    assert b.eta_rainfed == pytest.approx(75)
+    assert b.loss == pytest.approx(0.5)
+
+
+def test_monthly_balance_caps_carryover_and_conserves_water():
+    # 150 effective rain, 10 demand -> 40 stored and 100 drained; next month deficit 60.
+    b = model.season_balance({6: (250, 10), 7: (0, 100)}, crop(), s0=0, soil_capacity_mm=40)
+    assert b.i_net == pytest.approx(60)
+    assert b.eta_rainfed == pytest.approx(50)
+    assert b.drainage == pytest.approx(100)
+    assert b.soil_end == pytest.approx(0)
+    assert b.peff == pytest.approx(b.eta_rainfed + b.drainage + b.soil_end)
+
+
+def test_monthly_balance_uses_calendar_order_and_initial_store():
+    # Reverse insertion order cannot move July rain into June.
+    b = model.season_balance({7: (250, 75), 6: (0, 75)},
+                             crop(kc={7: 1.0, 6: 1.0}), s0=20, soil_capacity_mm=40)
+    assert b.i_net == pytest.approx(55)
+    assert b.eta_rainfed == pytest.approx(95)
+    assert b.soil_end == pytest.approx(40)
+    assert b.drainage == pytest.approx(35)
+
+
 def test_missing_month_raises():
     with pytest.raises(ValueError):
         model.season_balance({6: (10, 100)}, crop(), 50)
@@ -98,8 +125,9 @@ def test_yield_loss_clamp(ky, eta, etc, expected):
 
 
 def test_calibrate_ym():
-    assert model.calibrate_ym(7.0, [0.2, 0.4]) == pytest.approx(10.0)
-    assert model.calibrate_ym(7.0, [1.0, 1.0]) == 7.0  # total loss every year: no division by zero
+    assert model.calibrate_ym(7.0, [0.2, 0.4], max_ym=18) == pytest.approx(10.0)
+    assert model.calibrate_ym(7.0, [1.0, 1.0], max_ym=18) is None
+    assert model.calibrate_ym(7.0, [], max_ym=18) is None
 
 
 # --- economics -------------------------------------------------------------
@@ -261,6 +289,30 @@ def test_typical_yield_calibrates_ym():
     assert r2["ym_calibrated"]["test"] is False and r2["ym_t_ha"]["test"] == 10.0
 
 
+def test_calibration_skips_near_zero_rainfed_fraction_and_flags_default():
+    # 3% rainfed yield: a reasonable farmer yield must not imply 200 t/ha maize.
+    dry = weather(range(2000, 2020), 0, 100)
+    inp = inputs(hist=dry, typical={"test": 6.0}, eco=economics(s0=6.0))
+    r = model.simulate(inp)
+    assert r["ym_t_ha"]["test"] == 10.0
+    assert r["ym_calibrated"]["test"] is False
+    assert r["yield_calibration"]["test"]["status"] == "skipped_low_rainfed_fraction"
+    assert r["warnings"]
+
+
+def test_calibration_caps_yield_at_sourced_crop_maximum():
+    from core import crops as crop_data
+    cp = crop_data.crop_params("maize", "ES", 247.7)
+    # Enough rainfed yield for calibration, but a large typical yield would inflate Ym.
+    h = {y: {m: (0.0, 100.0) for m in range(1, 13)} for y in range(2000, 2020)}
+    r = model.simulate(inputs(hist=h, fut=h, crops={"maize": cp}, rotation=["maize"],
+                              typical={"maize": 18.0}, eco=economics(s0=250, soil_capacity_mm=300)))
+    maximum = crop_data.load_crops()["maize"]["max_ym_t_ha"]["value"]
+    assert r["ym_t_ha"]["maize"] == maximum
+    assert r["yield_calibration"]["maize"]["status"] == "capped_at_crop_maximum"
+    assert r["warnings"]
+
+
 def test_share_years_pays_uses_capital_charge():
     eco = economics(water_price=0, electricity_price=0, om_rate=0)
     r = model.simulate(inputs(eco=eco))
@@ -296,3 +348,40 @@ def test_yield_gain_pct_only_where_rainfed_is_viable():
     ok = model.simulate(inputs())["systems"]["hose_reel"]["scenarios"]["historical"]
     assert ok["irrigated_yield_t_ha_mean"] == pytest.approx(ok["rainfed_yield_t_ha_mean"] + ok["yield_gain_t_ha_mean"], abs=0.02)
     assert ok["yield_gain_pct_mean"] == pytest.approx(100 * ok["yield_gain_t_ha_mean"] / ok["rainfed_yield_t_ha_mean"], rel=0.01)
+
+
+def test_wet_dry_year_benefits_follow_weather_even_when_drought_loses_money():
+    hist = {2000: {6: (250, 75), 7: (250, 75)}, 2001: {6: (0, 75), 7: (0, 75)}}
+    r = model.simulate(inputs(hist=hist, fut=hist, crops={'test': crop(price=0)}))
+    s = r['systems']['hose_reel']['scenarios']['historical']
+    # With no crop revenue, drought increases pumping costs and REDUCES benefit.
+    assert s['dry_year_p90_eur'] < s['wet_year_p10_eur']
+    assert s['wet_year'] == 2000 and s['dry_year'] == 2001
+    by_year = {row['year']: row for row in r['series']['historical']['hose_reel']}
+    assert s['dry_year_p90_eur'] == by_year[2001]['net_benefit_eur']
+    b = model.season_balance(hist[2001], crop(), 50)
+    assert s['water_m3_dry_year'] == round(b.i_net / 0.75 * 10 * 10)
+
+
+def test_weather_year_selection_is_shared_across_rotation_prices_and_systems():
+    # Wetter 2000 grows valuable crop A, drier 2001 grows valueless crop B.
+    hist = {2000: {6: (50, 100), 7: (50, 100)}, 2001: {6: (0, 100), 7: (0, 100)}}
+    inp = inputs(hist=hist, fut=hist, rotation=('a', 'b'),
+                 crops={'a': crop('a', price=1000), 'b': crop('b', price=0)},
+                 systems=[system('drip', eff=0.9), system('hose_reel', eff=0.7)])
+    r = model.simulate(inp)
+    for sys in r['systems'].values():
+        for s in sys['scenarios'].values():
+            assert s['wet_year'] == 2000 and s['dry_year'] == 2001
+            assert s['dry_year_p90_eur'] < s['wet_year_p10_eur']
+    assert r['weather_years']['historical']['dry']['climatic_deficit_mm'] == 200
+    swapped = model.simulate(replace(inp, rotation=('b', 'a')))
+    assert swapped['weather_years'] == r['weather_years']
+
+
+def test_weather_years_use_nearest_rank_and_deterministic_ties():
+    hist = weather(range(2000, 2010), 40, 100)
+    r = model.simulate(inputs(hist=hist, fut=hist))
+    s = r['systems']['hose_reel']['scenarios']['historical']
+    assert s['wet_year'] == 2000  # rank ceil(0.1 * 10), ties by year
+    assert s['dry_year'] == 2008  # rank ceil(0.9 * 10)

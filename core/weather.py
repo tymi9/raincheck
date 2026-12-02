@@ -5,7 +5,7 @@ Output weather format (consumed by core.model): `{year: {month: (precip_mm, et0_
 - History: daily ERA5 `precipitation_sum` and `et0_fao_evapotranspiration` for the
   last 30 full years, summed per month (plan item 3).
 - Future (plan item 4, delta method): monthly change factors from three CMIP6 models
-  (mean 2035-2050 vs mean 1995-2014, ensemble mean, clamped to [0.5, 2.0]) are applied
+  (mean 2035-2050 vs the same years as the ERA5 reference, clamped to [0.5, 2.0]) are applied
   to the most recent 16 ERA5 years, which are relabelled 2035-2050. This keeps real
   year-to-year variability and removes model bias. ET0 comes from the climate API's
   `et0_fao_evapotranspiration_sum`; missing days fall back to Hargreaves (FAO-56 eq. 52).
@@ -16,6 +16,7 @@ Output weather format (consumed by core.model): `{year: {month: (precip_mm, et0_
 from __future__ import annotations
 
 import math
+import calendar
 import unicodedata
 from datetime import date
 from typing import Callable
@@ -37,6 +38,7 @@ HEAVY_TIMEOUT_S = 30.0  # 30 years of daily ERA5 took 8.5 s in testing; 10 s was
 RATE_LIMIT_WAIT_S = 61.0  # Open-Meteo free tier: multi-decade requests trip a per-minute 429
 GRID_DEG = 0.1  # requests snap to 0.1 deg (ERA5 cells are 0.1-0.25 deg): nearby pins share the cache
 MIN_DAY_COVERAGE = 0.9
+MIN_FUTURE_YEAR_COVERAGE = 0.9  # at least 15 of 16 years for every calendar month
 
 Fetch = Callable[..., dict]
 Monthly = dict[int, dict[int, tuple[float, float]]]
@@ -170,24 +172,43 @@ def history_window(today: date | None = None) -> tuple[int, int]:
     return last - HISTORY_YEARS + 1, last
 
 
+def _finite_number(value, *, nonnegative: bool = False) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) and (not nonnegative or v >= 0) else None
+
+
 def daily_to_monthly(times: list[str], precip: list, et0: list, complete_years: bool = True) -> Monthly:
-    """Sum daily values per month. A month needs 90% of its days with both values;
-    with `complete_years`, only years with all 12 months are kept."""
+    """Sum paired valid daily values, requiring 90% of actual calendar days.
+
+    Omitted dates and invalid values count as missing. Accepted sums are scaled to
+    the calendar month. Duplicate/invalid dates and unequal arrays are malformed.
+    """
+    if len(times) != len(precip) or len(times) != len(et0):
+        raise ValueError("daily arrays have unequal lengths")
     sums: dict[tuple[int, int], list[float]] = {}
+    seen = set()
     for t, p, e in zip(times, precip, et0):
-        y, m = int(t[:4]), int(t[5:7])
-        acc = sums.setdefault((y, m), [0.0, 0.0, 0, 0])
-        acc[3] += 1
+        d = date.fromisoformat(t)
+        if d.isoformat() != t or d in seen:
+            raise ValueError("invalid or duplicate daily date")
+        seen.add(d)
+        acc = sums.setdefault((d.year, d.month), [0.0, 0.0, 0])
+        p, e = _finite_number(p, nonnegative=True), _finite_number(e, nonnegative=True)
         if p is None or e is None:
             continue
-        acc[0] += float(p)
-        acc[1] += float(e)
+        acc[0] += p
+        acc[1] += e
         acc[2] += 1
     monthly: Monthly = {}
-    for (y, m), (p, e, n_ok, n_all) in sums.items():
-        if n_all and n_ok / n_all >= MIN_DAY_COVERAGE:
-            # scale up for the few missing days so sums stay comparable
-            factor = n_all / n_ok
+    for (y, m), (p, e, n_ok) in sums.items():
+        expected = calendar.monthrange(y, m)[1]
+        if n_ok / expected >= MIN_DAY_COVERAGE:
+            factor = expected / n_ok
             monthly.setdefault(y, {})[m] = (round(p * factor, 2), round(e * factor, 2))
     if complete_years:
         monthly = {y: ms for y, ms in monthly.items() if len(ms) == 12}
@@ -202,6 +223,7 @@ def get_history(lat: float, lon: float, *, today: date | None = None, fetch: Fet
             "latitude": snap(lat), "longitude": snap(lon),
             "start_date": f"{first}-01-01", "end_date": f"{last}-12-31",
             "daily": "precipitation_sum,et0_fao_evapotranspiration", "timezone": "auto",
+            "models": "era5",
         },
         timeout=HEAVY_TIMEOUT_S,
         wait_on_429_s=RATE_LIMIT_WAIT_S,
@@ -209,8 +231,11 @@ def get_history(lat: float, lon: float, *, today: date | None = None, fetch: Fet
     if not r["ok"]:
         return {"ok": False, "error": f"ERA5 history unavailable: {r['error']}"}
     daily = r["data"].get("daily") or {}
-    monthly = daily_to_monthly(daily.get("time", []), daily.get("precipitation_sum", []),
-                               daily.get("et0_fao_evapotranspiration", []))
+    try:
+        monthly = daily_to_monthly(daily.get("time", []), daily.get("precipitation_sum", []),
+                                   daily.get("et0_fao_evapotranspiration", []))
+    except (TypeError, ValueError) as exc:
+        return {"ok": False, "error": f"invalid ERA5 daily data: {exc}"}
     if len(monthly) < 20:
         return {"ok": False, "error": f"only {len(monthly)} complete years of ERA5 data"}
     return {
@@ -220,6 +245,7 @@ def get_history(lat: float, lon: float, *, today: date | None = None, fetch: Fet
         "last_year": max(monthly),
         "n_years": len(monthly),
         "elevation_m": r["data"].get("elevation"),
+        "model": "era5",
         "source": f"Open-Meteo Historical Weather API (ERA5), {min(monthly)}-{max(monthly)}. {ARCHIVE_PAGE}",
     }
 
@@ -246,7 +272,7 @@ def hargreaves_et0(tmax: float, tmin: float, lat_deg: float, doy: int) -> float:
 
 def _et0_coverage(daily: dict, model: str) -> float:
     values = daily.get(f"et0_fao_evapotranspiration_sum_{model}") or []
-    return sum(v is not None for v in values) / len(values) if values else 0.0
+    return sum(_finite_number(v, nonnegative=True) is not None for v in values) / len(values) if values else 0.0
 
 
 def _model_monthly(daily: dict, model: str, lat: float) -> tuple[Monthly, int]:
@@ -255,11 +281,15 @@ def _model_monthly(daily: dict, model: str, lat: float) -> tuple[Monthly, int]:
     et0 = list(daily.get(f"et0_fao_evapotranspiration_sum_{model}") or [None] * len(times))
     tmax = daily.get(f"temperature_2m_max_{model}") or [None] * len(times)
     tmin = daily.get(f"temperature_2m_min_{model}") or [None] * len(times)
+    if any(len(values) != len(times) for values in (precip, et0, tmax, tmin)):
+        raise ValueError(f"{model} daily arrays have unequal lengths")
     filled = 0
     for i, t in enumerate(times):
-        if et0[i] is None and tmax[i] is not None and tmin[i] is not None:
+        et0[i] = _finite_number(et0[i], nonnegative=True)
+        high, low = _finite_number(tmax[i]), _finite_number(tmin[i])
+        if et0[i] is None and high is not None and low is not None and high >= low:
             doy = date.fromisoformat(t).timetuple().tm_yday
-            et0[i] = hargreaves_et0(tmax[i], tmin[i], lat, doy)
+            et0[i] = hargreaves_et0(high, low, lat, doy)
             filled += 1
     return daily_to_monthly(times, precip, et0, complete_years=False), filled
 
@@ -278,26 +308,35 @@ def _climate_request(lat: float, lon: float, models: list[str], daily_vars: str,
     )
 
 
-def _period_means(monthly: Monthly, years: tuple[int, int]) -> dict[int, tuple[float, float]]:
+def _period_means(monthly: Monthly, years: list[int], min_coverage: float = 1.0) -> dict[int, tuple[float, float]]:
     out = {}
     for m in range(1, 13):
-        vals = [monthly[y][m] for y in range(years[0], years[1] + 1) if y in monthly and m in monthly[y]]
-        if len(vals) >= (years[1] - years[0] + 1) // 2:
+        vals = [monthly[y][m] for y in years if y in monthly and m in monthly[y]]
+        if years and len(vals) >= math.ceil(len(years) * min_coverage):
             out[m] = (sum(v[0] for v in vals) / len(vals), sum(v[1] for v in vals) / len(vals))
     return out
 
 
-def change_factors(per_model: dict[str, Monthly]) -> dict[str, dict[int, float]]:
+def _projection_periods(per_model: dict[str, Monthly], reference_years: list[int]) -> tuple[dict, dict]:
+    # Require all reference years to match the observed sample exactly. Future models
+    # may omit one year (some HighResMIP responses stop in 2049), but no month is invented.
+    base = {k: _period_means(v, reference_years) for k, v in per_model.items()}
+    fut = {k: _period_means(v, list(range(FUTURE[0], FUTURE[1] + 1)), MIN_FUTURE_YEAR_COVERAGE)
+           for k, v in per_model.items()}
+    usable = [k for k in per_model if len(base[k]) == 12 and len(fut[k]) == 12]
+    return {k: base[k] for k in usable}, {k: fut[k] for k in usable}
+
+
+def change_factors(per_model: dict[str, Monthly], *, reference_years: list[int] | None = None) -> dict[str, dict[int, float]]:
     """Ensemble-mean monthly ratios future/baseline for precipitation and ET0."""
+    reference_years = reference_years if reference_years is not None else list(range(BASELINE[0], BASELINE[1] + 1))
     lo, hi = FACTOR_BOUNDS
     out = {"precip": {}, "et0": {}}
-    base = {k: _period_means(v, BASELINE) for k, v in per_model.items()}
-    fut = {k: _period_means(v, FUTURE) for k, v in per_model.items()}
+    base, fut = _projection_periods(per_model, reference_years)
+    if not base:
+        raise ValueError("insufficient CMIP6 reference/future coverage for all calendar months")
     for m in range(1, 13):
-        models = [k for k in per_model if m in base[k] and m in fut[k]]
-        if not models:
-            out["precip"][m] = out["et0"][m] = 1.0
-            continue
+        models = list(base)
         for idx, var in ((0, "precip"), (1, "et0")):
             b = sum(base[k][m][idx] for k in models) / len(models)
             f = sum(fut[k][m][idx] for k in models) / len(models)
@@ -334,30 +373,48 @@ def get_projection(lat: float, lon: float, historical: Monthly, *, fetch: Fetch 
     if need_temps:
         t = _climate_request(lat, lon, need_temps, "temperature_2m_max,temperature_2m_min", fetch)
         if t["ok"]:
-            for key, values in (t["data"].get("daily") or {}).items():
+            temperature_daily = t["data"].get("daily") or {}
+            if temperature_daily.get("time") != daily.get("time"):
+                return {"ok": False, "error": "invalid CMIP6 temperature fallback: dates do not match"}
+            for key, values in temperature_daily.items():
                 if key != "time":
                     daily[key] = values
-    per_model, hargreaves_days = {}, 0
+    per_model, filled_by_model = {}, {}
     for model in CLIMATE_MODELS:
-        monthly, filled = _model_monthly(daily, model, lat)
+        try:
+            monthly, filled = _model_monthly(daily, model, lat)
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "error": f"invalid CMIP6 daily data: {exc}"}
         if monthly:
             per_model[model] = monthly
-            hargreaves_days += filled
+            filled_by_model[model] = filled
     if not per_model:
         return {"ok": False, "error": "no CMIP6 model returned usable data"}
     if len(historical) < FUTURE[1] - FUTURE[0] + 1:
         return {"ok": False, "error": "not enough historical years to build the future scenario"}
-    factors = change_factors(per_model)
+    reference_years = sorted(historical)[-(FUTURE[1] - FUTURE[0] + 1):]
+    if reference_years[0] < BASELINE[0] or reference_years[-1] >= FUTURE[0]:
+        return {"ok": False, "error": "historical reference years outside the climate reference window"}
+    usable, _ = _projection_periods(per_model, reference_years)
+    if not usable:
+        return {"ok": False, "error": "insufficient CMIP6 reference/future coverage for all calendar months"}
+    excluded = sorted(set(CLIMATE_MODELS) - set(usable))
+    per_model = {k: per_model[k] for k in usable}
+    factors = change_factors(per_model, reference_years=reference_years)
     return {
         "ok": True,
         "monthly": apply_delta(historical, factors),
         "change_factors": factors,
+        "reference_years": reference_years,
         "models": sorted(per_model),
-        "hargreaves_days": hargreaves_days,
+        "excluded_models": excluded,
+        "coverage_policy": "all reference years and at least 90% of future years for every calendar month",
+        "hargreaves_days": sum(filled_by_model[k] for k in per_model),
         "method": (
             f"Delta method: mean of {len(per_model)} CMIP6 models, monthly change "
-            f"{FUTURE[0]}-{FUTURE[1]} vs {BASELINE[0]}-{BASELINE[1]}, applied to the last "
-            f"{FUTURE[1] - FUTURE[0] + 1} ERA5 years"
+            f"{FUTURE[0]}-{FUTURE[1]} vs matching reference years "
+            f"{reference_years[0]}-{reference_years[-1]} (exact years in reference_years), "
+            f"applied to those {len(reference_years)} ERA5 years"
         ),
         "source": f"Open-Meteo Climate API (CMIP6 HighResMIP: {', '.join(sorted(per_model))}). {CLIMATE_PAGE}",
     }

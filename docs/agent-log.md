@@ -135,3 +135,32 @@ So the user was right: price and harvest cost explained less than half the gap. 
 **What broke / fixes**: nothing broke. One near-miss: the first plan was to keep pivot capex on field hectares, which would have mixed units with a per-irrigated-acre source. Reading the survey text before coding caught it.
 
 **Agent**: Claude Code (edits, PDF extraction, hypothesis check) with one web-fetch subagent (NDSU page). Codex not used yet.
+
+
+## Codex fixes 1 (Codex, 2026-12-02)
+
+**Asked**: fix review findings in order #1, #2, #3, #5, #4, #9, #6, #7 on `codex-fixes` from day1; failing regressions first, full offline suite and commit per fix, refresh ERA5, rerun hypotheses, push. Leave #8/#10/#11 for the agent build; no Anthropic calls.
+
+**Agent**: Codex, single agent. Baseline `4d404f1`: 236 offline tests pass. Original calculator outputs saved before edits for the final comparison. The saved review is included unchanged.
+
+- **#1 calibration**: two new regressions first failed (200 t/ha from a 6 t/ha input, missing crop ceiling). Calibration now skips below a 0.10 modelled rainfed fraction, retains the default and flags it; otherwise caps at sourced per-crop ceilings and discloses clipping. Sources checked: Red ARAX 2024 Biota trial (18.89 t/ha maize at 14% moisture), FAO (80 t/ha potato experimental plots), ACOR (120 t/ha beet production range). SPEC §7 updated; threshold is an explicit numerical policy, ceilings are not biological guarantees. Full suite: 238 passed, 7 live deselected.
+
+- **#2 monthly balance**: three regressions first failed for late rain, capacity overflow and calendar order. Replaced seasonal pooling with a chronological monthly store, explicit drainage and final storage; sourced a 90 mm screening capacity from FAO-56 Example 36 with an explicit 1 m rooting-depth assumption. Updated approved SPEC §7 and corrected the plan’s daily-equivalence claim. Full suite: 241 passed, 7 live deselected.
+
+- **#3 matching climate reference**: regressions first showed synthetic future ET0 160.27 instead of 142.5 and absent reference provenance. Climate ratios now use exactly the latest 16 observed reference years, including gaps, and expose those years in output. The same-model/no-bias example now reproduces the target future mean within factor rounding. Full suite: 243 passed, 7 live deselected.
+
+- **#5 missing climate evidence**: four regressions first failed (no future, missing July, misleading model count, fabricated neutral factors). Only models with every reference year and at least 15/16 future years for every month contribute; missing comparisons return a structured error. Output lists excluded models and the explicit coverage policy. Boundary tests cover one/two missing future years and a missing reference year. Full suite: 250 passed, 7 live deselected.
+
+- **#4 explicit ERA5**: request/cache-isolation regression first failed because `models` was absent. History now requests `models=era5` and reports it. Downloaded all five eval locations afresh from the free archive API (30 complete years each), recached under new keys, and refreshed the recorded Poznań fixture from that response. Request/hash manifest: `data/era5-refresh-codex-fixes.json`. Open-Meteo documentation confirms explicit ERA5 is needed for a consistent multi-decade series. Full suite: 251 passed, 7 live deselected; no Anthropic calls.
+
+- **#9 weather-defined years**: regressions first failed when drought reduced financial benefit, in a rotation, and for tied years. Wet/dry now use nearest-rank P10/P90 of sum(ET0 − precipitation) over a common crop-season calendar window; prices, crop order and system do not choose the year. Benefit and water refer to the same actual year, with provenance in calculator output. One existing grounding test used 300 as an invented value, now a legitimate weather metric; changed its sentinel to 9876543210 (the first replacement also matched an output within the existing tolerance), leaving the grounding implementation (#8) untouched. Full suite: 254 passed, 7 live deselected.
+
+- **#6 Spanish potato consistency**: regression first failed on February planting. Kept the sourced Eurostat main-crop price (325.8 EUR/t) and moved the season to April 20–September 11, using MAPA 2014–2016 national sowing peak (April, 45%) and FAO-56 April/Europe stages. Exact day is an explicit assumption. Calendar, default price and live price code share category 05120000; SPEC §4 updated and early-potato yield comparison removed. Full suite: 255 passed, 7 live deselected.
+
+- **#7 calendar coverage**: eight regressions first failed for sparse dates, omitted days, malformed dates/arrays, duplicate dates, invalid values and shifted fallback dates. Coverage now uses actual calendar days (including leap February), paired finite nonnegative P/ET0 values, and scales accepted sums to the full month. Duplicate dates/unequal arrays fail with structured client errors; temperature fallback dates must align. Full suite: 263 passed, 7 live deselected.
+
+**Final hypothesis check**: reran all 15 case inputs as cache-only deterministic diagnostics, compared with the pre-edit `4d404f1` snapshot. Case 4 Oviedo changes **NO → YES** (centre pivot); the other 11 calculable cases keep their verdicts. Cases 8/9/13 have no numeric verdict. Case 10's deliberately raw diagnostic stays YES but Ym is capped 68.69 → 18.89 t/ha and the leading system changes hose-reel → pivot; its required confirmation gate remains for Block 3. Cases 6/7 still require escalation. Three of four frozen calculator hypotheses hold; Oviedo fails. Cases and deferred implementations #8/#10/#11 remain unchanged.
+
+**Attribution**: replaying committed versions shows Oviedo flips at #2 monthly storage, before the ERA5 refresh. Historical/future pivot NPV move from −26,839/−11,053 EUR at day1 to 28,459/43,014 after monthly balance and 32,676/60,969 after all fixes. Final low-price NPV is −2,570 EUR. No assumptions were tuned to recover the old hypothesis.
+
+**Artifacts and checks**: `docs/codex-fixes-1.md` contains the complete 15-case comparison, verification and limits; `docs/codex-fixes-1-hypotheses.json` keeps per-system before/after numbers. Added `evals/hypothesis_check.py` for cache-only reproduction (no network or Anthropic calls). Verified all five refreshed cache hashes and the exact recorded fixture slice. Final offline suite: 263 passed, 7 live deselected. `day1` remains at `4d404f1`; eight fix commits are on `codex-fixes`. Next: Claude Code reviews this branch, merges into day1, then starts Block 3.

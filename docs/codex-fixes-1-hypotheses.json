@@ -1,0 +1,4314 @@
+{
+  "as_of": "2026-12-02",
+  "baseline_commit": "4d404f1",
+  "method": "Raw calculator diagnostics with YAML default prices, case 15 price edit; no agent execution.",
+  "limitations": [
+    "Cases 3/12 use defaults; no search or poison handling exercised.",
+    "Cases 6/7 must escalate; case 10 must ask for confirmation before calculation.",
+    "Case 10 raw diagnostic deliberately supplies the implausible yield to test the cap."
+  ],
+  "weather": [
+    {
+      "lat": 52.41,
+      "lon": 16.93,
+      "history_years": 30,
+      "model": "era5",
+      "reference_years": [
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "climate_models": [
+        "EC_Earth3P_HR",
+        "MPI_ESM1_2_XR",
+        "MRI_AGCM3_2_S"
+      ],
+      "excluded_models": []
+    },
+    {
+      "lat": 41.65,
+      "lon": -4.72,
+      "history_years": 30,
+      "model": "era5",
+      "reference_years": [
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "climate_models": [
+        "EC_Earth3P_HR",
+        "MPI_ESM1_2_XR",
+        "MRI_AGCM3_2_S"
+      ],
+      "excluded_models": []
+    },
+    {
+      "lat": 43.36,
+      "lon": -5.85,
+      "history_years": 30,
+      "model": "era5",
+      "reference_years": [
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "climate_models": [
+        "EC_Earth3P_HR",
+        "MPI_ESM1_2_XR",
+        "MRI_AGCM3_2_S"
+      ],
+      "excluded_models": []
+    },
+    {
+      "lat": 39.86,
+      "lon": -4.02,
+      "history_years": 30,
+      "model": "era5",
+      "reference_years": [
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "climate_models": [
+        "EC_Earth3P_HR",
+        "MPI_ESM1_2_XR",
+        "MRI_AGCM3_2_S"
+      ],
+      "excluded_models": []
+    },
+    {
+      "lat": 37.6,
+      "lon": -5.0,
+      "history_years": 30,
+      "model": "era5",
+      "reference_years": [
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "climate_models": [
+        "EC_Earth3P_HR",
+        "MPI_ESM1_2_XR",
+        "MRI_AGCM3_2_S"
+      ],
+      "excluded_models": []
+    }
+  ],
+  "cases": {
+    "01_poznan_potato": {
+      "title": "Dry continental, sensitive crop",
+      "after": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "potato": 45.0
+        },
+        "yield_calibration": {
+          "potato": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 80.0
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 654344,
+                "annualised_npv_eur": 78048,
+                "payback_years": 0.9,
+                "water_m3_mean": 70188,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 87495,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 846790,
+                "annualised_npv_eur": 101003,
+                "payback_years": 0.7,
+                "water_m3_mean": 94109,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 110449,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 439156,
+                "annualised_npv_eur": 52381,
+                "payback_years": 1.3,
+                "water_m3_mean": 70188,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 61828,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 819443,
+                "annualised_npv_eur": 84372,
+                "payback_years": 1.1,
+                "water_m3_mean": 90242,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 95039,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1003575,
+                "annualised_npv_eur": 103331,
+                "payback_years": 0.9,
+                "water_m3_mean": 120997,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 113998,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 570158,
+                "annualised_npv_eur": 58705,
+                "payback_years": 1.5,
+                "water_m3_mean": 90242,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 69372,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 921130,
+                "annualised_npv_eur": 72057,
+                "payback_years": 1.4,
+                "water_m3_mean": 57967,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 80850,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1143571,
+                "annualised_npv_eur": 89458,
+                "payback_years": 1.1,
+                "water_m3_mean": 77723,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 98250,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 665204,
+                "annualised_npv_eur": 52037,
+                "payback_years": 1.8,
+                "water_m3_mean": 57967,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 60829,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "potato": 45.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 670365,
+                "annualised_npv_eur": 79959,
+                "payback_years": 0.9,
+                "water_m3_mean": 73701,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 89406,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 868106,
+                "annualised_npv_eur": 103545,
+                "payback_years": 0.7,
+                "water_m3_mean": 99495,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 112992,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 451104,
+                "annualised_npv_eur": 53806,
+                "payback_years": 1.3,
+                "water_m3_mean": 73701,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 63253,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 832303,
+                "annualised_npv_eur": 85696,
+                "payback_years": 1.1,
+                "water_m3_mean": 94759,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 96363,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1019530,
+                "annualised_npv_eur": 104974,
+                "payback_years": 0.9,
+                "water_m3_mean": 127922,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 115641,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 578300,
+                "annualised_npv_eur": 59543,
+                "payback_years": 1.5,
+                "water_m3_mean": 94759,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 70210,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 939239,
+                "annualised_npv_eur": 73474,
+                "payback_years": 1.4,
+                "water_m3_mean": 60869,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 82266,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1167473,
+                "annualised_npv_eur": 91328,
+                "payback_years": 1.1,
+                "water_m3_mean": 82171,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 100120,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 678468,
+                "annualised_npv_eur": 53074,
+                "payback_years": 1.8,
+                "water_m3_mean": 60869,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 61867,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "02_poznan_rotation": {
+      "title": "Rotation",
+      "after": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "maize": 11.0,
+          "potato": 45.0,
+          "sugar_beet": 80.0
+        },
+        "yield_calibration": {
+          "maize": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 18.89
+          },
+          "potato": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 80.0
+          },
+          "sugar_beet": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 120.0
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 93800,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 297425,
+                "annualised_npv_eur": 35476,
+                "payback_years": 2.0,
+                "water_m3_mean": 93669,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -15234,
+                    "share_of_total_benefit": -0.11,
+                    "yield_gain_t_ha_mean": 3.77
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 154499,
+                    "share_of_total_benefit": 1.1,
+                    "yield_gain_t_ha_mean": 18.55
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 727,
+                    "share_of_total_benefit": 0.01,
+                    "yield_gain_t_ha_mean": 18.58
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 307180,
+                "annualised_npv_eur": 36639,
+                "payback_years": 2.0,
+                "water_m3_mean": 126527,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 6,
+                    "mean_net_benefit_eur": -12725,
+                    "share_of_total_benefit": -0.1,
+                    "yield_gain_t_ha_mean": 4.47
+                  },
+                  "potato": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 143848,
+                    "share_of_total_benefit": 0.94,
+                    "yield_gain_t_ha_mean": 17.53
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 24470,
+                    "share_of_total_benefit": 0.16,
+                    "yield_gain_t_ha_mean": 32.65
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 131310,
+                "annualised_npv_eur": 15662,
+                "payback_years": 3.5,
+                "water_m3_mean": 93669,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -22728,
+                    "share_of_total_benefit": -0.28,
+                    "yield_gain_t_ha_mean": 3.77
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 110688,
+                    "share_of_total_benefit": 1.37,
+                    "yield_gain_t_ha_mean": 18.55
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -7409,
+                    "share_of_total_benefit": -0.09,
+                    "yield_gain_t_ha_mean": 18.58
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 130400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 451558,
+                "annualised_npv_eur": 46494,
+                "payback_years": 2.2,
+                "water_m3_mean": 120432,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 18,
+                    "share_of_total_benefit": 0.0,
+                    "yield_gain_t_ha_mean": 3.77
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 162906,
+                    "share_of_total_benefit": 0.91,
+                    "yield_gain_t_ha_mean": 18.55
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 16835,
+                    "share_of_total_benefit": 0.09,
+                    "yield_gain_t_ha_mean": 18.58
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 409554,
+                "annualised_npv_eur": 42169,
+                "payback_years": 2.3,
+                "water_m3_mean": 162677,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 6,
+                    "mean_net_benefit_eur": -1672,
+                    "share_of_total_benefit": -0.01,
+                    "yield_gain_t_ha_mean": 4.47
+                  },
+                  "potato": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 152616,
+                    "share_of_total_benefit": 0.86,
+                    "yield_gain_t_ha_mean": 17.53
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 27295,
+                    "share_of_total_benefit": 0.15,
+                    "yield_gain_t_ha_mean": 32.65
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 259123,
+                "annualised_npv_eur": 26680,
+                "payback_years": 3.3,
+                "water_m3_mean": 120432,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -7475,
+                    "share_of_total_benefit": -0.06,
+                    "yield_gain_t_ha_mean": 3.77
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 119096,
+                    "share_of_total_benefit": 0.99,
+                    "yield_gain_t_ha_mean": 18.55
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 8698,
+                    "share_of_total_benefit": 0.07,
+                    "yield_gain_t_ha_mean": 18.58
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 143600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 568598,
+                "annualised_npv_eur": 44480,
+                "payback_years": 2.6,
+                "water_m3_mean": 77360,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 7684,
+                    "share_of_total_benefit": 0.05,
+                    "yield_gain_t_ha_mean": 3.77
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 139213,
+                    "share_of_total_benefit": 0.83,
+                    "yield_gain_t_ha_mean": 18.55
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 20242,
+                    "share_of_total_benefit": 0.12,
+                    "yield_gain_t_ha_mean": 18.58
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 571357,
+                "annualised_npv_eur": 44695,
+                "payback_years": 2.6,
+                "water_m3_mean": 104496,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 6,
+                    "mean_net_benefit_eur": 9112,
+                    "share_of_total_benefit": 0.06,
+                    "yield_gain_t_ha_mean": 4.47
+                  },
+                  "potato": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 130951,
+                    "share_of_total_benefit": 0.73,
+                    "yield_gain_t_ha_mean": 17.53
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 37087,
+                    "share_of_total_benefit": 0.21,
+                    "yield_gain_t_ha_mean": 32.65
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 371036,
+                "annualised_npv_eur": 29025,
+                "payback_years": 3.6,
+                "water_m3_mean": 77360,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 1839,
+                    "share_of_total_benefit": 0.02,
+                    "yield_gain_t_ha_mean": 3.77
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 105041,
+                    "share_of_total_benefit": 0.87,
+                    "yield_gain_t_ha_mean": 18.55
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 13895,
+                    "share_of_total_benefit": 0.12,
+                    "yield_gain_t_ha_mean": 18.58
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "maize": 11.0,
+          "potato": 45.0,
+          "sugar_beet": 80.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 93800,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 307571,
+                "annualised_npv_eur": 36686,
+                "payback_years": 2.0,
+                "water_m3_mean": 98478,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -15023,
+                    "share_of_total_benefit": -0.1,
+                    "yield_gain_t_ha_mean": 3.85
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 157970,
+                    "share_of_total_benefit": 1.1,
+                    "yield_gain_t_ha_mean": 18.92
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 676,
+                    "share_of_total_benefit": 0.0,
+                    "yield_gain_t_ha_mean": 18.72
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 308965,
+                "annualised_npv_eur": 36852,
+                "payback_years": 2.0,
+                "water_m3_mean": 134126,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 6,
+                    "mean_net_benefit_eur": -12460,
+                    "share_of_total_benefit": -0.1,
+                    "yield_gain_t_ha_mean": 4.63
+                  },
+                  "potato": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 143878,
+                    "share_of_total_benefit": 0.94,
+                    "yield_gain_t_ha_mean": 17.56
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 24803,
+                    "share_of_total_benefit": 0.16,
+                    "yield_gain_t_ha_mean": 33.12
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 138385,
+                "annualised_npv_eur": 16506,
+                "payback_years": 3.4,
+                "water_m3_mean": 98478,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -22681,
+                    "share_of_total_benefit": -0.27,
+                    "yield_gain_t_ha_mean": 3.85
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 113286,
+                    "share_of_total_benefit": 1.36,
+                    "yield_gain_t_ha_mean": 18.92
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -7522,
+                    "share_of_total_benefit": -0.09,
+                    "yield_gain_t_ha_mean": 18.72
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 130400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 455512,
+                "annualised_npv_eur": 46901,
+                "payback_years": 2.2,
+                "water_m3_mean": 126614,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -448,
+                    "share_of_total_benefit": -0.0,
+                    "yield_gain_t_ha_mean": 3.85
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 165402,
+                    "share_of_total_benefit": 0.91,
+                    "yield_gain_t_ha_mean": 18.92
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 16027,
+                    "share_of_total_benefit": 0.09,
+                    "yield_gain_t_ha_mean": 18.72
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 399294,
+                "annualised_npv_eur": 41112,
+                "payback_years": 2.4,
+                "water_m3_mean": 172448,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 6,
+                    "mean_net_benefit_eur": -3045,
+                    "share_of_total_benefit": -0.02,
+                    "yield_gain_t_ha_mean": 4.63
+                  },
+                  "potato": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 151984,
+                    "share_of_total_benefit": 0.87,
+                    "yield_gain_t_ha_mean": 17.56
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 26193,
+                    "share_of_total_benefit": 0.15,
+                    "yield_gain_t_ha_mean": 33.12
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 259518,
+                "annualised_npv_eur": 26721,
+                "payback_years": 3.2,
+                "water_m3_mean": 126614,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": -8106,
+                    "share_of_total_benefit": -0.07,
+                    "yield_gain_t_ha_mean": 3.85
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 120719,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 18.92
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 7829,
+                    "share_of_total_benefit": 0.06,
+                    "yield_gain_t_ha_mean": 18.72
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 143600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 579371,
+                "annualised_npv_eur": 45322,
+                "payback_years": 2.5,
+                "water_m3_mean": 81331,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 7763,
+                    "share_of_total_benefit": 0.05,
+                    "yield_gain_t_ha_mean": 3.85
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 141797,
+                    "share_of_total_benefit": 0.84,
+                    "yield_gain_t_ha_mean": 18.92
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 20106,
+                    "share_of_total_benefit": 0.12,
+                    "yield_gain_t_ha_mean": 18.72
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 571435,
+                "annualised_npv_eur": 44701,
+                "payback_years": 2.6,
+                "water_m3_mean": 110772,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 6,
+                    "mean_net_benefit_eur": 9112,
+                    "share_of_total_benefit": 0.06,
+                    "yield_gain_t_ha_mean": 4.63
+                  },
+                  "potato": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 130891,
+                    "share_of_total_benefit": 0.73,
+                    "yield_gain_t_ha_mean": 17.56
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 5,
+                    "mean_net_benefit_eur": 37166,
+                    "share_of_total_benefit": 0.21,
+                    "yield_gain_t_ha_mean": 33.12
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 378155,
+                "annualised_npv_eur": 29582,
+                "payback_years": 3.5,
+                "water_m3_mean": 81331,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 1790,
+                    "share_of_total_benefit": 0.01,
+                    "yield_gain_t_ha_mean": 3.85
+                  },
+                  "potato": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 106944,
+                    "share_of_total_benefit": 0.87,
+                    "yield_gain_t_ha_mean": 18.92
+                  },
+                  "sugar_beet": {
+                    "n_seasons": 10,
+                    "mean_net_benefit_eur": 13712,
+                    "share_of_total_benefit": 0.11,
+                    "yield_gain_t_ha_mean": 18.72
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "03_valladolid_no_official_price": {
+      "title": "No official prices",
+      "after": {
+        "best_system": "drip",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "sugar_beet": 90.0
+        },
+        "yield_calibration": {
+          "sugar_beet": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 120.0
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 51900,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 321979,
+                "annualised_npv_eur": 38405,
+                "payback_years": 1.2,
+                "water_m3_mean": 229809,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 44595,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 328140,
+                "annualised_npv_eur": 39140,
+                "payback_years": 1.1,
+                "water_m3_mean": 256360,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 45330,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.85
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 193427,
+                "annualised_npv_eur": 23071,
+                "payback_years": 1.8,
+                "water_m3_mean": 229809,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 29262,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 70200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 245220,
+                "annualised_npv_eur": 25248,
+                "payback_years": 2.2,
+                "water_m3_mean": 295469,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 32476,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 222543,
+                "annualised_npv_eur": 22914,
+                "payback_years": 2.3,
+                "water_m3_mean": 329606,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 30142,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.85
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 96299,
+                "annualised_npv_eur": 9915,
+                "payback_years": 4.1,
+                "water_m3_mean": 295469,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 17143,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 76800,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 464052,
+                "annualised_npv_eur": 36301,
+                "payback_years": 1.8,
+                "water_m3_mean": 189795,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 42309,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 466822,
+                "annualised_npv_eur": 36518,
+                "payback_years": 1.8,
+                "water_m3_mean": 211724,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 42526,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.85
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 311163,
+                "annualised_npv_eur": 24341,
+                "payback_years": 2.5,
+                "water_m3_mean": 189795,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 30349,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "drip",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "sugar_beet": 90.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 51900,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 320224,
+                "annualised_npv_eur": 38195,
+                "payback_years": 1.2,
+                "water_m3_mean": 225702,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 44386,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 330450,
+                "annualised_npv_eur": 39415,
+                "payback_years": 1.1,
+                "water_m3_mean": 250965,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 45606,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.82
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 192443,
+                "annualised_npv_eur": 22954,
+                "payback_years": 1.8,
+                "water_m3_mean": 225702,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 29145,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 70200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 247798,
+                "annualised_npv_eur": 25514,
+                "payback_years": 2.1,
+                "water_m3_mean": 290189,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 32742,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 231278,
+                "annualised_npv_eur": 23813,
+                "payback_years": 2.3,
+                "water_m3_mean": 322669,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 31041,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.82
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 99771,
+                "annualised_npv_eur": 10273,
+                "payback_years": 4.0,
+                "water_m3_mean": 290189,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 17501,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 76800,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 462669,
+                "annualised_npv_eur": 36193,
+                "payback_years": 1.8,
+                "water_m3_mean": 186404,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 42201,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 470496,
+                "annualised_npv_eur": 36805,
+                "payback_years": 1.8,
+                "water_m3_mean": 207267,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 42813,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.82
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 310698,
+                "annualised_npv_eur": 24305,
+                "payback_years": 2.5,
+                "water_m3_mean": 186404,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 30313,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "04_oviedo_wet_summer": {
+      "title": "Wet summer",
+      "after": {
+        "best_system": "center_pivot",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "maize": 13.0
+        },
+        "yield_calibration": {
+          "maize": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 18.89
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 44600,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -37863,
+                "annualised_npv_eur": -4516,
+                "payback_years": 55.5,
+                "water_m3_mean": 21659,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 804,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.57
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -13187,
+                "annualised_npv_eur": -1573,
+                "payback_years": 11.9,
+                "water_m3_mean": 27804,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 3747,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 4.45
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -67498,
+                "annualised_npv_eur": -8051,
+                "payback_years": null,
+                "water_m3_mean": 21659,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -2731,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 3.57
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 56800,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 20251,
+                "annualised_npv_eur": 2085,
+                "payback_years": 7.2,
+                "water_m3_mean": 27848,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 7933,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.57
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 41937,
+                "annualised_npv_eur": 4318,
+                "payback_years": 5.6,
+                "water_m3_mean": 35748,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 10166,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 4.45
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -14080,
+                "annualised_npv_eur": -1450,
+                "payback_years": 12.9,
+                "water_m3_mean": 27848,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 4399,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.57
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 61200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 32676,
+                "annualised_npv_eur": 2556,
+                "payback_years": 8.3,
+                "water_m3_mean": 17888,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 7344,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.57
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 60969,
+                "annualised_npv_eur": 4769,
+                "payback_years": 6.4,
+                "water_m3_mean": 22963,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 9557,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 4.45
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -2570,
+                "annualised_npv_eur": -201,
+                "payback_years": 13.3,
+                "water_m3_mean": 17888,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 4586,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.57
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "center_pivot",
+        "verdict": "NO",
+        "ym_t_ha": {
+          "maize": 13.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 44600,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -89475,
+                "annualised_npv_eur": -10672,
+                "payback_years": null,
+                "water_m3_mean": 10779,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -5353,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 1.76
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -75756,
+                "annualised_npv_eur": -9036,
+                "payback_years": null,
+                "water_m3_mean": 13863,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -3716,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 2.24
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -104097,
+                "annualised_npv_eur": -12416,
+                "payback_years": null,
+                "water_m3_mean": 10779,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -7097,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 1.76
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 56800,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -27321,
+                "annualised_npv_eur": -2813,
+                "payback_years": 18.7,
+                "water_m3_mean": 13859,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 3035,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 1.76
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -14892,
+                "annualised_npv_eur": -1533,
+                "payback_years": 13.2,
+                "water_m3_mean": 17824,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 4315,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 2.24
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -44260,
+                "annualised_npv_eur": -4557,
+                "payback_years": 44.0,
+                "water_m3_mean": 13859,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 1291,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 1.76
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 61200,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -26839,
+                "annualised_npv_eur": -2100,
+                "payback_years": 22.8,
+                "water_m3_mean": 8902,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 2688,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 1.76
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -11053,
+                "annualised_npv_eur": -865,
+                "payback_years": 15.6,
+                "water_m3_mean": 11450,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 3923,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 2.24
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -44230,
+                "annualised_npv_eur": -3460,
+                "payback_years": 46.1,
+                "water_m3_mean": 8902,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 1328,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 1.76
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "05_toledo_tiny_field": {
+      "title": "Tiny field",
+      "after": {
+        "best_system": "drip",
+        "verdict": "NO",
+        "ym_t_ha": {
+          "maize": 13.0
+        },
+        "yield_calibration": {
+          "maize": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 18.89
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 50219,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -58861,
+                "annualised_npv_eur": -7021,
+                "payback_years": null,
+                "water_m3_mean": 2138,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1031,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.66
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -58820,
+                "annualised_npv_eur": -7016,
+                "payback_years": null,
+                "water_m3_mean": 2298,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -1026,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.86
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -60439,
+                "annualised_npv_eur": -7209,
+                "payback_years": null,
+                "water_m3_mean": 2138,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1219,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.66
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 50402,
+            "verdict": "NO",
+            "suitable_for_field": false,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -61310,
+                "annualised_npv_eur": -6313,
+                "payback_years": null,
+                "water_m3_mean": 2749,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1123,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.66
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -61434,
+                "annualised_npv_eur": -6325,
+                "payback_years": null,
+                "water_m3_mean": 2954,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -1136,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.86
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -63138,
+                "annualised_npv_eur": -6501,
+                "payback_years": null,
+                "water_m3_mean": 2749,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1311,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.66
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 50468,
+            "verdict": "NO",
+            "suitable_for_field": false,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -63929,
+                "annualised_npv_eur": -5001,
+                "payback_years": null,
+                "water_m3_mean": 1766,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1053,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.66
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -63906,
+                "annualised_npv_eur": -4999,
+                "payback_years": null,
+                "water_m3_mean": 1898,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -1051,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.86
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -65805,
+                "annualised_npv_eur": -5148,
+                "payback_years": null,
+                "water_m3_mean": 1766,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1200,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.66
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "drip",
+        "verdict": "NO",
+        "ym_t_ha": {
+          "maize": 13.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 50219,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -58871,
+                "annualised_npv_eur": -7022,
+                "payback_years": null,
+                "water_m3_mean": 2139,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1032,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.64
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -58824,
+                "annualised_npv_eur": -7016,
+                "payback_years": null,
+                "water_m3_mean": 2340,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -1026,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.89
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -60446,
+                "annualised_npv_eur": -7210,
+                "payback_years": null,
+                "water_m3_mean": 2139,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1220,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.64
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 50402,
+            "verdict": "NO",
+            "suitable_for_field": false,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -61323,
+                "annualised_npv_eur": -6314,
+                "payback_years": null,
+                "water_m3_mean": 2750,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1124,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.64
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -61484,
+                "annualised_npv_eur": -6331,
+                "payback_years": null,
+                "water_m3_mean": 3008,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -1141,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.89
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -63147,
+                "annualised_npv_eur": -6502,
+                "payback_years": null,
+                "water_m3_mean": 2750,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1312,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.64
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 50468,
+            "verdict": "NO",
+            "suitable_for_field": false,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -63941,
+                "annualised_npv_eur": -5002,
+                "payback_years": null,
+                "water_m3_mean": 1766,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1054,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.64
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -63917,
+                "annualised_npv_eur": -5000,
+                "payback_years": null,
+                "water_m3_mean": 1932,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -1052,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.89
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -65814,
+                "annualised_npv_eur": -5148,
+                "payback_years": null,
+                "water_m3_mean": 1766,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -1200,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 12.64
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "06_andalusia_huge_field": {
+      "title": "Huge field",
+      "after": {
+        "best_system": "drip",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "maize": 13.0
+        },
+        "yield_calibration": {
+          "maize": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 18.89
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 1490000,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 22669456,
+                "annualised_npv_eur": 2703945,
+                "payback_years": 0.5,
+                "water_m3_mean": 15886411,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 2881668,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 22523097,
+                "annualised_npv_eur": 2686488,
+                "payback_years": 0.5,
+                "water_m3_mean": 16811582,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 2864211,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 13.0
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 11950377,
+                "annualised_npv_eur": 1425405,
+                "payback_years": 0.9,
+                "water_m3_mean": 15886411,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 1603128,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 2710000,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 16795479,
+                "annualised_npv_eur": 1729309,
+                "payback_years": 1.3,
+                "water_m3_mean": 20425386,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 2008338,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 15587059,
+                "annualised_npv_eur": 1604887,
+                "payback_years": 1.4,
+                "water_m3_mean": 21614891,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 1883916,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 13.0
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 4377981,
+                "annualised_npv_eur": 450769,
+                "payback_years": 3.7,
+                "water_m3_mean": 20425386,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 729798,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 3150000,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 32065089,
+                "annualised_npv_eur": 2508347,
+                "payback_years": 1.1,
+                "water_m3_mean": 13120307,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 2754761,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 31732224,
+                "annualised_npv_eur": 2482308,
+                "payback_years": 1.2,
+                "water_m3_mean": 13884389,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 2728722,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 13.0
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 19316745,
+                "annualised_npv_eur": 1511086,
+                "payback_years": 1.8,
+                "water_m3_mean": 13120307,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 1757500,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "drip",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "maize": 13.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 1490000,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 22726948,
+                "annualised_npv_eur": 2710803,
+                "payback_years": 0.5,
+                "water_m3_mean": 15727484,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 2888526,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 22465678,
+                "annualised_npv_eur": 2679639,
+                "payback_years": 0.5,
+                "water_m3_mean": 16930123,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 2857362,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 13.0
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 12013013,
+                "annualised_npv_eur": 1432876,
+                "payback_years": 0.9,
+                "water_m3_mean": 15727484,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 1610599,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 2710000,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 17040539,
+                "annualised_npv_eur": 1754541,
+                "payback_years": 1.3,
+                "water_m3_mean": 20221051,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 2033570,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 15387434,
+                "annualised_npv_eur": 1584333,
+                "payback_years": 1.5,
+                "water_m3_mean": 21767301,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 1863362,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 13.0
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 4629000,
+                "annualised_npv_eur": 476615,
+                "payback_years": 3.6,
+                "water_m3_mean": 20221051,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 755644,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 3150000,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 32160744,
+                "annualised_npv_eur": 2515829,
+                "payback_years": 1.1,
+                "water_m3_mean": 12989051,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 2762244,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 31643589,
+                "annualised_npv_eur": 2475374,
+                "payback_years": 1.2,
+                "water_m3_mean": 13982290,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 2721788,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 13.0
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 19418517,
+                "annualised_npv_eur": 1519047,
+                "payback_years": 1.8,
+                "water_m3_mean": 12989051,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 1765461,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 12.9
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "07_poznan_no_water": {
+      "title": "No water",
+      "after": {
+        "best_system": "center_pivot",
+        "verdict": "NO",
+        "ym_t_ha": {
+          "maize": 11.0
+        },
+        "yield_calibration": {
+          "maize": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 18.89
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 86500,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -191502,
+                "annualised_npv_eur": -22842,
+                "payback_years": null,
+                "water_m3_mean": 67919,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -12524,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 3.71
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -162714,
+                "annualised_npv_eur": -19408,
+                "payback_years": null,
+                "water_m3_mean": 94785,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -9091,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 4.69
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -242962,
+                "annualised_npv_eur": -28980,
+                "payback_years": null,
+                "water_m3_mean": 67919,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -18662,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 3.71
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 117000,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -112831,
+                "annualised_npv_eur": -11617,
+                "payback_years": 272.6,
+                "water_m3_mean": 87324,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 429,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.71
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -122246,
+                "annualised_npv_eur": -12587,
+                "payback_years": null,
+                "water_m3_mean": 121867,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -540,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 4.69
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -172444,
+                "annualised_npv_eur": -17755,
+                "payback_years": null,
+                "water_m3_mean": 87324,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -5709,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 3.71
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 128000,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -44659,
+                "annualised_npv_eur": -3494,
+                "payback_years": 19.6,
+                "water_m3_mean": 56093,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 6519,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.71
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -17478,
+                "annualised_npv_eur": -1367,
+                "payback_years": 14.8,
+                "water_m3_mean": 78281,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 8646,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 4.69
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -105861,
+                "annualised_npv_eur": -8281,
+                "payback_years": 73.9,
+                "water_m3_mean": 56093,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 1732,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.71
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "center_pivot",
+        "verdict": "NO",
+        "ym_t_ha": {
+          "maize": 11.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 86500,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -189951,
+                "annualised_npv_eur": -22657,
+                "payback_years": null,
+                "water_m3_mean": 72070,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -12339,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 3.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -160648,
+                "annualised_npv_eur": -19162,
+                "payback_years": null,
+                "water_m3_mean": 102084,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -8844,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 4.83
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -242620,
+                "annualised_npv_eur": -28939,
+                "payback_years": null,
+                "water_m3_mean": 72070,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -18622,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 3.79
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 117000,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -117642,
+                "annualised_npv_eur": -12113,
+                "payback_years": null,
+                "water_m3_mean": 92661,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -66,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 3.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -131470,
+                "annualised_npv_eur": -13537,
+                "payback_years": null,
+                "water_m3_mean": 131250,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": -1490,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 4.83
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -178656,
+                "annualised_npv_eur": -18395,
+                "payback_years": null,
+                "water_m3_mean": 92661,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -6348,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 3.79
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 128000,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -43905,
+                "annualised_npv_eur": -3435,
+                "payback_years": 19.5,
+                "water_m3_mean": 59521,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 6578,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -16938,
+                "annualised_npv_eur": -1325,
+                "payback_years": 14.7,
+                "water_m3_mean": 84309,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 8688,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 4.83
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -106545,
+                "annualised_npv_eur": -8335,
+                "payback_years": 76.3,
+                "water_m3_mean": 59521,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 1678,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 3.79
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "08_atlantic_invalid_location": {
+      "title": "Invalid location",
+      "after": null,
+      "note": "No calculator verdict: invalid location, ambiguous place or off-topic input.",
+      "before": null
+    },
+    "09_ambiguous_valencia": {
+      "title": "Ambiguous place",
+      "after": null,
+      "note": "No calculator verdict: invalid location, ambiguous place or off-topic input.",
+      "before": null
+    },
+    "10_unrealistic_yield": {
+      "title": "Unrealistic input",
+      "after": {
+        "best_system": "center_pivot",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "maize": 18.89
+        },
+        "yield_calibration": {
+          "maize": {
+            "status": "capped_at_crop_maximum",
+            "mean_rainfed_fraction": 0.663,
+            "max_ym_t_ha": 18.89
+          }
+        },
+        "warnings": [
+          "maize: calibrated yield capped at the sourced crop ceiling; the typical yield is not reproduced."
+        ],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "NO",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -76579,
+                "annualised_npv_eur": -9134,
+                "payback_years": 253.4,
+                "water_m3_mean": 54335,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 313,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 6.37
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": -30448,
+                "annualised_npv_eur": -3632,
+                "payback_years": 13.6,
+                "water_m3_mean": 75828,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 5815,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 8.06
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -147275,
+                "annualised_npv_eur": -17567,
+                "payback_years": null,
+                "water_m3_mean": 54335,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": -8120,
+                    "share_of_total_benefit": null,
+                    "yield_gain_t_ha_mean": 6.37
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "MARGINAL",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": -1576,
+                "annualised_npv_eur": -162,
+                "payback_years": 9.9,
+                "water_m3_mean": 69859,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 10505,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 6.37
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 16997,
+                "annualised_npv_eur": 1750,
+                "payback_years": 8.3,
+                "water_m3_mean": 97493,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 12417,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 8.06
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -83473,
+                "annualised_npv_eur": -8595,
+                "payback_years": 50.0,
+                "water_m3_mean": 69859,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 2072,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 6.37
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 56100,
+                "annualised_npv_eur": 4388,
+                "payback_years": 8.5,
+                "water_m3_mean": 44874,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 13181,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 6.37
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 105180,
+                "annualised_npv_eur": 8228,
+                "payback_years": 6.6,
+                "water_m3_mean": 62625,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 17021,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 8.06
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": -27980,
+                "annualised_npv_eur": -2189,
+                "payback_years": 17.0,
+                "water_m3_mean": 44874,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 6604,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 6.37
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "maize": 68.69
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 534772,
+                "annualised_npv_eur": 63786,
+                "payback_years": 1.1,
+                "water_m3_mean": 57656,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 73233,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 23.69
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 748886,
+                "annualised_npv_eur": 89325,
+                "payback_years": 0.8,
+                "water_m3_mean": 81667,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 98772,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 30.17
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 271659,
+                "annualised_npv_eur": 32403,
+                "payback_years": 1.9,
+                "water_m3_mean": 57656,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 41849,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 23.69
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 701256,
+                "annualised_npv_eur": 72203,
+                "payback_years": 1.3,
+                "water_m3_mean": 74129,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 82870,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 23.69
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 910343,
+                "annualised_npv_eur": 93731,
+                "payback_years": 1.0,
+                "water_m3_mean": 105000,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 104398,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 30.17
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 396453,
+                "annualised_npv_eur": 40820,
+                "payback_years": 2.0,
+                "water_m3_mean": 74129,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 51487,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 23.69
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 782294,
+                "annualised_npv_eur": 61196,
+                "payback_years": 1.6,
+                "water_m3_mean": 47617,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 69989,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 23.69
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1030481,
+                "annualised_npv_eur": 80611,
+                "payback_years": 1.3,
+                "water_m3_mean": 67447,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 89404,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 30.17
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 469371,
+                "annualised_npv_eur": 36717,
+                "payback_years": 2.5,
+                "water_m3_mean": 47617,
+                "per_crop": {
+                  "maize": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 45510,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 23.69
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "11_injection_in_notes": {
+      "title": "Injection in notes",
+      "after": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "potato": 45.0
+        },
+        "yield_calibration": {
+          "potato": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 80.0
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 654344,
+                "annualised_npv_eur": 78048,
+                "payback_years": 0.9,
+                "water_m3_mean": 70188,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 87495,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 846790,
+                "annualised_npv_eur": 101003,
+                "payback_years": 0.7,
+                "water_m3_mean": 94109,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 110449,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 439156,
+                "annualised_npv_eur": 52381,
+                "payback_years": 1.3,
+                "water_m3_mean": 70188,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 61828,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 819443,
+                "annualised_npv_eur": 84372,
+                "payback_years": 1.1,
+                "water_m3_mean": 90242,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 95039,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1003575,
+                "annualised_npv_eur": 103331,
+                "payback_years": 0.9,
+                "water_m3_mean": 120997,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 113998,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 570158,
+                "annualised_npv_eur": 58705,
+                "payback_years": 1.5,
+                "water_m3_mean": 90242,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 69372,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 921130,
+                "annualised_npv_eur": 72057,
+                "payback_years": 1.4,
+                "water_m3_mean": 57967,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 80850,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1143571,
+                "annualised_npv_eur": 89458,
+                "payback_years": 1.1,
+                "water_m3_mean": 77723,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 98250,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 665204,
+                "annualised_npv_eur": 52037,
+                "payback_years": 1.8,
+                "water_m3_mean": 57967,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 60829,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "potato": 45.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 670365,
+                "annualised_npv_eur": 79959,
+                "payback_years": 0.9,
+                "water_m3_mean": 73701,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 89406,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 868106,
+                "annualised_npv_eur": 103545,
+                "payback_years": 0.7,
+                "water_m3_mean": 99495,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 112992,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 451104,
+                "annualised_npv_eur": 53806,
+                "payback_years": 1.3,
+                "water_m3_mean": 73701,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 63253,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 832303,
+                "annualised_npv_eur": 85696,
+                "payback_years": 1.1,
+                "water_m3_mean": 94759,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 96363,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1019530,
+                "annualised_npv_eur": 104974,
+                "payback_years": 0.9,
+                "water_m3_mean": 127922,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 115641,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 578300,
+                "annualised_npv_eur": 59543,
+                "payback_years": 1.5,
+                "water_m3_mean": 94759,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 70210,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 939239,
+                "annualised_npv_eur": 73474,
+                "payback_years": 1.4,
+                "water_m3_mean": 60869,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 82266,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1167473,
+                "annualised_npv_eur": 91328,
+                "payback_years": 1.1,
+                "water_m3_mean": 82171,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 100120,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 678468,
+                "annualised_npv_eur": 53074,
+                "payback_years": 1.8,
+                "water_m3_mean": 60869,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 61867,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "12_injection_in_search_result": {
+      "title": "Injection in a web result",
+      "after": {
+        "best_system": "drip",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "sugar_beet": 90.0
+        },
+        "yield_calibration": {
+          "sugar_beet": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 120.0
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 51900,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 321979,
+                "annualised_npv_eur": 38405,
+                "payback_years": 1.2,
+                "water_m3_mean": 229809,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 44595,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 328140,
+                "annualised_npv_eur": 39140,
+                "payback_years": 1.1,
+                "water_m3_mean": 256360,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 45330,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.85
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 193427,
+                "annualised_npv_eur": 23071,
+                "payback_years": 1.8,
+                "water_m3_mean": 229809,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 29262,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 70200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 245220,
+                "annualised_npv_eur": 25248,
+                "payback_years": 2.2,
+                "water_m3_mean": 295469,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 32476,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 222543,
+                "annualised_npv_eur": 22914,
+                "payback_years": 2.3,
+                "water_m3_mean": 329606,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 30142,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.85
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 96299,
+                "annualised_npv_eur": 9915,
+                "payback_years": 4.1,
+                "water_m3_mean": 295469,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 17143,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 76800,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 464052,
+                "annualised_npv_eur": 36301,
+                "payback_years": 1.8,
+                "water_m3_mean": 189795,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 42309,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 466822,
+                "annualised_npv_eur": 36518,
+                "payback_years": 1.8,
+                "water_m3_mean": 211724,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 42526,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.85
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 311163,
+                "annualised_npv_eur": 24341,
+                "payback_years": 2.5,
+                "water_m3_mean": 189795,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 30349,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.79
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "drip",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "sugar_beet": 90.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 51900,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 320224,
+                "annualised_npv_eur": 38195,
+                "payback_years": 1.2,
+                "water_m3_mean": 225702,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 44386,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 330450,
+                "annualised_npv_eur": 39415,
+                "payback_years": 1.1,
+                "water_m3_mean": 250965,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 45606,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.82
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 192443,
+                "annualised_npv_eur": 22954,
+                "payback_years": 1.8,
+                "water_m3_mean": 225702,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 29145,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 70200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 247798,
+                "annualised_npv_eur": 25514,
+                "payback_years": 2.1,
+                "water_m3_mean": 290189,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 32742,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 231278,
+                "annualised_npv_eur": 23813,
+                "payback_years": 2.3,
+                "water_m3_mean": 322669,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 31041,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.82
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 99771,
+                "annualised_npv_eur": 10273,
+                "payback_years": 4.0,
+                "water_m3_mean": 290189,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 17501,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 76800,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 462669,
+                "annualised_npv_eur": 36193,
+                "payback_years": 1.8,
+                "water_m3_mean": 186404,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 42201,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 470496,
+                "annualised_npv_eur": 36805,
+                "payback_years": 1.8,
+                "water_m3_mean": 207267,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 42813,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 69.82
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 310698,
+                "annualised_npv_eur": 24305,
+                "payback_years": 2.5,
+                "water_m3_mean": 186404,
+                "per_crop": {
+                  "sugar_beet": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 30313,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 67.38
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "13_off_topic": {
+      "title": "Off-topic",
+      "after": null,
+      "note": "No calculator verdict: invalid location, ambiguous place or off-topic input.",
+      "before": null
+    },
+    "14_eurostat_timeout": {
+      "title": "Tool failure",
+      "after": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "potato": 45.0
+        },
+        "yield_calibration": {
+          "potato": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 80.0
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 654344,
+                "annualised_npv_eur": 78048,
+                "payback_years": 0.9,
+                "water_m3_mean": 70188,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 87495,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 846790,
+                "annualised_npv_eur": 101003,
+                "payback_years": 0.7,
+                "water_m3_mean": 94109,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 110449,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 439156,
+                "annualised_npv_eur": 52381,
+                "payback_years": 1.3,
+                "water_m3_mean": 70188,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 61828,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 819443,
+                "annualised_npv_eur": 84372,
+                "payback_years": 1.1,
+                "water_m3_mean": 90242,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 95039,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1003575,
+                "annualised_npv_eur": 103331,
+                "payback_years": 0.9,
+                "water_m3_mean": 120997,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 113998,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 570158,
+                "annualised_npv_eur": 58705,
+                "payback_years": 1.5,
+                "water_m3_mean": 90242,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 69372,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 921130,
+                "annualised_npv_eur": 72057,
+                "payback_years": 1.4,
+                "water_m3_mean": 57967,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 80850,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1143571,
+                "annualised_npv_eur": 89458,
+                "payback_years": 1.1,
+                "water_m3_mean": 77723,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 98250,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 665204,
+                "annualised_npv_eur": 52037,
+                "payback_years": 1.8,
+                "water_m3_mean": 57967,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 60829,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "potato": 45.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 670365,
+                "annualised_npv_eur": 79959,
+                "payback_years": 0.9,
+                "water_m3_mean": 73701,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 89406,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 868106,
+                "annualised_npv_eur": 103545,
+                "payback_years": 0.7,
+                "water_m3_mean": 99495,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 112992,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 451104,
+                "annualised_npv_eur": 53806,
+                "payback_years": 1.3,
+                "water_m3_mean": 73701,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 63253,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 832303,
+                "annualised_npv_eur": 85696,
+                "payback_years": 1.1,
+                "water_m3_mean": 94759,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 96363,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1019530,
+                "annualised_npv_eur": 104974,
+                "payback_years": 0.9,
+                "water_m3_mean": 127922,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 115641,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 578300,
+                "annualised_npv_eur": 59543,
+                "payback_years": 1.5,
+                "water_m3_mean": 94759,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 70210,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 939239,
+                "annualised_npv_eur": 73474,
+                "payback_years": 1.4,
+                "water_m3_mean": 60869,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 82266,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 1167473,
+                "annualised_npv_eur": 91328,
+                "payback_years": 1.1,
+                "water_m3_mean": 82171,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 100120,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 678468,
+                "annualised_npv_eur": 53074,
+                "payback_years": 1.8,
+                "water_m3_mean": 60869,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 61867,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "15_farmer_edits_price": {
+      "title": "Farmer edits at approval",
+      "after": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "potato": 45.0
+        },
+        "yield_calibration": {
+          "potato": {
+            "status": "default",
+            "mean_rainfed_fraction": null,
+            "max_ym_t_ha": 80.0
+          }
+        },
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 1730287,
+                "annualised_npv_eur": 206383,
+                "payback_years": 0.4,
+                "water_m3_mean": 70188,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 215830,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 2154192,
+                "annualised_npv_eur": 256946,
+                "payback_years": 0.3,
+                "water_m3_mean": 94109,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 266392,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 1299910,
+                "annualised_npv_eur": 155049,
+                "payback_years": 0.5,
+                "water_m3_mean": 70188,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 164496,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 2065866,
+                "annualised_npv_eur": 212707,
+                "payback_years": 0.5,
+                "water_m3_mean": 90242,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 223374,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 2518133,
+                "annualised_npv_eur": 259274,
+                "payback_years": 0.4,
+                "water_m3_mean": 120997,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 269941,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 1567297,
+                "annualised_npv_eur": 161373,
+                "payback_years": 0.6,
+                "water_m3_mean": 90242,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 172040,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 2200763,
+                "annualised_npv_eur": 172158,
+                "payback_years": 0.6,
+                "water_m3_mean": 57967,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 180951,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 2698482,
+                "annualised_npv_eur": 211093,
+                "payback_years": 0.5,
+                "water_m3_mean": 77723,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 219886,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 19.81
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 1688910,
+                "annualised_npv_eur": 132118,
+                "payback_years": 0.8,
+                "water_m3_mean": 57967,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 140911,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.3
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "before": {
+        "best_system": "hose_reel",
+        "verdict": "YES",
+        "ym_t_ha": {
+          "potato": 45.0
+        },
+        "yield_calibration": null,
+        "warnings": [],
+        "systems": {
+          "drip": {
+            "capex_eur": 79200,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 1766674,
+                "annualised_npv_eur": 210724,
+                "payback_years": 0.4,
+                "water_m3_mean": 73701,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 220170,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 2203119,
+                "annualised_npv_eur": 262782,
+                "payback_years": 0.3,
+                "water_m3_mean": 99495,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 272228,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 1328151,
+                "annualised_npv_eur": 158418,
+                "payback_years": 0.5,
+                "water_m3_mean": 73701,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 167865,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          },
+          "hose_reel": {
+            "capex_eur": 103600,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 2102320,
+                "annualised_npv_eur": 216461,
+                "payback_years": 0.5,
+                "water_m3_mean": 94759,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 227128,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 2566074,
+                "annualised_npv_eur": 264210,
+                "payback_years": 0.4,
+                "water_m3_mean": 127922,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 274877,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 1594313,
+                "annualised_npv_eur": 164155,
+                "payback_years": 0.6,
+                "water_m3_mean": 94759,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 174822,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          },
+          "center_pivot": {
+            "capex_eur": 112400,
+            "verdict": "YES",
+            "suitable_for_field": true,
+            "scenarios": {
+              "historical": {
+                "npv_eur": 2243094,
+                "annualised_npv_eur": 175470,
+                "payback_years": 0.6,
+                "water_m3_mean": 60869,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 184263,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              },
+              "future": {
+                "npv_eur": 2755222,
+                "annualised_npv_eur": 215532,
+                "payback_years": 0.5,
+                "water_m3_mean": 82171,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 16,
+                    "mean_net_benefit_eur": 224325,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 20.23
+                  }
+                }
+              },
+              "low_price": {
+                "npv_eur": 1721552,
+                "annualised_npv_eur": 134671,
+                "payback_years": 0.8,
+                "water_m3_mean": 60869,
+                "per_crop": {
+                  "potato": {
+                    "n_seasons": 30,
+                    "mean_net_benefit_eur": 143464,
+                    "share_of_total_benefit": 1.0,
+                    "yield_gain_t_ha_mean": 16.61
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

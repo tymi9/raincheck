@@ -48,10 +48,12 @@ A web app where a farmer drops a pin on their field, picks a crop or a crop rota
 | Crop | Why it is in | Ky (water sensitivity) | Season PL | Season ES |
 |---|---|---|---|---|
 | Maize (grain) | The anchor crop, very sensitive to drought at flowering | 1.25 (FAO) | May to Sep | Apr to Sep |
-| Potato | Most water-sensitive and highest value per ha of the three, shallow roots; irrigation pays here first | 1.10 (FAO) | Apr to Sep | Feb to Jul |
+| Potato | Most water-sensitive and highest value per ha of the three, shallow roots; irrigation pays here first | 1.10 (FAO) | Apr to Sep | Apr to Sep (main crop) |
 | Sugar beet | Classic rotation partner on the same fields, deep roots so less sensitive: the useful contrast | about 1.0, VERIFY against FAO-33 | Apr to Oct | Mar to Sep (northern Spain) |
 
 All three are spring-sown row crops that fit one rotation and can be served by the same hose-reel irrigator. That gives the app its strongest feature: **rotation mode**. A farmer does not grow maize every year, so the app values the machine over the real rotation (for example maize → potato → sugar beet), with a per-crop breakdown showing which years carry the investment.
+
+**Codex review fix #6 (2026-12-02)**: Spanish potato is main-season, consistent with the Eurostat main-crop price (`05120000`, Olympic 2020–2024 default 325.8 EUR/t). MAPA’s national sowing calendar peaks in April; use April 20 as a representative day and FAO-56 Table 11 April/Europe stages (145 days). This replaces the unsupported early-potato February shift. It is a country screening calendar; regional and early-potato schedules differ. Sources and assumptions are in `data/crops.yaml`.
 
 Kc per month: derive from FAO-56 Tables 11 and 12, store in `data/crops.yaml` with a source column.
 
@@ -88,6 +90,8 @@ All HTTP tools: 10-second timeout, one retry, disk cache keyed by request, and a
 - Geocoding is queried per country (`countryCode=PL`, `ES`). "Valencia" has two exact matches in Spain (the city and a village in Galicia), and "Poznań" two in Poland (the city and a village in Lublin voivodeship). Eval cases other than case 9 should therefore pass map coordinates.
 - Country check for map pins uses coarse PL / ES border polygons (plus a Balearics box) instead of bounding boxes: a Spain bounding box would include all of Portugal.
 
+**Codex data fixes (2026-12-02, #3/#5/#4/#7)**: history explicitly requests `models=era5`; daily coverage counts actual calendar dates, requiring paired valid P/ET0 on at least 90% of a month. CMIP6 monthly ratios compare 2035–2050 against exactly the 16 observed years being scaled (currently 2010–2025), not the earlier 1995–2014 baseline. Each contributing model must cover all reference years and at least 15/16 future years in every month; otherwise it is excluded, and no usable model means a structured failure. Missing comparisons never become neutral change factors. Output reports the exact reference years and contributing/excluded models.
+
 ### Defaults already found (Eurostat `apri_ap_crpouta`, Poland, 2024, EUR, ex-farm)
 
 | Crop | Price |
@@ -109,15 +113,25 @@ ETc_y       = sum over season days of Kc_c(month) * ET0(day)                [mm]
 Peff_y      = monthly USDA-SCS effective rainfall (as in FAO CROPWAT):
               P <= 250 mm: P * (125 - 0.2 * P) / 125
               P >  250 mm: 125 + 0.1 * P
-S0          = soil water available at sowing: from SoilGrids texture if available, else 50 mm
-ETa_rainfed = min(ETc, Peff + S0)
+S0          = soil water available at sowing, default 50 mm
+Smax        = capped soil store, default 90 mm (FAO-56 loamy sand, assumed 1 m root zone)
+S           = S0, with 0 <= S0 <= Smax
+For each growing-season month in calendar order:
+  demand    = monthly Kc * monthly ET0
+  rain      = monthly effective rain * fraction of month in season
+  ETa_month = min(demand, S + rain)
+  surplus   = S + rain - ETa_month
+  drainage  = max(0, surplus - Smax)
+  S         = min(Smax, surplus)
+ETa_rainfed = sum(ETa_month)
 loss_y      = clamp(Ky_c * (1 - ETa_rainfed / ETc), 0, 1)                   FAO-33 yield response
-I_net       = max(0, ETc - Peff - S0)                                       [mm]
+I_net       = sum(demand - ETa_month)                                       [mm]
 I_gross     = I_net / efficiency(system)
 water_m3    = I_gross * 10 * ha
 
-Ym          = if farmer gave typical yield: typical_yield / mean(1 - loss_y)    (calibrates to their farm)
-              else: default yield from crops.yaml
+Ym          = default yield from crops.yaml unless safe calibration is possible
+              if mean(1 - loss_y) >= 0.10: min(typical_yield / mean(1 - loss_y), sourced crop ceiling)
+              else: skip calibration, retain default and flag the result
 Y_rainfed   = Ym * (1 - loss_y)
 Y_irrigated = Ym
 
@@ -135,12 +149,14 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 - `future`: 2035 to 2050 seasons from the CMIP6 projection
 - `low_price`: historical weather, crop prices minus 20%
 
-**Outputs per system and scenario**: capex, mean annual net benefit, net benefit in a wet year (P10) and a dry year (P90), share of years where irrigation pays, simple payback (capex / mean benefit), NPV over lifetime at the discount rate, mean and dry-year water use in m³, mean yield gain in t/ha and %.
+**Outputs per system and scenario**: capex, mean annual net benefit, net benefit in representative wet and dry weather years (nearest-rank P10/P90 of seasonal sum(ET0 − precipitation), ties ordered by year), share of years where irrigation pays, simple payback (capex / mean benefit), NPV over lifetime at the discount rate, mean and dry-year water use in m³, mean yield gain in t/ha and %.
+
+The weather ranking uses the same full calendar months (union of crop-season months) in every year of a rotation, independently of crop prices, rotation order and system. Benefit and dry-year water use come from the same selected year; calculator output identifies the years, weather metric and months. These are representative weather years, not financial percentiles.
 
 **Verdict rule** (checked in code, chosen by the agent): YES needs NPV > 0 in `historical` and `future`; MARGINAL if NPV > 0 in only one of them; NO if NPV <= 0 in both.
 
 **Changes built 2026-12-02** (plan items 3, 5, 6; see `docs/agent-log.md`):
-- Weather is stored as monthly P and ET0 sums per year. Kc and Peff are monthly, so this gives the same ETc and Peff as daily data. Monthly Kc is derived from FAO-56 Table 11 stage lengths and Table 12 Kc ini / mid / end (daily piecewise-linear curve averaged per month, partial months scaled by days in season); planting dates and the Table 11 row used per crop and country are in `data/crops.yaml`. Peff in a partial month is scaled by the share of the month in season.
+- Weather is stored as monthly P and ET0 sums per year. This is a monthly approximation: it does not resolve rainfall timing or daily Kc–ET0 covariance. Monthly Kc is derived from FAO-56 Table 11 stage lengths and Table 12 Kc ini / mid / end (daily piecewise-linear curve averaged per month, partial months scaled by days in season); planting dates and the Table 11 row used per crop and country are in `data/crops.yaml`. Peff in a partial month is scaled by the share of the month in season.
 - Sugar beet Ky checked against FAO-33: 1.0 (FAO's crop page gives 1.1 for root yield; kept as an eval lever).
 - Pumping energy is per system (`kwh_per_m3` in `data/defaults.yaml`), and systems can carry an annual cost per ha (drip tape): `benefit_y` also subtracts `annual_cost_per_ha * ha`.
 - "Share of years where irrigation pays" = share of seasons with `benefit_y >= capex * CRF(discount rate, lifetime)`. Outputs also include `annualised_npv` (NPV x CRF) to compare systems with different lifetimes, and a `suitable_for_field` flag from `min_field_ha` (center pivot needs at least 10 ha).
@@ -150,6 +166,10 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
   `extra_cost_per_t` per crop and country is in `data/crops.yaml` (WODR Poznań Dec 2024: potato harvest, haulage and sorting 20 EUR/t; maize drying and haulage 60 EUR/t; sugar beet factory service 1.1 EUR/t). The `low_price` scenario cuts the price only, not these costs. Fixed capex now depends on the water source (well 50,000; canal or river 30,000; municipal 30,000 EUR per farm; `none`/`unknown` use the well).
 - **Changed 2026-12-02 (user decision)**: centre-pivot circle coverage. A pivot irrigates a circle, so on a square field the corners stay rainfed. Each system has a `coverage` (share of the field irrigated: drip and hose-reel 1.0, pivot 0.78); `irrigated_ha = ha * coverage`, and per-ha capex, water, yield gain and per-ha running costs apply to `irrigated_ha` only. Pivot capex per ha is per irrigated ha, as in its source (Kansas State 2017: a quarter-section pivot, "approximately 130 acres irrigated"). Outputs add `coverage` and `irrigated_ha` per system; per-ha yields are per irrigated ha.
 - Yield output per scenario: rainfed and irrigated mean yield (t/ha) and the gain in t/ha; the gain in % of the rainfed yield is reported only when the rainfed yield is at least 20% of the irrigated one (otherwise it explodes, e.g. 3,500% for rainfed maize near Toledo). Added 2026-12-02, Block 2D.
+
+**Codex review fix #1 (2026-12-02)**: calibration ceilings are maize 18.89 t/ha (Red ARAX 2024, highest Biota trial variety at 14% grain moisture), potato 80 t/ha (FAO experimental range), sugar beet 120 t/ha (ACOR production range). Sources and qualifications are in `data/crops.yaml`; these are screening ceilings, not universal biological maxima. Calibration is skipped below a mean rainfed fraction of 0.10 (a numerical safeguard limiting inverse amplification to tenfold, not a crop constant). Calculator output includes `yield_calibration`, `warnings` and an accurate `ym_calibrated` flag; clipping is disclosed because the farmer yield is then not reproduced.
+
+**Codex review fix #2 (2026-12-02, approved change)**: replace seasonal pooling with the chronological monthly balance above. Later rain cannot erase earlier unmet demand; surplus beyond the soil capacity drains. Initial and maximum soil storage are separate assumptions. The 90 mm capacity uses FAO-56 Chapter 8 Example 36 (90 mm available water per metre in loamy sand) with an assumed 1 m effective rooting depth; it is a low-confidence screening default, not a measured soil/crop property. Monthly aggregation can still hide drought within a month.
 
 ### Other defaults (in `data/defaults.yaml`, each with a source column)
 

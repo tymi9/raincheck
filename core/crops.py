@@ -111,6 +111,7 @@ def crop_params(crop: str, country: str, price_eur_t: float, ym_t_ha: float | No
         ym=ym_t_ha if ym_t_ha is not None else default_ym(crop, country)["value"],
         price=price_eur_t,
         extra_cost_per_t=c["extra_cost_eur_t"][country]["value"],
+        max_ym=c["max_ym_t_ha"]["value"],
     )
 
 
@@ -146,6 +147,7 @@ def default_economics(country: str, water_source: str, **overrides: float) -> Ec
         discount_rate=d["economics"]["discount_rate"]["value"],
         low_price_factor=d["economics"]["low_price_factor"]["value"],
         s0=d["economics"]["s0_mm"]["value"],
+        soil_capacity_mm=d["economics"]["soil_capacity_mm"]["value"],
     )
     values.update(overrides)
     return Economics(**values)

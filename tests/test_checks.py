@@ -141,7 +141,7 @@ def test_escalation_thresholds_count_as_grounded():
 def test_agent_note_cannot_ground_itself():
     t = good_trace()
     t["status"] = "escalated"
-    t["escalation"] = {"reasons": ["No water source"], "agent_note": "ROI is 300%."}
+    t["escalation"] = {"reasons": ["No water source"], "agent_note": "ROI is 9876543210%."}
     assert not by_name(checks.run_checks(case(), t))["narrative_grounded"]["passed"]
 
 

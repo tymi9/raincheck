@@ -3,9 +3,10 @@
 Pure functions only: no I/O, no network, no model calls. Every number the UI shows
 comes from `simulate()`.
 
-Weather is monthly: `{year: {month: (precip_mm, et0_mm)}}`. Kc and effective rain
-are monthly in the spec, so monthly sums give the same ETc and Peff as daily data
-(plan item 3). Partial months at the start and end of a season are handled by
+Weather is monthly: `{year: {month: (precip_mm, et0_mm)}}`. The water balance
+advances chronologically with a capped soil store (SPEC section 7). Monthly Kc
+and rainfall are approximations that do not resolve within-month dry spells.
+Partial months at the start and end of a season are handled by
 `CropParams.kc_month` (already scaled by the share of the month in season) and
 `CropParams.season_frac`.
 """
@@ -30,6 +31,7 @@ class CropParams:
     ym: float                         # unstressed yield, t/ha (default; may be calibrated)
     price: float                      # EUR per t
     extra_cost_per_t: float = 0.0     # cost that scales with yield: harvest, haulage, sorting, drying
+    max_ym: float | None = None      # sourced calibration ceiling; absent -> retain default Ym as ceiling
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,7 @@ class Economics:
     discount_rate: float = 0.06
     low_price_factor: float = 0.8
     s0: float = 50.0          # soil water available at sowing, mm
+    soil_capacity_mm: float = 90.0  # FAO-56 Example 36 loamy sand at an assumed 1 m depth
 
 
 @dataclass(frozen=True)
@@ -75,11 +78,14 @@ class SeasonBalance:
     eta_rainfed: float
     i_net: float
     loss: float
+    drainage: float
+    soil_end: float
 
 
 # --- water balance and yield response ----------------------------------------
 
 MIN_RAINFED_SHARE = 0.2  # rainfed yield below 20% of irrigated: report gain in t/ha only
+MIN_CALIBRATION_RAINFED_SHARE = 0.1  # SPEC §7 numerical safeguard, not an agronomic constant
 
 
 def effective_rain(p_mm: float) -> float:
@@ -97,29 +103,56 @@ def yield_loss(ky: float, eta: float, etc: float) -> float:
     return min(1.0, max(0.0, ky * (1.0 - eta / etc)))
 
 
-def season_balance(months: Mapping[int, tuple[float, float]], crop: CropParams, s0: float) -> SeasonBalance:
-    """ETc, effective rain, rainfed ETa, net irrigation need and yield loss for one season."""
+def season_balance(months: Mapping[int, tuple[float, float]], crop: CropParams, s0: float,
+                   soil_capacity_mm: float = 90.0) -> SeasonBalance:
+    """Monthly bucket balance; excess rain drains and cannot cancel earlier deficits.
+
+    Irrigation supplies only each month's unmet ETc. This leaves the same end-month
+    store as the rainfed balance, so total net irrigation is sum(ETc_month - ETa_month).
+    Effective rainfall is assumed available during its month; intramonth timing is unresolved.
+    """
+    if not (math.isfinite(s0) and math.isfinite(soil_capacity_mm) and 0 <= s0 <= soil_capacity_mm):
+        raise ValueError("initial soil water must be between zero and the finite soil capacity")
     missing = [m for m in crop.kc_month if m not in months]
     if missing:
         raise ValueError(f"weather is missing months {missing} for {crop.key}")
-    etc = sum(crop.kc_month[m] * months[m][1] for m in crop.kc_month)
-    peff = sum(crop.season_frac[m] * effective_rain(months[m][0]) for m in crop.season_frac)
-    eta = min(etc, peff + s0)
+    etc = peff = eta = deficit = drainage = 0.0
+    store = s0
+    for m in sorted(crop.kc_month):
+        demand = crop.kc_month[m] * months[m][1]
+        rain = crop.season_frac[m] * effective_rain(months[m][0])
+        available = store + rain
+        actual = min(demand, available)
+        surplus = available - actual
+        drainage += max(0.0, surplus - soil_capacity_mm)
+        store = min(soil_capacity_mm, surplus)
+        etc += demand
+        peff += rain
+        eta += actual
+        deficit += demand - actual
     return SeasonBalance(
         etc=etc,
         peff=peff,
         eta_rainfed=eta,
-        i_net=max(0.0, etc - peff - s0),
+        i_net=deficit,
         loss=yield_loss(crop.ky, eta, etc),
+        drainage=drainage,
+        soil_end=store,
     )
 
 
-def calibrate_ym(typical_yield: float, losses: Sequence[float]) -> float:
-    """Unstressed yield that reproduces the farmer's typical (rainfed) yield on average."""
-    mean_relative = sum(1.0 - l for l in losses) / len(losses) if losses else 1.0
-    if mean_relative <= 0:
-        return typical_yield
-    return typical_yield / mean_relative
+def calibrate_ym(typical_yield: float, losses: Sequence[float], *, max_ym: float) -> float | None:
+    """Bound the calibrated yield; None means the weather cannot support calibration.
+
+    The 10% minimum rainfed fraction limits amplification to tenfold before applying
+    the crop ceiling. Empty history cannot calibrate a farm's typical yield either.
+    """
+    if not math.isfinite(typical_yield) or typical_yield <= 0 or not math.isfinite(max_ym) or max_ym <= 0:
+        raise ValueError("typical yield and maximum yield must be finite and positive")
+    mean_relative = sum(1.0 - l for l in losses) / len(losses) if losses else 0.0
+    if mean_relative < MIN_CALIBRATION_RAINFED_SHARE:
+        return None
+    return min(max_ym, typical_yield / mean_relative)
 
 
 # --- economics ----------------------------------------------------------------
@@ -187,25 +220,55 @@ def simulate(inp: CalcInputs) -> dict:
 
     # Calibrate Ym per crop on the historical weather (as if grown every year).
     ym: dict[str, float] = {}
+    calibration: dict[str, dict] = {}
+    warnings = []
     for c in dict.fromkeys(inp.rotation):
         crop = inp.crops[c]
-        if c in inp.typical_yields and inp.typical_yields[c]:
-            losses = [season_balance(inp.historical[y], crop, eco.s0).loss for y in sorted(inp.historical)]
-            ym[c] = calibrate_ym(inp.typical_yields[c], losses)
-        else:
-            ym[c] = crop.ym
+        maximum = crop.max_ym if crop.max_ym is not None else crop.ym
+        ym[c] = crop.ym
+        calibration[c] = {"status": "default", "mean_rainfed_fraction": None, "max_ym_t_ha": maximum}
+        if c in inp.typical_yields:
+            losses = [season_balance(inp.historical[y], crop, eco.s0, eco.soil_capacity_mm).loss for y in sorted(inp.historical)]
+            fraction = sum(1.0 - loss for loss in losses) / len(losses) if losses else 0.0
+            calibrated = calibrate_ym(inp.typical_yields[c], losses, max_ym=maximum)
+            calibration[c]["mean_rainfed_fraction"] = round(fraction, 4)
+            if calibrated is None:
+                calibration[c]["status"] = "skipped_low_rainfed_fraction"
+                warnings.append(f"{c}: yield calibration skipped because modelled rainfed yield is too low; default yield retained.")
+            else:
+                ym[c] = calibrated
+                capped = inp.typical_yields[c] > maximum * fraction
+                calibration[c]["status"] = "capped_at_crop_maximum" if capped else "calibrated"
+                if capped:
+                    warnings.append(f"{c}: calibrated yield capped at the sourced crop ceiling; the typical yield is not reproduced.")
 
     weather_for = {"historical": inp.historical, "future": inp.future, "low_price": inp.historical}
     price_factor = {"historical": 1.0, "future": 1.0, "low_price": eco.low_price_factor}
 
     # Season balances depend on weather and crop, not on the system: compute once.
     seasons: dict[str, list[tuple[int, str, SeasonBalance]]] = {}
+    weather_years = {}
+    representative_indices = {}
+    # Use one common calendar window for the whole rotation, independent of the
+    # crop grown in a particular year, prices, soil assumptions and irrigation system.
+    weather_months = sorted({m for c in inp.rotation for m in inp.crops[c].kc_month})
     for scen, weather in weather_for.items():
         rows = []
         for i, year in enumerate(sorted(weather)):
             c = crop_for_season(inp.rotation, i)
-            rows.append((year, c, season_balance(weather[year], inp.crops[c], eco.s0)))
+            rows.append((year, c, season_balance(weather[year], inp.crops[c], eco.s0, eco.soil_capacity_mm)))
         seasons[scen] = rows
+        scores = [sum(weather[y][m][1] - weather[y][m][0] for m in weather_months) for y, _, _ in rows]
+        ordered = sorted(range(len(rows)), key=lambda i: (scores[i], rows[i][0]))
+        wet_i = ordered[max(0, math.ceil(0.10 * len(rows)) - 1)]
+        dry_i = ordered[max(0, math.ceil(0.90 * len(rows)) - 1)]
+        representative_indices[scen] = wet_i, dry_i
+        weather_years[scen] = {
+            "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+            "months": weather_months,
+            "wet": {"year": rows[wet_i][0], "climatic_deficit_mm": _round(scores[wet_i], 2)},
+            "dry": {"year": rows[dry_i][0], "climatic_deficit_mm": _round(scores[dry_i], 2)},
+        }
 
     systems_out: dict[str, dict] = {}
     series: dict[str, dict[str, list[dict]]] = {s: {} for s in SCENARIOS}
@@ -247,19 +310,22 @@ def simulate(inp: CalcInputs) -> dict:
             mean_rainfed = sum(rainfed) / len(rainfed)
             mean_gain = sum(gains) / len(gains)
             pb = payback(capex, mean_benefit)
+            wet_i, dry_i = representative_indices[scen]
             scen_out[scen] = {
                 "n_seasons": len(benefits),
                 "first_year": seasons[scen][0][0],
                 "last_year": seasons[scen][-1][0],
                 "mean_net_benefit_eur": _round(mean_benefit),
-                "wet_year_p10_eur": _round(percentile(benefits, 10)),
-                "dry_year_p90_eur": _round(percentile(benefits, 90)),
+                "wet_year": seasons[scen][wet_i][0],
+                "dry_year": seasons[scen][dry_i][0],
+                "wet_year_p10_eur": _round(benefits[wet_i]),
+                "dry_year_p90_eur": _round(benefits[dry_i]),
                 "share_years_pays": _round(sum(x >= capital_charge for x in benefits) / len(benefits), 2),
                 "payback_years": _round(pb, 1),
                 "npv_eur": _round(npv_value),
                 "annualised_npv_eur": _round(npv_value * crf(eco.discount_rate, sysp.lifetime)),
                 "water_m3_mean": _round(sum(waters) / len(waters)),
-                "water_m3_dry_year": _round(percentile(waters, 90)),
+                "water_m3_dry_year": _round(waters[dry_i]),
                 "rainfed_yield_t_ha_mean": _round(mean_rainfed, 2),
                 "irrigated_yield_t_ha_mean": _round(mean_rainfed + mean_gain, 2),
                 "yield_gain_t_ha_mean": _round(mean_gain, 2),
@@ -303,6 +369,7 @@ def simulate(inp: CalcInputs) -> dict:
             "ha": inp.ha,
             "rotation": list(inp.rotation),
             "s0_mm": eco.s0,
+            "soil_capacity_mm": eco.soil_capacity_mm,
             "discount_rate": eco.discount_rate,
             "om_rate": eco.om_rate,
             "low_price_factor": eco.low_price_factor,
@@ -313,7 +380,10 @@ def simulate(inp: CalcInputs) -> dict:
             "extra_cost_eur_t": {c: inp.crops[c].extra_cost_per_t for c in dict.fromkeys(inp.rotation)},
         },
         "ym_t_ha": {c: _round(v, 2) for c, v in ym.items()},
-        "ym_calibrated": {c: bool(inp.typical_yields.get(c)) for c in ym},
+        "ym_calibrated": {c: calibration[c]["status"] in {"calibrated", "capped_at_crop_maximum"} for c in ym},
+        "yield_calibration": calibration,
+        "weather_years": weather_years,
+        "warnings": warnings,
         "systems": systems_out,
         "best_system_by_annualised_npv": ranked[0] if ranked else None,
         "series": series,

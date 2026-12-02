@@ -244,3 +244,146 @@ def test_season_summary():
     assert s["n_years"] == 2 and s["mean_precip_mm"] == 70 and s["mean_et0_mm"] == 205
     assert s["driest_year"] == {"year": 2000, "precip_mm": 30}
     assert s["wettest_year"] == {"year": 2001, "precip_mm": 110}
+
+
+def test_projection_delta_uses_same_years_as_observed_reference(monkeypatch):
+    # Model and observations agree exactly, including warming already experienced.
+    climate = {y: {m: (50.0, float(y - 1900)) for m in range(1, 13)}
+               for y in range(1995, 2051)}
+    hist = {y: climate[y] for y in range(1996, 2026)}
+    monkeypatch.setattr(weather, '_model_monthly', lambda *args: (climate, 0))
+    r = weather.get_projection(52.4, 16.9, hist,
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    observed_future_mean = sum(ms[7][1] for ms in r['monthly'].values()) / 16
+    true_future_mean = sum(climate[y][7][1] for y in range(2035, 2051)) / 16
+    assert observed_future_mean == pytest.approx(true_future_mean, abs=0.1)
+    assert r['reference_years'] == list(range(2010, 2026))
+    assert '2010-2025' in r['method']
+
+
+def test_projection_reference_preserves_gaps_in_observed_years(monkeypatch):
+    climate = {y: {m: (50.0, float(y - 1900)) for m in range(1, 13)}
+               for y in range(1995, 2051)}
+    selected = list(range(2000, 2015)) + [2025]
+    hist = {y: climate[y] for y in selected}
+    monkeypatch.setattr(weather, '_model_monthly', lambda *args: (climate, 0))
+    r = weather.get_projection(52.4, 16.9, hist,
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    assert r['reference_years'] == selected
+    assert sum(ms[7][1] for ms in r['monthly'].values()) / 16 == pytest.approx(142.5, abs=0.1)
+
+
+@pytest.mark.parametrize('missing', ['future', 'july'])
+def test_projection_rejects_missing_future_evidence(monkeypatch, missing):
+    climate = flat_monthly(range(1995, 2051), 50.0, 100.0)
+    for y in range(2035, 2051):
+        if missing == 'future':
+            del climate[y]
+        else:
+            del climate[y][7]
+    monkeypatch.setattr(weather, '_model_monthly', lambda *args: (climate, 0))
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50.0, 100.0),
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    assert r['ok'] is False
+    assert 'coverage' in r['error']
+
+
+def test_projection_lists_only_models_with_both_periods(monkeypatch):
+    valid = flat_monthly(range(1995, 2051), 50.0, 100.0)
+    baseline_only = flat_monthly(range(1995, 2026), 50.0, 100.0)
+    monkeypatch.setattr(weather, '_model_monthly',
+                        lambda daily, model, lat: (valid if model == weather.CLIMATE_MODELS[0] else baseline_only, 0))
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50.0, 100.0),
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    assert r['ok']
+    assert r['models'] == [weather.CLIMATE_MODELS[0]]
+    assert r['excluded_models'] == sorted(weather.CLIMATE_MODELS[1:])
+
+
+def test_change_factors_does_not_invent_neutral_missing_month():
+    with pytest.raises(ValueError, match='coverage'):
+        weather.change_factors({'A': flat_monthly(range(1995, 2015), 50.0, 100.0)})
+
+
+@pytest.mark.parametrize('missing_years,ok', [([2050], True), ([2049, 2050], False), ([2011], False)])
+def test_projection_period_coverage_thresholds(monkeypatch, missing_years, ok):
+    climate = flat_monthly(range(1995, 2051), 50.0, 100.0)
+    for y in missing_years:
+        del climate[y]
+    monkeypatch.setattr(weather, '_model_monthly', lambda *args: (climate, 0))
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50.0, 100.0),
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    assert r['ok'] is ok
+
+
+def test_history_explicitly_requests_era5_and_avoids_best_match_cache():
+    from core.http import cache_key
+    requests_made = []
+    def fetch(url, params, **kwargs):
+        requests_made.append((url, params))
+        return {'ok': False, 'error': 'test stops before network'}
+    weather.get_history(52.41, 16.93, today=date(2026, 12, 2), fetch=fetch)
+    url, params = requests_made[0]
+    assert params.get('models') == 'era5'
+    old_params = {k: v for k, v in params.items() if k != 'models'}
+    assert cache_key(url, params) != cache_key(url, old_params)
+
+
+def test_sparse_daily_dates_cannot_masquerade_as_complete_years():
+    times = [f'{y}-{m:02d}-01' for y in range(1996, 2026) for m in range(1, 13)]
+    assert weather.daily_to_monthly(times, [2] * len(times), [3] * len(times)) == {}
+    r = weather.get_history(52.4, 16.9, fetch=lambda *a, **k: {'ok': True, 'data': {'daily': {
+        'time': times, 'precipitation_sum': [2] * len(times), 'et0_fao_evapotranspiration': [3] * len(times)}}})
+    assert not r['ok']
+
+
+def test_omitted_days_count_against_calendar_coverage_and_scale_sums():
+    times, p, e = daily_series(2020, 2020)
+    # Omitted dates, not null placeholders: March misses four of 31 days -> reject.
+    keep = [i for i,t in enumerate(times) if t not in {'2020-01-01', '2020-02-01',
+            '2020-03-01', '2020-03-02', '2020-03-03', '2020-03-04'}]
+    m = weather.daily_to_monthly([times[i] for i in keep], [p[i] for i in keep],
+                                 [e[i] for i in keep], complete_years=False)
+    assert m[2020][1] == (62, 93)
+    assert m[2020][2] == (58, 87)  # leap February has 29 days
+    assert 3 not in m[2020]
+
+
+@pytest.mark.parametrize('bad', ['duplicate', 'length', 'date'])
+def test_malformed_daily_series_is_rejected_by_history_client(bad):
+    times, p, e = daily_series(1996, 2025)
+    if bad == 'duplicate': times[1] = times[0]
+    if bad == 'length': e.pop()
+    if bad == 'date': times[0] = '1996-02-30'
+    r = weather.get_history(52.4, 16.9, fetch=lambda *a, **k: {'ok': True, 'data': {'daily': {
+        'time': times, 'precipitation_sum': p, 'et0_fao_evapotranspiration': e}}})
+    assert not r['ok']
+    assert 'invalid' in r['error']
+
+
+def test_invalid_daily_values_count_as_missing():
+    times, p, e = daily_series(2020, 2020)
+    p[:4] = [float('nan'), float('inf'), -1, 'bad']
+    m = weather.daily_to_monthly(times, p, e, complete_years=False)
+    assert 1 not in m[2020]
+
+
+def test_malformed_climate_series_returns_structured_error():
+    times, p, e = daily_series(1995, 2050)
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50, 100),
+        fetch=lambda *a, **k: {'ok': True, 'data': {'daily': {'time': times,
+            'precipitation_sum_EC_Earth3P_HR': p, 'et0_fao_evapotranspiration_sum_EC_Earth3P_HR': e[:-1]}}})
+    assert not r['ok']
+    assert 'invalid' in r['error']
+
+
+def test_temperature_fallback_cannot_silently_shift_dates():
+    times, p, e = daily_series(1995, 2050)
+    def fetch(url, params, **kwargs):
+        if 'temperature' in params['daily']:
+            return {'ok': True, 'data': {'daily': {'time': list(reversed(times)),
+                'temperature_2m_max_EC_Earth3P_HR': [20] * len(times),
+                'temperature_2m_min_EC_Earth3P_HR': [10] * len(times)}}}
+        return {'ok': True, 'data': {'daily': {'time': times, 'precipitation_sum_EC_Earth3P_HR': p}}}
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50, 100), fetch=fetch)
+    assert not r['ok'] and 'dates' in r['error']
