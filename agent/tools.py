@@ -510,6 +510,11 @@ def apply_approval(ctx: RunContext, assumptions_id: str, approved: bool, edits: 
         v = guardrails._number(value)
         if v is None or v < 0 or (rid == "field_ha" and not lo <= v <= hi) or (rid == "discount_rate" and v > 0.5):
             raise ValueError(f"invalid value for {rid}: {value!r}")
+        if rid.startswith("typical_yield."):  # the case 10 lock cannot be bypassed at the gate
+            y_lo, y_hi = crop_data.plausible_yield(rid.split(".", 1)[1])
+            if not y_lo <= v <= y_hi:
+                raise ValueError(f"{rid} {v:g} t/ha is outside the plausible range {y_lo:g}-{y_hi:g} t/ha; "
+                                 "change it in the form, where it can be confirmed")
         r = by_id[rid]
         r.update(value=v, status="farmer_provided", url=None,
                  source=f"Changed by the farmer at approval (proposed {r['value']:g} {r['unit']})")
@@ -645,6 +650,8 @@ def _summary_for_trace(name: str, content: Any) -> Any:
     """What the eval grounding may use from a tool result. Search results keep no
     numbers: a price from the web counts only once it is an approved row."""
     if name == "web_search" and isinstance(content, dict):
+        if not content.get("ok"):
+            return {"ok": False, "error": content.get("error")}
         return {"findings": [{"id": f["id"], "url": f["url"]} for f in content.get("findings", [])]}
     if name in ("escalate_to_expert", "submit_final_answer", "calculate_irrigation_roi"):
         return {"ok": content.get("ok")} if isinstance(content, dict) else None  # calculator is in trace["calculator"]

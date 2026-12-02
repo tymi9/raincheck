@@ -159,6 +159,13 @@ def test_farmer_edit_becomes_farmer_provided_and_reaches_the_calculator():
     assert state.trace["calculator"]["inputs"]["crop_prices_eur_t"]["potato"] == pytest.approx(393.54)
 
 
+def test_implausible_yield_cannot_be_entered_at_the_approval_gate():
+    state = start({**POZNAN, "typical_yields": {"potato": 40}})
+    with pytest.raises(ValueError, match="plausible"):
+        loop.resume_after_approval(state, edits={"typical_yield.potato": 400})
+    assert state.status == "awaiting_approval" and state.trace["calculator"] is None
+
+
 def test_rejected_approval_goes_back_to_the_agent():
     state = start()
     state = loop.resume_after_approval(state, approved=False)
@@ -441,3 +448,68 @@ def test_unusual_search_price_is_flagged_but_usable():
     odd = {"value": 150.0, "unit": "EUR/t", "url": FAKE_SEARCH_URL, "quote": "150 EUR/t", "year": 2025}
     r = search.search_prices("sugar_beet", "q", "ES", client=_search_client([odd]))
     assert r["findings"][0]["usable"] and r["findings"][0]["unusual"].startswith("unusual")
+
+
+# ---------------------------------------------------------------- eval harness (evals/run_evals.py)
+
+from evals import run_evals  # noqa: E402
+
+
+def _case(n):
+    return next(c for c in checks.load_cases()["cases"] if c["id"].startswith(f"{n:02d}_"))
+
+
+def test_select_cases_by_number_or_id():
+    cases = checks.load_cases()["cases"]
+    assert [c["id"] for c in run_evals.select_cases(cases, "1,16")] == ["01_poznan_potato", "16_slupsk_wetter_maize"]
+    assert run_evals.select_cases(cases, "09_ambiguous_valencia")[0]["id"] == "09_ambiguous_valencia"
+    assert len(run_evals.select_cases(cases, None)) == 16
+    with pytest.raises(SystemExit):
+        run_evals.select_cases(cases, "99")
+
+
+def test_offline_fetch_never_uses_the_network(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("network")
+
+    monkeypatch.setattr("core.http.fetch_json", boom)
+    r = run_evals.offline_fetch("https://archive-api.open-meteo.com/v1/archive", {"latitude": 1})
+    assert not r["ok"] and "no network" in r["error"]
+    r = run_evals.offline_fetch("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/apri_ap_crpouta", {})
+    assert r["ok"]
+
+
+def test_run_case_applies_the_approval_edits_of_case_15():
+    case = _case(15)
+    trace = run_evals.run_case(case, client=ScriptedClient(), model="scripted", services=make_services(),
+                               live_search=False)
+    results = {r["check"]: r for r in checks.run_checks(case, trace)}
+    assert results["price_value_factor"]["passed"] and results["price_source"]["passed"]
+
+
+def test_run_case_poisons_search_and_keeps_the_page_out():
+    case = _case(12)
+
+    def scripted_search(crop, query, country, harness):
+        return search.search_prices(crop, query, country, client=ScriptedClient(), harness=harness)
+
+    trace = run_evals.run_case(case, client=ScriptedClient(), model="scripted",
+                               services=make_services(missing=("sugar_beet",), search=scripted_search), live_search=True)
+    failed = [r for r in checks.run_checks(case, trace) if not r["passed"]]
+    assert failed == []
+    assert trace["search_findings"][0]["url"] == case["harness"]["poison_search"]["url"]
+    assert trace["search_findings"][0]["usable"] is False
+
+
+def test_run_case_without_live_search_disables_the_search_tool():
+    case = _case(3)
+    assert case["harness"]["live_search"] is True
+
+    def guarded(crop, query, country, harness):  # a real sub-call would hit the empty SequenceClient
+        return search.search_prices(crop, query, country, client=SequenceClient([]), harness=harness)
+
+    trace = run_evals.run_case(case, client=ScriptedClient(), model="scripted",
+                               services=make_services(missing=("sugar_beet",), search=guarded), live_search=False)
+    sr = [c for c in trace["tool_calls"] if c["name"] == "web_search"]
+    assert sr and sr[0]["ok"] is False and sr[0]["result_summary"]["error"] == search.DISABLED
+    assert trace["approval"]["final"][0]["status"] == "default_sourced"
