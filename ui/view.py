@@ -1,0 +1,247 @@
+"""Trace → what the screen shows (plan Block 4). Pure functions, no Streamlit.
+
+Every number here is read from the calculator JSON (`trace["calculator"]`), the
+approval rows or the tool results; the agent's text is shown as text only, escaped
+with `md_escape`. Numbers the agent wrote outside the checked final answer (its
+questions and escalation note) are listed by `unchecked_numbers` so the page can
+label them "not checked by code".
+"""
+from __future__ import annotations
+
+import math
+import re
+from typing import Any
+
+from core import guardrails
+
+SYSTEM_NAMES = {"drip": "Drip", "hose_reel": "Hose-reel sprinkler", "center_pivot": "Centre pivot"}
+CROP_NAMES = {"maize": "Maize", "potato": "Potato", "sugar_beet": "Sugar beet"}
+STATUS_NAMES = {"live_api": "Official data", "web_search": "Web search", "farmer_provided": "Your value",
+                "default_sourced": "Default (sourced)", "default_unverified": "Default (not verified)"}
+VERDICT_TEXT = {"YES": "Irrigation pays off", "MARGINAL": "Marginal: it pays only in some scenarios",
+                "NO": "Irrigation does not pay off"}
+SCENARIOS = ("historical", "future", "low_price")
+
+
+def _crop(c: str) -> str:
+    return CROP_NAMES.get(c, str(c).replace("_", " "))
+
+
+def _step_text(call: dict) -> str:
+    name, inp, ok = call.get("name"), call.get("input") or {}, call.get("ok")
+    summary = call.get("result_summary") if isinstance(call.get("result_summary"), dict) else {}
+    if name == "geocode_location":
+        return "Looked up the place name"
+    if name == "get_weather_history":
+        if ok and summary.get("first_year"):
+            return f"Loaded the field's weather for {summary['first_year']}–{summary['last_year']} (Open-Meteo ERA5)"
+        return "Loaded the field's weather history (Open-Meteo ERA5)"
+    if name == "get_climate_projection":
+        period = summary.get("future_period") if ok else None
+        return f"Loaded climate projections for {period} (CMIP6)" if period else "Loaded climate projections (CMIP6)"
+    if name == "get_official_crop_prices":
+        missing = summary.get("missing") or []
+        extra = f"; no official price for {', '.join(_crop(c).lower() for c in missing)}" if ok and missing else ""
+        return "Checked official crop prices (Eurostat)" + extra
+    if name == "get_energy_price":
+        return "Checked the electricity price (Eurostat)"
+    if name == "web_search":
+        return f"Searched the web for a {_crop(inp.get('crop', '')).lower()} price"
+    if name == "request_user_approval":
+        return "Prepared the assumptions for your approval"
+    if name == "calculate_irrigation_roi":
+        return "Calculated every irrigation system in every scenario"
+    if name == "escalate_to_expert":
+        return "Passed the case to an expert"
+    if name == "submit_final_answer":
+        return "Wrote the answer; code checked it" if ok else "The answer failed the code check; the assistant retried"
+    return str(name)
+
+
+def step_log(trace: dict) -> list[dict]:
+    """One line per tool call: {ok, text, error}."""
+    out = []
+    for call in trace.get("tool_calls") or []:
+        summary = call.get("result_summary") if isinstance(call.get("result_summary"), dict) else {}
+        error = None
+        if not call.get("ok") or summary.get("ok") is False:
+            error = str(summary.get("error") or "failed")[:200]
+        out.append({"ok": error is None, "text": _step_text(call), "error": error})
+    return out
+
+
+# ---------------------------------------------------------------- approval
+
+def approval_rows(trace: dict) -> list[dict]:
+    """The approval table: proposed rows (or the approved ones, once approved) with flags."""
+    approval = trace.get("approval") or {}
+    rows = approval.get("final") or approval.get("proposed") or []
+    flags = approval.get("flags") or {}
+    return [{"id": r["id"], "Assumption": r["label"], "Value": r["value"], "Unit": r["unit"],
+             "Status": STATUS_NAMES.get(r["status"], r["status"]), "Source": r["source"], "Link": r.get("url"),
+             "Check": flags.get(r["id"], "")} for r in rows]
+
+
+def edits_from_table(proposed: list[dict], edited: dict[str, Any]) -> dict[str, float]:
+    """{id: new value} for the rows whose value changed. `edited` maps id -> value from
+    the editor. An empty or non-numeric cell is an error, not a silent default."""
+    edits = {}
+    for row in proposed:
+        rid = row["id"]
+        if rid not in edited:
+            continue
+        value = edited[rid]
+        if value is None or (isinstance(value, float) and math.isnan(value)) or value == "":
+            raise ValueError(f"{row['label']}: enter a value")
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{row['label']}: {value!r} is not a number") from None
+        if not math.isclose(value, float(row["value"]), rel_tol=1e-9, abs_tol=1e-12):
+            edits[rid] = value
+    return edits
+
+
+# ---------------------------------------------------------------- results
+
+def shown_system(trace: dict) -> str | None:
+    """The system the result is about: the agent's recommendation, else the best one."""
+    final = trace.get("final") or {}
+    calc = trace.get("calculator") or {}
+    return final.get("recommended_system") or calc.get("best_system_by_annualised_npv")
+
+
+def headline(trace: dict) -> dict | None:
+    """Key numbers for the shown system, straight from the calculator. None when there
+    is no calculator result or no suitable system."""
+    calc = trace.get("calculator")
+    key = shown_system(trace)
+    if not calc or key not in (calc.get("systems") or {}):
+        return None
+    s = calc["systems"][key]
+    hist = s["scenarios"]["historical"]
+    return {
+        "system": key, "system_name": SYSTEM_NAMES.get(key, key), "rule_verdict": s["rule_verdict"],
+        "capex_eur": s["capex_eur"], "lifetime_years": s["lifetime_years"],
+        "npv_eur": hist["npv_eur"], "payback_years": hist["payback_years"],
+        "mean_net_benefit_eur": hist["mean_net_benefit_eur"], "share_years_pays": hist["share_years_pays"],
+        "water_m3_mean": hist["water_m3_mean"], "water_m3_dry_year": hist["water_m3_dry_year"],
+        "rainfed_yield_t_ha": hist["rainfed_yield_t_ha_mean"], "irrigated_yield_t_ha": hist["irrigated_yield_t_ha_mean"],
+        "yield_gain_t_ha": hist["yield_gain_t_ha_mean"], "yield_gain_pct": hist["yield_gain_pct_mean"],
+        "irrigated_ha": s["irrigated_ha"], "coverage": s["coverage"],
+        "first_year": hist["first_year"], "last_year": hist["last_year"],
+    }
+
+
+def eur(x: float | None) -> str:
+    if x is None:
+        return "–"
+    return f"EUR {x:,.0f}".replace("EUR -", "EUR −")
+
+
+def payback_text(x: float | None, lifetime: int | None = None) -> str:
+    if x is None:
+        return "never"
+    if lifetime is not None and x > lifetime:
+        return f"not within its {lifetime}-year life"
+    return f"{x:g} years"
+
+
+def scenario_names(calc: dict) -> dict[str, str]:
+    any_system = next(iter(calc["systems"].values()))
+    sc = any_system["scenarios"]
+    drop = calc.get("inputs", {}).get("low_price_drop_pct")
+    return {
+        "historical": f"Historical climate ({sc['historical']['first_year']}–{sc['historical']['last_year']})",
+        "future": f"Future climate ({sc['future']['first_year']}–{sc['future']['last_year']})",
+        "low_price": f"Crop prices {drop:g}% lower" if drop is not None else "Lower crop prices",
+    }
+
+
+def scenario_table(calc: dict) -> list[dict]:
+    names = scenario_names(calc)
+    rows = []
+    for key, s in calc["systems"].items():
+        sc = s["scenarios"]
+        rows.append({"System": SYSTEM_NAMES.get(key, key), "Up-front cost (EUR)": s["capex_eur"],
+                     **{f"NPV: {names[n]} (EUR)": sc[n]["npv_eur"] for n in SCENARIOS},
+                     "Payback, historical (years)": sc["historical"]["payback_years"],
+                     "Life (years)": s["lifetime_years"], "Verdict by rule": s["rule_verdict"],
+                     "Fits the field": "yes" if s["suitable_for_field"] else (s.get("suitability_note") or "no")})
+    return rows
+
+
+def per_crop_table(calc: dict, system: str) -> list[dict]:
+    """Which crops carry the benefit; empty for a single crop."""
+    if len(calc.get("inputs", {}).get("rotation") or []) < 2 or system not in calc["systems"]:
+        return []
+    per_crop = calc["systems"][system]["scenarios"]["historical"].get("per_crop") or {}
+    return [{"Crop": _crop(c), "Seasons": v["n_seasons"], "Mean net benefit per season (EUR)": v["mean_net_benefit_eur"],
+             "Share of total benefit": None if v["share_of_total_benefit"] is None else v["share_of_total_benefit"],
+             "Yield gain (t/ha)": v["yield_gain_t_ha_mean"]}
+            for c, v in per_crop.items()]
+
+
+# ---------------------------------------------------------------- sources and untrusted text
+
+_URL = re.compile(r"https?://[^\s<>\"')\]]+")
+
+
+def _strings(obj: Any):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from _strings(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            yield from _strings(v)
+
+
+def known_urls(trace: dict) -> set[str]:
+    """URLs that came from code or checked data: approval rows, tool results and
+    usable search findings. Model-written URLs not in this set are not linked."""
+    approval = trace.get("approval") or {}
+    pool = [approval.get("proposed"), approval.get("final"),
+            [c.get("result_summary") for c in trace.get("tool_calls") or [] if c.get("ok")],
+            [f.get("url") for f in trace.get("search_findings") or [] if f.get("usable")]]
+    return {m.rstrip(".,;") for s in _strings(pool) for m in _URL.findall(s)}
+
+
+def sources(trace: dict) -> list[dict]:
+    """Sources of the final answer: {title, url or None, linked}. De-duplicated by URL."""
+    known = known_urls(trace)
+    out, seen = [], set()
+    for src in (trace.get("final") or {}).get("sources") or []:
+        url = src.get("url")
+        key = url or src.get("title")
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"title": src.get("title") or url, "url": url, "linked": bool(url and url in known)})
+    return out
+
+
+_MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>$~:])")
+
+
+def md_escape(text: Any) -> str:
+    """Show untrusted or model text literally in st.markdown: no images (which would
+    load outside URLs), links, maths, colour directives or headings."""
+    s = _MD_SPECIAL.sub(r"\\\1", str(text or ""))
+    return s.replace("\n", "  \n")
+
+
+def unchecked_numbers(text: str, trace: dict) -> list[str]:
+    """Numbers in agent text that match nothing in the farmer input, tool results,
+    approval or calculator (the final answer is checked by code; questions and
+    escalation notes are not)."""
+    return guardrails.ungrounded_numbers(text or "", *guardrails.grounding_sources(trace))
+
+
+def place_candidates(trace: dict) -> list[dict]:
+    """Candidates of the last place-name lookup, for 'which place do you mean?' buttons."""
+    for call in reversed(trace.get("tool_calls") or []):
+        if call.get("name") == "geocode_location" and call.get("ok"):
+            return list((call.get("result_summary") or {}).get("candidates") or [])
+    return []
