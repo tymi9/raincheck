@@ -22,6 +22,9 @@ sources:
 crops:
   maize:
     label: "Maize (grain)"
+    max_ym_t_ha: {value: 18.89, status: verify, confidence: medium,
+                 source: "Red ARAX, maize trials 2024, Biota cycle 600-700 highest variety P1441 18,890 kg/ha at 14% moisture (p. 52). https://www.redarax.com/wp-content/uploads/2025/02/DOSSIER-MAIZ-ARROZ-Y-TRIGO-SARRACENO-CAMPANA-2024-RED-ARAX-DEFINITIVO.pdf",
+                 note: "Calibration safety ceiling from the highest variety yield in this Spanish trial; not an absolute biological maximum. Shared across PL/ES; exceedance requires review."}
     ky: {value: 1.25, source: fao33, status: sourced}
     kc:
       ini: {value: 0.30, source: fao56_t12_text, status: sourced, note: "Table 12 group value (asterisked) for cereals; matches the FAO page's group heading"}
@@ -45,6 +48,9 @@ crops:
 
   potato:
     label: "Potato (main crop)"
+    max_ym_t_ha: {value: 80.0, status: verify, confidence: medium,
+                 source: "FAO, Fengyi Wang, The importance of quality potato seed in increasing potato production in Asia and the Pacific region: experimental plots can yield 70-80 t/ha. https://www.fao.org/4/i0200e/I0200E10.htm",
+                 note: "Upper end of the published experimental range used as a calibration safety ceiling, not a farm yield forecast."}
     ky: {value: 1.10, source: fao33, status: sourced}
     kc:
       ini: {value: 0.50, source: fao56_t12_text, status: sourced, note: "Table 12 group value (asterisked) for roots and tubers; matches the FAO page's group heading"}
@@ -67,6 +73,9 @@ crops:
 
   sugar_beet:
     label: "Sugar beet"
+    max_ym_t_ha: {value: 120.0, status: verify, confidence: medium,
+                 source: "ACOR, Arranca la campaña remolachera en ACOR, 2023/24: production range 100-120 t/ha. https://cooperativaacor.com/arranca-la-campana-remolachera-en-acor/",
+                 note: "Upper end of the cooperative's production range used as a calibration safety ceiling for root yield; shared across PL/ES, not an absolute biological maximum."}
     ky: {value: 1.00, source: fao33, status: sourced, note: "FAO-33 seasonal ky 1.0; FAO crop page gives 1.1 for root yield (fao_sugarbeet). Eval lever."}
     kc:
       ini: {value: 0.35, source: fao56_t12, status: sourced}

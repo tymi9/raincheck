@@ -98,8 +98,9 @@ def test_yield_loss_clamp(ky, eta, etc, expected):
 
 
 def test_calibrate_ym():
-    assert model.calibrate_ym(7.0, [0.2, 0.4]) == pytest.approx(10.0)
-    assert model.calibrate_ym(7.0, [1.0, 1.0]) == 7.0  # total loss every year: no division by zero
+    assert model.calibrate_ym(7.0, [0.2, 0.4], max_ym=18) == pytest.approx(10.0)
+    assert model.calibrate_ym(7.0, [1.0, 1.0], max_ym=18) is None
+    assert model.calibrate_ym(7.0, [], max_ym=18) is None
 
 
 # --- economics -------------------------------------------------------------
@@ -259,6 +260,30 @@ def test_typical_yield_calibrates_ym():
     assert r["ym_t_ha"]["test"] > 6.0
     r2 = model.simulate(inputs())
     assert r2["ym_calibrated"]["test"] is False and r2["ym_t_ha"]["test"] == 10.0
+
+
+def test_calibration_skips_near_zero_rainfed_fraction_and_flags_default():
+    # 3% rainfed yield: a reasonable farmer yield must not imply 200 t/ha maize.
+    dry = weather(range(2000, 2020), 0, 100)
+    inp = inputs(hist=dry, typical={"test": 6.0}, eco=economics(s0=6.0))
+    r = model.simulate(inp)
+    assert r["ym_t_ha"]["test"] == 10.0
+    assert r["ym_calibrated"]["test"] is False
+    assert r["yield_calibration"]["test"]["status"] == "skipped_low_rainfed_fraction"
+    assert r["warnings"]
+
+
+def test_calibration_caps_yield_at_sourced_crop_maximum():
+    from core import crops as crop_data
+    cp = crop_data.crop_params("maize", "ES", 247.7)
+    # Enough rainfed yield for calibration, but a large typical yield would inflate Ym.
+    h = {y: {m: (0.0, 100.0) for m in range(1, 13)} for y in range(2000, 2020)}
+    r = model.simulate(inputs(hist=h, fut=h, crops={"maize": cp}, rotation=["maize"],
+                              typical={"maize": 18.0}, eco=economics(s0=250)))
+    maximum = crop_data.load_crops()["maize"]["max_ym_t_ha"]["value"]
+    assert r["ym_t_ha"]["maize"] == maximum
+    assert r["yield_calibration"]["maize"]["status"] == "capped_at_crop_maximum"
+    assert r["warnings"]
 
 
 def test_share_years_pays_uses_capital_charge():

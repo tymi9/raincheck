@@ -111,6 +111,7 @@ def crop_params(crop: str, country: str, price_eur_t: float, ym_t_ha: float | No
         ym=ym_t_ha if ym_t_ha is not None else default_ym(crop, country)["value"],
         price=price_eur_t,
         extra_cost_per_t=c["extra_cost_eur_t"][country]["value"],
+        max_ym=c["max_ym_t_ha"]["value"],
     )
 
 

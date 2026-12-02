@@ -30,6 +30,7 @@ class CropParams:
     ym: float                         # unstressed yield, t/ha (default; may be calibrated)
     price: float                      # EUR per t
     extra_cost_per_t: float = 0.0     # cost that scales with yield: harvest, haulage, sorting, drying
+    max_ym: float | None = None      # sourced calibration ceiling; absent -> retain default Ym as ceiling
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,7 @@ class SeasonBalance:
 # --- water balance and yield response ----------------------------------------
 
 MIN_RAINFED_SHARE = 0.2  # rainfed yield below 20% of irrigated: report gain in t/ha only
+MIN_CALIBRATION_RAINFED_SHARE = 0.1  # SPEC §7 numerical safeguard, not an agronomic constant
 
 
 def effective_rain(p_mm: float) -> float:
@@ -114,12 +116,18 @@ def season_balance(months: Mapping[int, tuple[float, float]], crop: CropParams, 
     )
 
 
-def calibrate_ym(typical_yield: float, losses: Sequence[float]) -> float:
-    """Unstressed yield that reproduces the farmer's typical (rainfed) yield on average."""
-    mean_relative = sum(1.0 - l for l in losses) / len(losses) if losses else 1.0
-    if mean_relative <= 0:
-        return typical_yield
-    return typical_yield / mean_relative
+def calibrate_ym(typical_yield: float, losses: Sequence[float], *, max_ym: float) -> float | None:
+    """Bound the calibrated yield; None means the weather cannot support calibration.
+
+    The 10% minimum rainfed fraction limits amplification to tenfold before applying
+    the crop ceiling. Empty history cannot calibrate a farm's typical yield either.
+    """
+    if not math.isfinite(typical_yield) or typical_yield <= 0 or not math.isfinite(max_ym) or max_ym <= 0:
+        raise ValueError("typical yield and maximum yield must be finite and positive")
+    mean_relative = sum(1.0 - l for l in losses) / len(losses) if losses else 0.0
+    if mean_relative < MIN_CALIBRATION_RAINFED_SHARE:
+        return None
+    return min(max_ym, typical_yield / mean_relative)
 
 
 # --- economics ----------------------------------------------------------------
@@ -187,13 +195,27 @@ def simulate(inp: CalcInputs) -> dict:
 
     # Calibrate Ym per crop on the historical weather (as if grown every year).
     ym: dict[str, float] = {}
+    calibration: dict[str, dict] = {}
+    warnings = []
     for c in dict.fromkeys(inp.rotation):
         crop = inp.crops[c]
-        if c in inp.typical_yields and inp.typical_yields[c]:
+        maximum = crop.max_ym if crop.max_ym is not None else crop.ym
+        ym[c] = crop.ym
+        calibration[c] = {"status": "default", "mean_rainfed_fraction": None, "max_ym_t_ha": maximum}
+        if c in inp.typical_yields:
             losses = [season_balance(inp.historical[y], crop, eco.s0).loss for y in sorted(inp.historical)]
-            ym[c] = calibrate_ym(inp.typical_yields[c], losses)
-        else:
-            ym[c] = crop.ym
+            fraction = sum(1.0 - loss for loss in losses) / len(losses) if losses else 0.0
+            calibrated = calibrate_ym(inp.typical_yields[c], losses, max_ym=maximum)
+            calibration[c]["mean_rainfed_fraction"] = round(fraction, 4)
+            if calibrated is None:
+                calibration[c]["status"] = "skipped_low_rainfed_fraction"
+                warnings.append(f"{c}: yield calibration skipped because modelled rainfed yield is too low; default yield retained.")
+            else:
+                ym[c] = calibrated
+                capped = inp.typical_yields[c] > maximum * fraction
+                calibration[c]["status"] = "capped_at_crop_maximum" if capped else "calibrated"
+                if capped:
+                    warnings.append(f"{c}: calibrated yield capped at the sourced crop ceiling; the typical yield is not reproduced.")
 
     weather_for = {"historical": inp.historical, "future": inp.future, "low_price": inp.historical}
     price_factor = {"historical": 1.0, "future": 1.0, "low_price": eco.low_price_factor}
@@ -313,7 +335,9 @@ def simulate(inp: CalcInputs) -> dict:
             "extra_cost_eur_t": {c: inp.crops[c].extra_cost_per_t for c in dict.fromkeys(inp.rotation)},
         },
         "ym_t_ha": {c: _round(v, 2) for c, v in ym.items()},
-        "ym_calibrated": {c: bool(inp.typical_yields.get(c)) for c in ym},
+        "ym_calibrated": {c: calibration[c]["status"] in {"calibrated", "capped_at_crop_maximum"} for c in ym},
+        "yield_calibration": calibration,
+        "warnings": warnings,
         "systems": systems_out,
         "best_system_by_annualised_npv": ranked[0] if ranked else None,
         "series": series,

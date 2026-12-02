@@ -135,3 +135,12 @@ So the user was right: price and harvest cost explained less than half the gap. 
 **What broke / fixes**: nothing broke. One near-miss: the first plan was to keep pivot capex on field hectares, which would have mixed units with a per-irrigated-acre source. Reading the survey text before coding caught it.
 
 **Agent**: Claude Code (edits, PDF extraction, hypothesis check) with one web-fetch subagent (NDSU page). Codex not used yet.
+
+
+## Codex fixes 1 (Codex, 2026-12-02)
+
+**Asked**: fix review findings in order #1, #2, #3, #5, #4, #9, #6, #7 on `codex-fixes` from day1; failing regressions first, full offline suite and commit per fix, refresh ERA5, rerun hypotheses, push. Leave #8/#10/#11 for the agent build; no Anthropic calls.
+
+**Agent**: Codex, single agent. Baseline `4d404f1`: 236 offline tests pass. Original calculator outputs saved before edits for the final comparison. The saved review is included unchanged.
+
+- **#1 calibration**: two new regressions first failed (200 t/ha from a 6 t/ha input, missing crop ceiling). Calibration now skips below a 0.10 modelled rainfed fraction, retains the default and flags it; otherwise caps at sourced per-crop ceilings and discloses clipping. Sources checked: Red ARAX 2024 Biota trial (18.89 t/ha maize at 14% moisture), FAO (80 t/ha potato experimental plots), ACOR (120 t/ha beet production range). SPEC §7 updated; threshold is an explicit numerical policy, ceilings are not biological guarantees. Full suite: 238 passed, 7 live deselected.

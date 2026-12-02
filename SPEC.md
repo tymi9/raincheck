@@ -116,8 +116,9 @@ I_net       = max(0, ETc - Peff - S0)                                       [mm]
 I_gross     = I_net / efficiency(system)
 water_m3    = I_gross * 10 * ha
 
-Ym          = if farmer gave typical yield: typical_yield / mean(1 - loss_y)    (calibrates to their farm)
-              else: default yield from crops.yaml
+Ym          = default yield from crops.yaml unless safe calibration is possible
+              if mean(1 - loss_y) >= 0.10: min(typical_yield / mean(1 - loss_y), sourced crop ceiling)
+              else: skip calibration, retain default and flag the result
 Y_rainfed   = Ym * (1 - loss_y)
 Y_irrigated = Ym
 
@@ -150,6 +151,8 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
   `extra_cost_per_t` per crop and country is in `data/crops.yaml` (WODR Poznań Dec 2024: potato harvest, haulage and sorting 20 EUR/t; maize drying and haulage 60 EUR/t; sugar beet factory service 1.1 EUR/t). The `low_price` scenario cuts the price only, not these costs. Fixed capex now depends on the water source (well 50,000; canal or river 30,000; municipal 30,000 EUR per farm; `none`/`unknown` use the well).
 - **Changed 2026-12-02 (user decision)**: centre-pivot circle coverage. A pivot irrigates a circle, so on a square field the corners stay rainfed. Each system has a `coverage` (share of the field irrigated: drip and hose-reel 1.0, pivot 0.78); `irrigated_ha = ha * coverage`, and per-ha capex, water, yield gain and per-ha running costs apply to `irrigated_ha` only. Pivot capex per ha is per irrigated ha, as in its source (Kansas State 2017: a quarter-section pivot, "approximately 130 acres irrigated"). Outputs add `coverage` and `irrigated_ha` per system; per-ha yields are per irrigated ha.
 - Yield output per scenario: rainfed and irrigated mean yield (t/ha) and the gain in t/ha; the gain in % of the rainfed yield is reported only when the rainfed yield is at least 20% of the irrigated one (otherwise it explodes, e.g. 3,500% for rainfed maize near Toledo). Added 2026-12-02, Block 2D.
+
+**Codex review fix #1 (2026-12-02)**: calibration ceilings are maize 18.89 t/ha (Red ARAX 2024, highest Biota trial variety at 14% grain moisture), potato 80 t/ha (FAO experimental range), sugar beet 120 t/ha (ACOR production range). Sources and qualifications are in `data/crops.yaml`; these are screening ceilings, not universal biological maxima. Calibration is skipped below a mean rainfed fraction of 0.10 (a numerical safeguard limiting inverse amplification to tenfold, not a crop constant). Calculator output includes `yield_calibration`, `warnings` and an accurate `ym_calibrated` flag; clipping is disclosed because the farmer yield is then not reproduced.
 
 ### Other defaults (in `data/defaults.yaml`, each with a source column)
 
