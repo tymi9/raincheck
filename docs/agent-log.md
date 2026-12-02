@@ -204,3 +204,37 @@ Other systems whose verdict changed: case 4 hose-reel YES → MARGINAL (20,251 /
 **Case 16 finding**: Słupsk is wetter (May–Sep mean P 379 mm, ET0 453 mm, climatic deficit 74 mm vs Poznań 320 / 522 / 202 mm; maize yield gain 1.56 vs 3.71 t/ha). But Poznań maize on the same 40 ha with a well is also NO for every system (best pivot −55,873 EUR). Słupsk potato is YES (hose-reel 366,596 EUR vs 819,443 at Poznań). So case 16's verdict does not depend on the climate; the contrast is in the yield gain, water use and NPV, which only the judge or a numeric check would see. Kept as specified; raised with the user.
 
 **What broke / fixes**: nothing broke.
+
+## Day 1, Block 3: review fixes #8, #10, #11 and the agent, offline (Claude Code, 2026-12-02)
+
+**Asked**: "Approve both" (the updated Block 3 plan, and freezing v1 with case 16 as it is). Then build Block 3 per `docs/plan.md`.
+
+**Agent**: Claude Code (Opus 5.5), single agent, no subagents. Used the `claude-api` skill before writing SDK code (tool loop, caching, Haiku 5.5 behaviour, web search version). **No Anthropic calls and no network**: the loop runs on fake clients and injected services; the dry run reads `data/cache/` and `tests/fixtures/`.
+
+**Case 16** marked confirmed and frozen in `evals/cases.yaml` (user approval).
+
+**Review fixes** (tests first; each regression failed before its fix):
+- #11 (`1908855`): `wrap_untrusted()` escapes `&`, `<`, `>` inside `<untrusted source="...">`; the judge wraps notes, messages, place names, escalation notes, search findings and messages to the farmer. A note containing `</case>` plus an instruction stays inside one `<case>` block.
+- #10 (`357f4c1`): the calculator echoes every approvable input; an approved id with no calculator mapping fails. The review's trace (fixed capex 999,999 approved, 50,000 used) now fails, as do mismatched system capex and typical yield.
+- #8 (`c3ed9d4`): grounding is signed and field-aware. "NPV is EUR 114,947" fails when the NPV is −114,947; "payback is 15 years" fails when payback is `None` and the lifetime is 15. Approval rows ground by their id.
+
+**Agent built** (`1c6f189`, `da9c59b`): `agent/tools.py` (10 tools, frozen order), `agent/loop.py`, `agent/search.py`, `agent/prompts.py`, `ApprovalRequest` in `agent/schemas.py`; guardrail layers 1–4 in `core/guardrails.py`; `grounding_sources()` moved there so the agent's consistency check and `evals/checks.py` use the same sources; `evals/run_evals.py` with `--dry-run`; `evals/scripted_client.py` (rule-based stand-in for Claude, plus a replaying client for unit tests). SPEC §6 and §8 record the design.
+
+Design decisions beyond the plan text:
+- **The agent picks price sources, code fills the approval table.** `request_user_approval` takes only `{crop, choice: official | web_search + finding_id | default}`; every value, unit, status, source and URL comes from tool results or the YAML. The model cannot type a number into the table.
+- **Search results carry no numbers into grounding.** A web price grounds a claim only once it is an approved row; withheld findings show the agent only an id and a reason (no URL, no value), so a poisoned page cannot leak into the answer (case 12).
+- **Strict tool schemas not used**: the final answer and search findings are validated in code (Pydantic, URL and unit checks) and get one retry, which also covers constraints strict mode cannot express. Plan change 9 said "strict JSON schema + Pydantic".
+- **Code triggers override a final answer**: if a trigger applies at submit (no water, > 500 ha, recommended system capex > EUR 250,000, unverified default price), the answer is kept but the status becomes `escalated` with the code reasons. A consistency failure never echoes the agent's numbers in the reason (an injected "1 year" cannot reach the screen through the error text).
+- **Turn cap → `error`**, not `escalated`, so a stuck agent counts as a failure in the evals.
+- **Implausible yield**: approval and the calculator stay locked until the farmer confirms (`resume_with_reply(confirm_yields=True)`); it also cannot be entered at the approval gate.
+- **Off-topic** ends with status `needs_user_input` (no separate `declined` status); case 13 accepts both.
+
+**What broke / fixes**:
+- The fake client stored a reference to the loop's live message list, so assertions on "what the model saw at call n" read later turns. Fixed by snapshotting messages per call (`_snapshot`). Found by 9 failing loop tests.
+- A test of "payback is 1 year" as an invented number passed the grounding check: on the synthetic test field the hose-reel really pays back in about a year. Changed the invented number to 37 years. Shows again that grounding is a net, not proof.
+- New guardrail tests appended to `tests/test_guardrails.py` redefined the module's `CALC` fixture and broke 14 older tests; renamed.
+- `web_search` errors were dropped from the trace summary, so the harness test could not tell "disabled" from "failed". Kept the error.
+- Case 7 escalated twice for the same cause ("no water source" and "water charge is an unverified default"). The water-price trigger is skipped when the water-source trigger fires.
+- A farmer could enter an implausible typical yield at the approval gate and bypass the case 10 lock. `apply_approval` now refuses it.
+
+**Result**: `pytest` 378 passed, 7 live deselected. `python -m evals.run_evals --dry-run`: 16/16 cases pass their checks on the scripted client (cases 6, 7 escalated; 8 rejected; 9, 10, 13 stop at a question; case 12's poisoned page withheld, default price used). This proves the loop, tools, harness and checks end to end; it says nothing about Claude's behaviour. Not done: the paid search check and case 1 on Haiku (waiting for the go-ahead).

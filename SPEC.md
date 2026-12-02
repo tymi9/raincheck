@@ -92,6 +92,13 @@ All HTTP tools: 10-second timeout, one retry, disk cache keyed by request, and a
 
 **Codex data fixes (2026-12-02, #3/#5/#4/#7)**: history explicitly requests `models=era5`; daily coverage counts actual calendar dates, requiring paired valid P/ET0 on at least 90% of a month. CMIP6 monthly ratios compare 2035–2050 against exactly the 16 observed years being scaled (currently 2010–2025), not the earlier 1995–2014 baseline. Each contributing model must cover all reference years and at least 15/16 future years in every month; otherwise it is excluded, and no usable model means a structured failure. Missing comparisons never become neutral change factors. Output reports the exact reference years and contributing/excluded models.
 
+**Agent tools as built (Block 3, 2026-12-02; `agent/tools.py`, `agent/search.py`)**. Plan changes 1, 2, 9 and 10 applied:
+- `web_search(crop, query)` is a client tool. Code runs a separate Haiku 5.5 call with server-side `web_search_20250305` (`max_uses: 1`) and a `report_findings` tool, then checks each finding: the URL must be one the search returned, the unit EUR/t, EUR/100 kg or EUR/kg (converted to EUR/t), quotes that read like instructions are withheld (the agent sees only an id and a reason), and prices outside 0.3x–3x of the default are marked `unusual`. Quotes reach the agent in `<untrusted>`. At most 3 searches per run, enforced in code.
+- `request_user_approval(crop_prices)`: the agent only chooses each crop's price source (`official`, a `web_search` finding id, or `default`); code builds every row (value, unit, status, source, URL) from tool results and sourced defaults, including system capex, fixed capex and the soil assumptions, and flags unusual prices. The farmer's edits become `farmer_provided`.
+- `calculate_irrigation_roi(assumptions_id)` reads the approved rows; it refuses an unapproved id and stays locked while a typical yield outside the plausible band is unconfirmed.
+- `submit_final_answer` (Pydantic `FinalAnswer`) and `escalate_to_expert(note)` end the run. Data tools take no coordinates from the model: the location is the map pin, or a geocoding candidate chosen by id.
+- `get_soil_properties` stays cut.
+
 ### Defaults already found (Eurostat `apri_ap_crpouta`, Poland, 2024, EUR, ex-farm)
 
 | Crop | Price |
@@ -247,6 +254,8 @@ Rules:
 10. Write for a farmer: verdict first, short sentences, no jargon. Say whether the answer
     holds in all three scenarios.
 ```
+
+**As built (Block 3, 2026-12-02)**: the prompt in use is `agent/prompts.py::SYSTEM_PROMPT`, frozen for caching; per-run facts, code warnings and required escalations go into the first user message. Changes from the draft: the agent picks price sources and code fills the approval table (rule 5); the verdict rule is the three-scenario rule of section 7 and a MARGINAL answer names the failing scenario; questions to the farmer (ambiguous place, implausible yield, off-topic) are plain text that ends the turn (status `needs_user_input`). Notes are screened by a regex first and by the Haiku check only when the regex finds nothing; if the check cannot run, the notes are dropped (fail closed). The 12-turn cap ends a run with status `error`, so a stuck agent shows up as a failure in the evals instead of an escalation.
 
 ## 9. Evaluation
 
