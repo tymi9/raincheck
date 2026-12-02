@@ -47,11 +47,17 @@ def test_every_value_has_a_source():
             if "value" in node:
                 assert node.get("source"), f"{path} has no source"
                 assert node.get("status") in {"sourced", "verify", "research"}, f"{path} bad status"
+                assert node.get("confidence", "high") in {"high", "medium", "low"}, f"{path} bad confidence"
+                if node["status"] == "research":
+                    research.append(path)
             for k, v in node.items():
                 walk(v, f"{path}.{k}")
 
+    research: list[str] = []
     walk(crops.load_crops(), "crops")
     walk(crops.load_defaults(), "defaults")
+    # Block 2D sourced everything except Spanish municipal water (no agricultural tariff found)
+    assert research == ["defaults.water_price_eur_m3.ES.municipal"]
 
 
 def test_unsupported_crop():

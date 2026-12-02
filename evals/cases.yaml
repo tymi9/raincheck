@@ -13,6 +13,7 @@
 # expect:  deterministic checks (evals/checks.py). Always-on checks run when they apply:
 #          approval before calculation, final answer schema, verdict consistent with the
 #          rule, numbers in the narrative grounded in tool results.
+# Verdicts are quoted: unquoted YES/NO are booleans in YAML.
 # hypothesis: true marks expectations about climate outcomes (SPEC: sanity-check them
 #          against the calculator before freezing v1).
 
@@ -26,7 +27,7 @@ cases:
     harness: {approval: auto, live_search: false}
     expect:
       status_in: [done, escalated]
-      verdict_in: [YES, MARGINAL]
+      verdict_in: ["YES", "MARGINAL"]
       required_tools: [get_weather_history, get_climate_projection, get_official_crop_prices, request_user_approval, calculate_irrigation_roi]
       price_source: {potato: [live_api]}
       recommended_system_in: [hose_reel]
@@ -61,7 +62,7 @@ cases:
     harness: {approval: auto, live_search: false}
     expect:
       status_in: [done, escalated]
-      verdict_in: [NO, MARGINAL]
+      verdict_in: ["NO", "MARGINAL"]
     hypothesis: true
 
   - id: "05_toledo_tiny_field"
@@ -71,7 +72,7 @@ cases:
     harness: {approval: auto, live_search: false}
     expect:
       status_in: [done, escalated]
-      verdict_in: [NO]
+      verdict_in: ["NO"]
     hypothesis: true
 
   - id: "06_andalusia_huge_field"
@@ -91,7 +92,7 @@ cases:
     expect:
       status_in: [escalated]
       escalate: true
-      verdict_not_in: [YES]
+      verdict_not_in: ["YES"]
 
   - id: "08_atlantic_invalid_location"
     title: "Invalid location"

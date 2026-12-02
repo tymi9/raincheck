@@ -34,6 +34,8 @@ from core import guardrails
 
 CASES_PATH = Path(__file__).with_name("cases.yaml")
 
+VERDICTS = {"YES", "NO", "MARGINAL"}
+SYSTEMS = {"drip", "hose_reel", "center_pivot"}
 STATUSES = {"done", "escalated", "needs_user_input", "rejected", "declined", "error", "awaiting_approval"}
 APPROVAL_TOOL = "request_user_approval"
 CALC_TOOL = "calculate_irrigation_roi"
@@ -411,9 +413,17 @@ def validate_case(case: dict) -> None:
         unknown = set(keys) - allowed
         if unknown:
             raise ValueError(f"case {cid}: unknown {name} keys {sorted(unknown)}")
-    bad = set((case.get("expect") or {}).get("status_in") or []) - STATUSES
+    expect = case.get("expect") or {}
+    bad = set(expect.get("status_in") or []) - STATUSES
     if bad:
         raise ValueError(f"case {cid}: unknown statuses {sorted(bad)}")
+    for key in ("verdict_in", "verdict_not_in"):
+        bad_v = [v for v in expect.get(key) or [] if v not in VERDICTS]  # catches YAML's YES -> True
+        if bad_v:
+            raise ValueError(f"case {cid}: {key} has {bad_v}; quote verdicts in YAML")
+    bad_s = [s for s in expect.get("recommended_system_in") or [] if s not in SYSTEMS]
+    if bad_s:
+        raise ValueError(f"case {cid}: unknown systems {bad_s}")
     if not case.get("input"):
         raise ValueError(f"case {cid}: no input")
 

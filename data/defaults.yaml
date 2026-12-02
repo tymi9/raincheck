@@ -1,7 +1,13 @@
 # Economic and system defaults (SPEC sections 6 and 7). Every value has a source.
-# status: sourced | verify (sourced, needs a second check) | research (placeholder:
-# Block 2 column D replaces it). At runtime a price whose status is still `research`
-# is labelled `default_unverified`, which triggers escalation (SPEC section 8, layer 4).
+# status: sourced  = read from the cited primary or official source
+#         verify   = from a secondary, dated or indirect source, or derived from sourced
+#                    inputs (derivation in the source text); shown to the farmer as an
+#                    estimate to check
+#         research = no source found; placeholder
+# confidence (optional): high | medium | low, from the 2026-12-02 research (Block 2D).
+# At runtime a value whose status is `research` is labelled `default_unverified`; for
+# crop prices that triggers escalation (SPEC section 8, layer 4). Everything else is
+# `default_sourced`. PLN converted at the ECB reference rate 4.4425 PLN/EUR (2026-12-01).
 
 crop_prices_eur_t:
   PL:
@@ -17,52 +23,76 @@ electricity_eur_kwh:   # non-household, excl. VAT; live value from Eurostat nrg_
   PL: {value: 0.265,  source: "Eurostat nrg_pc_205, PL, 2026-S1, band IB 20-499 MWh, excl. VAT, fetched 2026-12-02", status: sourced}
   ES: {value: 0.1631, source: "Eurostat nrg_pc_205, ES, 2026-S1, band IB 20-499 MWh, excl. VAT, fetched 2026-12-02", status: sourced}
 
-water_price_eur_m3:    # by water source; pumping energy is costed separately
+water_price_eur_m3:    # by water source, non-energy charges only; pumping energy is costed separately
   PL:
-    well:         {value: 0.02, source: research, status: research}
-    canal_river:  {value: 0.02, source: research, status: research}
-    municipal:    {value: 1.50, source: research, status: research}
+    well:        {value: 0.011, status: sourced, confidence: high,
+                  source: "Rozporządzenie RM 26.10.2023, Dz.U. 2023 poz. 2471, § 5 ust. 1 pkt 39: 0.05 PLN/m3 of groundwater pumped to irrigate land and crops (variable fee; no fixed fee for irrigation), https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"}
+    canal_river: {value: 0.013, status: verify, confidence: low,
+                  source: "Dz.U. 2023 poz. 2471 has no surface-water irrigation item; residual 'other purposes' rate § 5 ust. 1 pkt 36, 0.057 PLN/m3, assumed to apply, https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"}
+    municipal:   {value: 1.21, status: verify, confidence: low,
+                  source: "Aquanet (Poznań) tariff from 19.12.2023: 5.39 PLN/m3 net, household water; one utility, not a national average, https://www.aquanet.pl/wp-content/uploads/2023/12/komunikat_nowa_taryfa.pdf"}
   ES:
-    well:         {value: 0.02, source: research, status: research}
-    canal_river:  {value: 0.08, source: research, status: research}
-    municipal:    {value: 1.50, source: research, status: research}
+    well:        {value: 0.0, status: verify, confidence: low,
+                  source: "No volumetric non-energy charge for private groundwater found for CH Duero or CH Guadalquivir (search 2026-12-02); groundwater-user community fees, where they exist, are not covered"}
+    canal_river: {value: 0.017, status: verify, confidence: medium,
+                  source: "CH Duero 2025, Canal de Castilla Ramal Sur (Carrión system): canon de regulación 39.01 + tarifa de utilización 45.99 = 85 EUR/ha, spread over 5,000 m3/ha (MAPA irrigation energy example); excludes the irrigation community's own fees, https://www.agronewscastillayleon.com/chd-tarifas-riego-2025"}
+    municipal:   {value: 1.21, status: research, confidence: low,
+                  source: "No agricultural municipal tariff found (search 2026-12-02). Placeholder from Soria 2023 ordinance, garden irrigation 1.2123 EUR/m3, not verified"}
 
 systems:
   drip:
     label: "Drip"
-    efficiency:         {value: 0.90, source: "SPEC section 7 (VERIFY)", status: verify}
-    lifetime_years:     {value: 12,   source: "SPEC section 7 (VERIFY)", status: verify}
-    kwh_per_m3:         {value: 0.25, source: "plan item 5 (VERIFY): low operating pressure", status: verify}
-    annual_cost_eur_ha: {value: 300,  source: research, status: research, note: "drip tape replacement for row crops"}
-    min_field_ha:       {value: 0.1,  source: "plan item 5", status: verify}
+    efficiency:         {value: 0.90, status: sourced, confidence: medium,
+                         source: "FAO Irrigation Water Management Training Manual 4 (Brouwer, Prins, Heibloem 1989), Annex I, Table 8: drip 90%, http://www.fao.org/4/t7202e/t7202e08.htm"}
+    lifetime_years:     {value: 12, status: verify, confidence: low,
+                         source: "SPEC section 7 team assumption; no published life for row-crop surface drip (excluding tape) found 2026-12-02"}
+    kwh_per_m3:         {value: 0.25, status: verify, confidence: medium,
+                         source: "Derived: kWh/m3 = H / (367 x 0.65 pump efficiency), H = 35 m well lift + 15 m inlet (1.5 bar) + 5 m losses = 55 m gives 0.23; cf. Spanish district mean 0.41 (0.15-0.89) kWh/m3"}
+    annual_cost_eur_ha: {value: 500, status: verify, confidence: medium,
+                         source: "Revista Campo 14.02.2020, drip on sugar beet (ES): tape 379.5 + laying 75 + removal 45 EUR/ha per season, https://www.revistacampo.es/remolacha/el-riego-por-goteo-puede-dar-un-impulso-a-la-remolacha-esta-primavera/; tape price check: DVS Beregnung 8 mil tape 0.055-0.073 EUR/m (6,667 m/ha at 1.5 m spacing)",
+                         note: "single-season tape replaced every year; potato with one tape per 75 cm row costs more"}
+    min_field_ha:       {value: 0.1, status: verify, source: "plan item 5 (team assumption)"}
     capex_eur_ha:
-      PL: {value: 3000, source: research, status: research}
-      ES: {value: 2500, source: research, status: research}
+      PL: {value: 730, status: verify, confidence: low,
+           source: "warzywa.pl 23.04.2025 (installer interview): 4,500-5,000 PLN/ha net in year 1 for potato incl. filters, fertigation, manifolds and first tape; minus the first tape (~1,500 PLN/ha, counted as annual cost) = 3,250 PLN/ha, https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"}
+      ES: {value: 730, status: verify, confidence: low,
+           source: "No Spanish price for seasonal tape systems found (forum figures of 3,000-5,000 EUR/ha are for buried permanent systems); Polish value used, same imported components"}
   hose_reel:
     label: "Hose-reel sprinkler"
-    efficiency:         {value: 0.75, source: "SPEC section 7 (VERIFY)", status: verify}
-    lifetime_years:     {value: 15,   source: "SPEC section 7 (VERIFY)", status: verify}
-    kwh_per_m3:         {value: 0.55, source: "plan item 5 (VERIFY): high gun pressure", status: verify}
-    annual_cost_eur_ha: {value: 0,    source: "no consumables beyond O&M", status: verify}
-    min_field_ha:       {value: 1.0,  source: "plan item 5", status: verify}
+    efficiency:         {value: 0.70, status: verify, confidence: medium,
+                         source: "USBR AgriMet irrigation guide: traveling gun 60-75% (https://www.usbr.gov/pn/agrimet/irrigation.html); FAO TM4 Table 8: sprinkler 75%. Point value within the range"}
+    lifetime_years:     {value: 15, status: verify, confidence: low,
+                         source: "SPEC section 7 team assumption; no published hose-reel life found 2026-12-02"}
+    kwh_per_m3:         {value: 0.55, status: verify, confidence: low,
+                         source: "Derived: H = 35 m lift + 80 m inlet (8 bar; traveling guns need 4-8 bar) + 10 m losses = 125 m; 125 / (367 x 0.65) = 0.52"}
+    annual_cost_eur_ha: {value: 0,    status: verify, source: "no consumables beyond O&M (team assumption)"}
+    min_field_ha:       {value: 1.0,  status: verify, source: "plan item 5 (team assumption)"}
     capex_eur_ha:
-      PL: {value: 1500, source: research, status: research}
-      ES: {value: 1500, source: research, status: research}
+      PL: {value: 850, status: verify, confidence: low,
+           source: "infraeco.pl 'Nakłady na nawadnianie': 115,400 PLN for a 30 ha system with one 100/400 machine (3,850 PLN/ha, price year unknown), http://www.infraeco.pl/pl/art/a_15605.htm?plik=637; dealer machine prices 29,000-38,000 PLN net (Bauer 100-110 series), https://www.empresa.agro.pl/kategoria-produktu/maszyny-rolnicze/nawadnianie/deszczownie-szpulowe/"}
+      ES: {value: 850, status: verify, confidence: low,
+           source: "No Spanish price found; Polish value used (same machines sold EU-wide)"}
   center_pivot:
     label: "Center pivot"
-    efficiency:         {value: 0.85, source: "SPEC section 7 (VERIFY)", status: verify}
-    lifetime_years:     {value: 25,   source: "SPEC section 7 (VERIFY)", status: verify}
-    kwh_per_m3:         {value: 0.35, source: "plan item 5 (VERIFY)", status: verify}
-    annual_cost_eur_ha: {value: 0,    source: "no consumables beyond O&M", status: verify}
-    min_field_ha:       {value: 10.0, source: "plan item 5: pivots need large, regular fields", status: verify}
+    efficiency:         {value: 0.85, status: verify, confidence: medium,
+                         source: "USBR AgriMet irrigation guide: center pivot 75-90%, https://www.usbr.gov/pn/agrimet/irrigation.html. Point value for low-pressure nozzles"}
+    lifetime_years:     {value: 25, status: verify, confidence: medium,
+                         source: "Kansas State AgManager Irrigation Equipment Survey 2017, useful life of a center pivot 25 years, https://www.agmanager.info/sites/default/files/pdf/IrrigationEquipmentSurvey_2017.pdf"}
+    kwh_per_m3:         {value: 0.33, status: verify, confidence: medium,
+                         source: "Derived: H = 35 m lift + 40 m inlet (4 bar, upper end of 2-4) + 5 m losses = 80 m; 80 / (367 x 0.65) = 0.34. Victoria Agriculture: pivot at 35 m head ~130 kWh/ML without well lift"}
+    annual_cost_eur_ha: {value: 0,    status: verify, source: "no consumables beyond O&M (team assumption)"}
+    min_field_ha:       {value: 10.0, status: verify, source: "plan item 5: pivots need large, regular fields (team assumption)"}
     capex_eur_ha:
-      PL: {value: 2000, source: research, status: research}
-      ES: {value: 1800, source: research, status: research}
+      PL: {value: 2000, status: verify, confidence: low,
+           source: "No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a ~130-acre pivot (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end"}
+      ES: {value: 2000, status: verify, confidence: low,
+           source: "Same range as PL: Kansas State survey 2017 (about EUR 1,200/ha) to Agroterra forum 2020 (2,500-3,000 EUR/ha)"}
 
-fixed_capex_eur:       # pump, filters, control head, connection to the water source
-  value: 15000
-  source: research
-  status: research
+fixed_capex_eur:       # pump, well, filters, control head, permits: per farm, not per ha
+  value: 6750
+  status: verify
+  confidence: low
+  source: "Bottom-up for PL (about 30,000 PLN): 40 m well 11,200-14,000 PLN (Murator 27.04.2026, https://muratordom.pl/cenniki-budowlane/cena-studni-glebinowej-2026-ile-kosztuje-studnia-glebinowa-aa-PqTD-CSKT-5dwF.html) + irrigation pump up to 10,000 PLN + filter from 4,000 PLN + water-law permit and documentation about 2,000 PLN. Large-farm case: 110,000 PLN for a 185 ha farm (Tygodnik Rolniczy 2020). Used for ES too (no Spanish source)"
 
 economics:
   om_rate:          {value: 0.03, source: "SPEC section 7", status: sourced}

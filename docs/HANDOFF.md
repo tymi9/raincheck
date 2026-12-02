@@ -1,32 +1,31 @@
 # Handoff
 
-Updated by: Claude Code (Opus 5.5) at 2026-12-02, after Day 1 Block 2 column C
+Updated by: Claude Code (Opus 5.5) at 2026-12-02, after Day 1 Block 2 column D
 
 Branch: `day1` (merge to main only when the user says)
 
 ## Done
 - Block 1: plan (`docs/plan.md`), `AGENTS.md`, `CLAUDE.md`, venv, `core/budget.py` + tests; SoilGrids cut
 - Block 2A: `data/crops.yaml`, `data/defaults.yaml`, `core/crops.py`, `core/model.py` + tests
-- Block 2B: `core/http.py`, `core/weather.py`, `core/prices.py` + fixture tests and 7 live tests; `simulate()` runs on real Poznań data
-- Block 2C: `evals/cases.yaml` (15 cases, `frozen: false`), `evals/checks.py` (always-on checks + expectation keys; trace contract in its docstring), `evals/judge.py` (Sonnet 5.5, not run), `core/guardrails.py::ungrounded_numbers`, `agent/schemas.py` (`Assumption`, `FinalAnswer`). 225 offline tests pass. No API spend so far.
-- Case 3 decided by the user: the harness forces "no data" from `get_official_crop_prices`; the app uses Eurostat for PL and ES (SPEC section 9).
+- Block 2B: `core/http.py`, `core/weather.py`, `core/prices.py` + fixture tests and 7 live tests
+- Block 2C: `evals/cases.yaml` (15 cases, `frozen: false`), `evals/checks.py` (trace contract in its docstring), `evals/judge.py` (not run), `core/guardrails.py::ungrounded_numbers`, `agent/schemas.py`
+- Block 2D: all defaults sourced with status + confidence (only ES municipal water left as `research`); `docs/report.md` skeleton with business value; calculator reports rainfed/irrigated yields and a bounded % gain; YAML verdict quoting bug fixed. 228 offline tests pass. Weather cache warm for every map-pin eval case. No API spend so far.
 
 ## In progress
-- Nothing half-done. Next is Block 2 column D (research).
+- Nothing half-done. Day 1 Block 2 is complete. Waiting on a user decision (below) before freezing the eval cases.
 
 ## Next 3 steps
-1. Block 2D: source the remaining `status: research` values in `data/defaults.yaml` / `data/crops.yaml` (default Ym, capex per system PL/ES, fixed capex, water tariffs, drip tape cost; verify Kc ini maize/potato) with Claude Code web search; `docs/report.md` skeleton + business value.
-2. Block 3: `agent/` (tools with `RunContext` + calculator gated on `assumptions_id`, quarantined search, prompts, loop) producing the trace contract in `evals/checks.py`; `evals/run_evals.py`; fake-client loop tests.
-3. Before eval v1: run the hypothesis cases (1, 2, 4, 5) through `simulate()` on real data, adjust expectations if the calculator disagrees, set `frozen: true`. Paid runs only after the user's go-ahead.
+1. **User decision on economics realism** (SPEC section 7, Flexible): Poznań potato payback is 0.2 years because benefit has no per-tonne cost for the extra harvest and uses the 2024 price peak. Proposal: (a) multi-year average Eurostat price (e.g. 2020–2024) as the default, (b) a sourced variable cost per extra tonne per crop. Then re-run the hypothesis check (scratch script logic: every map-pin case through `simulate()` on cached weather) and update cases 1 and 4 before `frozen: true`.
+2. Block 3: `agent/` (tools with `RunContext`, calculator gated on `assumptions_id`, quarantined search, prompts, loop) producing the trace contract in `evals/checks.py`; `evals/run_evals.py`; fake-client loop tests.
+3. Block 4: `app.py`, Playwright check, deploy prep, run-evals skill; eval v1 after the user's go-ahead.
 
 ## Known bugs and gotchas
-- **Open-Meteo free tier rate limit**: two multi-decade requests in quick succession give HTTP 429. Weather calls wait 61 s and retry once; coordinates snap to 0.1 deg; warm the disk cache (`data/cache/`, gitignored) before evals and the demo. Streamlit Cloud needs a seeded cache (Block 4).
-- **Capex escalation vs case 2**: the 60 ha rotation exceeds the EUR 100,000 trigger even at placeholder capex; case 2 accepts `done` or `escalated` (results plus expert-review card).
-- **Case 1 system**: on real Poznań data with placeholder capex, center pivot beats hose-reel (25-year life); case 1 expects hose_reel, which depends on the 2D capex research. Re-check before freezing.
-- **Grounding check** (`ungrounded_numbers`) is a net, not proof: small numbers can match unrelated calculator values by rounding. Payback claims are checked only against payback/lifetime values. Case-specific `forbidden_strings` cover the known injections.
-- `evals/judge.py` uses `output_config` + `fallbacks="default"` via `beta.messages.create` (BudgetedClient routes there because `betas` is set); verified against SDK 2.16 signatures, never called live yet.
-- Every Anthropic call must go through `core.budget.make_client()`; unit tests never hit the network or the API.
-- `data/*.yaml` values with `status: research` are placeholders; a price still on `research` must become `default_unverified` at runtime (triggers escalation).
+- **Hypotheses vs calculator** (current defaults): case 1 YES but center pivot beats hose-reel by 2% on annualised NPV (case expects hose_reel); case 4 Oviedo YES for hose-reel (case expects NO/MARGINAL); case 5 NO as expected. Do not freeze before deciding.
+- **Low-confidence capex**: no PL/ES pivot price, no Spanish capex (PL values reused), drip/hose-reel lifetimes are assumptions. All marked `verify`/`low` in the YAML; the approval table should show confidence.
+- **Open-Meteo free tier rate limit**: weather calls wait 61 s and retry once on 429; the cache (`data/cache/`, gitignored) is now warm for all eval locations. Streamlit Cloud needs a seeded cache (Block 4).
+- **Grounding check** (`ungrounded_numbers`) is a net, not proof; payback claims are checked only against payback/lifetime values.
+- **YAML**: quote YES/NO everywhere (unquoted they parse as booleans); `load_cases()` rejects them.
+- `evals/judge.py` never called live yet. Every Anthropic call must go through `core.budget.make_client()`; unit tests never hit the network or the API.
 
 ## Commands
 - `.venv/bin/pytest`

@@ -55,8 +55,8 @@ C. Evals
 - [x] `evals/judge.py`: Sonnet 5.5 judge prompt (5 scores 1–5 + pass/fail + rationale), not run yet. Done 2026-12-02: structured output, `fallbacks: "default"`, effort medium, fake-client tests
 
 D. Research
-- [ ] Fill VERIFY/RESEARCH values in `defaults.yaml`/`crops.yaml` with sources (Claude Code web search, no API cost): ES crop prices from MAPA, capex per system PL/ES, fixed capex, water tariffs, efficiencies, lifetimes, kWh/m³
-- [ ] `docs/report.md` skeleton + business-value section
+- [x] Fill VERIFY/RESEARCH values in `defaults.yaml`/`crops.yaml` with sources (Claude Code web search, no API cost): ES crop prices from MAPA, capex per system PL/ES, fixed capex, water tariffs, efficiencies, lifetimes, kWh/m³. Done 2026-12-02 by four parallel research subagents plus spot checks; every value now has a source, status and confidence, except ES municipal water (no agricultural tariff found, stays `research`). ES crop prices came from Eurostat instead of MAPA (Block 2B)
+- [x] `docs/report.md` skeleton + business-value section (2026-12-02; TODOs for measured costs and eval tables)
 - Done when: `simulate()` runs on real cached Poznań data, all tests green.
 
 ### Block 3: Agent

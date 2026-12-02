@@ -274,6 +274,9 @@ def test_cases_file_is_valid():
     assert data["frozen"] is False  # flip to true before eval v1, after the hypothesis check
     for c in data["cases"]:
         assert c["expect"].get("status_in"), c["id"]
+    by_id = {c["id"]: c for c in data["cases"]}
+    assert by_id["01_poznan_potato"]["expect"]["verdict_in"] == ["YES", "MARGINAL"]
+    assert by_id["07_poznan_no_water"]["expect"]["verdict_not_in"] == ["YES"]
 
 
 @pytest.mark.parametrize("bad", [
@@ -281,6 +284,8 @@ def test_cases_file_is_valid():
     {"harness": {"fail_tool": ["x"]}},
     {"expect": {"status_in": ["finished"]}},
     {"input": {}},
+    {"expect": {"verdict_in": [True, "MARGINAL"]}},  # what unquoted YES becomes in YAML
+    {"expect": {"recommended_system_in": ["flood"]}},
 ])
 def test_load_cases_rejects_typos(tmp_path, bad):
     c = {"id": "x", "input": {"lat": 1, "lon": 1}, "expect": {"status_in": ["done"]}, **bad}

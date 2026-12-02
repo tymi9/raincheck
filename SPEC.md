@@ -143,16 +143,21 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 - Pumping energy is per system (`kwh_per_m3` in `data/defaults.yaml`), and systems can carry an annual cost per ha (drip tape): `benefit_y` also subtracts `annual_cost_per_ha * ha`.
 - "Share of years where irrigation pays" = share of seasons with `benefit_y >= capex * CRF(discount rate, lifetime)`. Outputs also include `annualised_npv` (NPV x CRF) to compare systems with different lifetimes, and a `suitable_for_field` flag from `min_field_ha` (center pivot needs at least 10 ha).
 - NPV uses the mean annual benefit over the scenario's seasons as a constant annuity over the system lifetime.
+- Yield output per scenario: rainfed and irrigated mean yield (t/ha) and the gain in t/ha; the gain in % of the rainfed yield is reported only when the rainfed yield is at least 20% of the irrigated one (otherwise it explodes, e.g. 3,500% for rainfed maize near Toledo). Added 2026-12-02, Block 2D.
 
 ### Other defaults (in `data/defaults.yaml`, each with a source column)
 
 | Parameter | Drip | Hose-reel sprinkler | Center pivot |
 |---|---|---|---|
-| Application efficiency | 0.90 VERIFY | 0.75 VERIFY | 0.85 VERIFY |
-| Lifetime (years) | 12 VERIFY | 15 VERIFY | 25 VERIFY |
-| Capex per ha, PL / ES | RESEARCH | RESEARCH | RESEARCH |
+| Application efficiency | 0.90 (FAO TM4 Table 8) | 0.70 (USBR traveling gun 60-75%; was 0.75) | 0.85 (USBR pivot 75-90%) |
+| Lifetime (years) | 12 (assumption, no source found) | 15 (assumption, no source found) | 25 (K-State survey 2017) |
+| Capex per ha, PL / ES (EUR) | 730 / 730 | 850 / 850 | 2,000 / 2,000 |
+| Pumping energy (kWh/m³) | 0.25 | 0.55 | 0.33 |
+| Annual cost per ha (EUR) | 500 (tape) | 0 | 0 |
 
-Also: fixed capex (pump, filters, control head) RESEARCH; pumping energy 0.4 kWh/m³ VERIFY; water price per country RESEARCH; O&M 3% of capex per year; discount rate 6%.
+Also: fixed capex EUR 6,750 per farm (well, pump, filter, permit; bottom-up PL); water (non-energy) per m³: PL well 0.011 (Dz.U. 2023 poz. 2471), PL surface 0.013, PL municipal 1.21, ES well 0, ES canal 0.017 (CH Duero canon + tarifa per ha / 5,000 m³), ES municipal 1.21 (placeholder, `research`); O&M 3% of capex per year; discount rate 6%. Default Ym (t/ha) PL / ES: maize 11 / 13, potato 45 / 40, sugar beet 80 / 90.
+
+**Sourced 2026-12-02 (Block 2D)**: every value in `data/defaults.yaml` and `data/crops.yaml` now has a source, a status (`sourced` / `verify` / `research`) and a confidence. Capex values are low-confidence (installer interviews, dealer lists, a US survey and forum figures); Spanish capex reuses Polish values where no Spanish price was found. Details and URLs are in the YAML files; the research log is in `docs/agent-log.md`.
 
 ## 8. Guardrails
 

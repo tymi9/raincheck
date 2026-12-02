@@ -235,3 +235,14 @@ def test_rule_verdict_follows_npv():
     assert s["scenarios"]["historical"]["npv_eur"] > 0 and s["rule_verdict"] == "YES"
     r = model.simulate(inputs(eco=economics(fixed_capex=10_000_000)))
     assert r["systems"]["hose_reel"]["rule_verdict"] == "NO"
+
+
+def test_yield_gain_pct_only_where_rainfed_is_viable():
+    # 30 mm rain against 150 mm ET0: rainfed yield collapses, % gain would explode
+    dry = model.simulate(inputs(hist=weather(range(1995, 2025), 0, 200), fut=weather(range(2035, 2051), 0, 200)))
+    h = dry["systems"]["hose_reel"]["scenarios"]["historical"]
+    assert h["rainfed_yield_t_ha_mean"] < 0.2 * h["irrigated_yield_t_ha_mean"]
+    assert h["yield_gain_pct_mean"] is None and h["yield_gain_t_ha_mean"] > 0
+    ok = model.simulate(inputs())["systems"]["hose_reel"]["scenarios"]["historical"]
+    assert ok["irrigated_yield_t_ha_mean"] == pytest.approx(ok["rainfed_yield_t_ha_mean"] + ok["yield_gain_t_ha_mean"], abs=0.02)
+    assert ok["yield_gain_pct_mean"] == pytest.approx(100 * ok["yield_gain_t_ha_mean"] / ok["rainfed_yield_t_ha_mean"], rel=0.01)

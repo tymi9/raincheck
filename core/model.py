@@ -76,6 +76,9 @@ class SeasonBalance:
 
 # --- water balance and yield response ----------------------------------------
 
+MIN_RAINFED_SHARE = 0.2  # rainfed yield below 20% of irrigated: report gain in t/ha only
+
+
 def effective_rain(p_mm: float) -> float:
     """Monthly USDA-SCS effective rainfall (as in FAO CROPWAT), mm."""
     p = max(0.0, float(p_mm))
@@ -237,6 +240,7 @@ def simulate(inp: CalcInputs) -> dict:
             total = sum(benefits)
             npv_value = npv(capex, mean_benefit, eco.discount_rate, sysp.lifetime)
             mean_rainfed = sum(rainfed) / len(rainfed)
+            mean_gain = sum(gains) / len(gains)
             pb = payback(capex, mean_benefit)
             scen_out[scen] = {
                 "n_seasons": len(benefits),
@@ -251,8 +255,12 @@ def simulate(inp: CalcInputs) -> dict:
                 "annualised_npv_eur": _round(npv_value * crf(eco.discount_rate, sysp.lifetime)),
                 "water_m3_mean": _round(sum(waters) / len(waters)),
                 "water_m3_dry_year": _round(percentile(waters, 90)),
-                "yield_gain_t_ha_mean": _round(sum(gains) / len(gains), 2),
-                "yield_gain_pct_mean": _round(100.0 * (sum(gains) / len(gains)) / mean_rainfed, 1) if mean_rainfed > 0 else None,
+                "rainfed_yield_t_ha_mean": _round(mean_rainfed, 2),
+                "irrigated_yield_t_ha_mean": _round(mean_rainfed + mean_gain, 2),
+                "yield_gain_t_ha_mean": _round(mean_gain, 2),
+                # % gain only where rainfed farming is viable; otherwise it explodes (Toledo maize: 3,500%)
+                "yield_gain_pct_mean": (_round(100.0 * mean_gain / mean_rainfed, 1)
+                                        if mean_rainfed >= MIN_RAINFED_SHARE * (mean_rainfed + mean_gain) else None),
                 "per_crop": {
                     c: {
                         "n_seasons": len(v),

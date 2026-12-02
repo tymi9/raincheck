@@ -64,3 +64,22 @@ Design findings during planning that changed the spec:
 - *Unrealistic test data.* The first synthetic weather was so dry that payback came out under a year; made wetter, and the injected-number test now uses a value no payback can round to.
 
 **Agent**: Claude Code. Codex not used yet.
+
+## Day 1, Block 2 column D: research and report skeleton (Claude Code, Opus 5.5)
+
+**Asked**: "Yes, start 2D": source the remaining placeholder defaults and write the report skeleton with the business-value section.
+
+**How the work was split**: Claude Code ran four research subagents in parallel (Sonnet 5.5, web search and fetch, read-only): Poland costs and water fees, Spain costs and water fees, crop yields and FAO-56 Kc, system engineering (efficiency, lifetime, kWh/m³, drip tape). Claude Code then spot-checked the values with the biggest effect on results: it read the Polish water-fee regulation itself (Dz.U. 2023 poz. 2471, § 5 ust. 1 pkt 39: 0.05 PLN/m³ for irrigation from groundwater), the FAO Training Manual 4 efficiency table (drip 90%, sprinkler 75%), and found USBR ranges for pivots (75–90%) and travelling guns (60–75%). Claude Code's own work; no app API budget spent.
+
+**Done**: every value in `data/defaults.yaml` and `data/crops.yaml` has a source, a status and a confidence, except Spanish municipal water (no agricultural tariff found; stays `research`). Default Ym from Eurostat national yields plus irrigated/trial data (maize PL 11 / ES 13, potato 45 / 40, sugar beet 80 / 90). Kc ini for maize and potato confirmed as FAO-56 group values. Capex fell from the placeholders (hose-reel 1,500 → 850 EUR/ha, fixed 15,000 → 6,750 EUR). `docs/report.md` skeleton with the business-value section drafted. SPEC section 7 updated. 228 offline tests pass.
+
+**Research gaps (honest list for the report)**: no Polish or Spanish centre-pivot price (range from a 2017 US survey to Spanish forum posts), no Spanish capex at all (Polish values reused), no source for drip and hose-reel lifetimes (team assumption kept), no Polish irrigated sugar beet yield. All flagged `verify` with confidence `low`.
+
+**What broke / fixes**:
+- *YAML read YES/NO as booleans.* Running every eval case through `simulate()` on real weather printed the expectations as `[True, 'MARGINAL']`: YAML 1.1 turns unquoted `YES`/`NO` into `True`/`False`, so the verdict checks in cases 1, 4, 5 and 7 could never pass. Found by printing the parsed expectation next to the calculator result. Fix: verdicts quoted in `evals/cases.yaml`, and `load_cases()` now rejects any verdict that is not the string YES, NO or MARGINAL (test added).
+- *Percentage yield gain exploded.* The same run showed "gain 3,508%" for Toledo maize and "12,636%" for Andalusia: rainfed maize there yields almost nothing, so gain / rainfed yield blows up, and the agent would have quoted it. Fix: the calculator now reports rainfed and irrigated yields in t/ha and gives the % gain only when the rainfed yield is at least 20% of the irrigated one (test added).
+- *Sources disagree on drip tape cost.* EUR 340/ha (Polish installer) vs 730–980/ha (German list price at one tape per 75 cm row). Chosen: EUR 500/ha from the one source with a full breakdown (tape + laying + removal, Revista Campo 2020); logged as a known spread.
+
+**Hypothesis check on real weather (free, Open-Meteo)**: case 1 YES (matches) but center pivot edges hose-reel by 2% on annualised NPV; case 4 Oviedo comes out YES for hose-reel (small positive NPV), so its NO/MARGINAL hypothesis fails; case 5 Toledo NO (matches). Poznań potato payback is 0.2 years, which is not credible: the economics have no per-tonne cost for the extra harvest and use the 2024 potato price, a peak year. Raised with the user before freezing the cases.
+
+**Agent**: Claude Code (orchestration, spot checks, edits) with four Claude Code research subagents. Codex not used yet.
