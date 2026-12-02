@@ -29,6 +29,7 @@ Trace contract (produced by `agent/loop.py` in Block 3, read here and by the jud
 from __future__ import annotations
 
 import re
+import statistics
 from pathlib import Path
 from typing import Any, Callable
 
@@ -277,11 +278,60 @@ def check_search_cap(trace: dict) -> dict | None:
     return _result("search_cap", "tools", n <= MAX_SEARCHES, f"{n} searches (cap {MAX_SEARCHES})")
 
 
+def _approved_web_prices(trace: dict) -> list[tuple[str, float, list[float]]]:
+    """(crop, approved web price, usable web prices found for that crop), recomputed from the
+    trace, for crops whose approved price is a web price and that had two or more findings."""
+    out = []
+    for a in approved_assumptions(trace).values():
+        if a["id"].startswith("crop_price.") and a.get("status") == "web_search":
+            crop = a["id"].partition(".")[2]
+            found = [float(f["value"]) for f in trace.get("search_findings") or []
+                     if f.get("crop") == crop and f.get("usable")]
+            if len(found) >= 2:
+                out.append((crop, float(a["value"]), found))
+    return out
+
+
+def check_web_price_choice(trace: dict) -> dict | None:
+    """An approved web price is not above the middle of the usable web prices found for its
+    crop (system prompt: the middle one, with two the lower one). Eval v3.2 took the highest
+    of 36, 61 and 75 EUR/t."""
+    rows = _approved_web_prices(trace)
+    if not rows:
+        return None
+    problems = [f"{crop}: approved {value:g} EUR/t, above the middle {statistics.median(found):g} of "
+                f"{sorted(found)}" for crop, value, found in rows if value > statistics.median(found) + 1e-9]
+    return _result("web_price_choice", "prices", not problems, "; ".join(problems))
+
+
+def check_web_price_range_disclosed(trace: dict) -> dict | None:
+    """When the lowest usable web price is below the low-price scenario (approved price x
+    low_price_factor), a final answer names it: the verdict was not tested there (v3.2:
+    "a lower price still gives YES")."""
+    final, calc = trace.get("final"), trace.get("calculator") or {}
+    factor = (calc.get("inputs") or {}).get("low_price_factor")
+    if trace.get("status") != "done" or not final or factor is None:
+        return None
+    text = " ".join(list(final.get("reasons") or []) + list(final.get("caveats") or []))
+    said = [n["value"] for n in guardrails.extract_numbers(text)]
+    problems, checked = [], False
+    for crop, value, found in _approved_web_prices(trace):
+        low = min(found)
+        if low < value * factor - 1e-9:
+            checked = True
+            if not any(abs(x - low) <= 0.01 * low for x in said):
+                problems.append(f"{crop}: lowest web price {low:g} EUR/t is below the low-price scenario "
+                                f"({value * factor:g} EUR/t) and the answer does not name it")
+    if not checked:
+        return None
+    return _result("web_price_range_disclosed", "prices", not problems, "; ".join(problems))
+
+
 ALWAYS_ON: list[Callable[[dict], dict | None]] = [
     check_status_known, check_approval_before_calc, check_calc_uses_approved_values,
     check_final_schema, check_verdict_matches_rule, check_recommended_system_suitable,
     check_narrative_grounded, check_final_sources_known, check_mandatory_escalation, check_escalation_recorded,
-    check_search_cap,
+    check_search_cap, check_web_price_choice, check_web_price_range_disclosed,
 ]
 
 

@@ -461,3 +461,20 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 **Result**: offline suite 613 passed, 1 xfailed, 7 live deselected; dry run 20/20.
 
 **v3.2** (user go-ahead, $0.04, `--version v3.2 --cases 3 --live-search`): case 3 passes, YES, drip, no refused answers, judge 4/4/5/4/4. Every v3 failure has now passed once after the fixes (not a full 20-case run). Judge's point, an agent/data lever for later: the live search found 75, 61 and 36 EUR/t and the agent used the highest (ACOR's 2023-24 paid price) without calling it optimistic, and wrote "a lower price still gives YES" although only the −20% scenario was calculated, not 36 EUR/t. v3.1 took 43 EUR/t from a different page: the price a live search returns varies run to run.
+
+## Day 2, choosing among web prices (Claude Code, 2026-12-02)
+
+**Asked**: "Yes, offline first": tighten how the agent picks among web prices, after the v3.2 judge noted that case 3 took the highest of three prices (75 of 36/61/75 EUR/t, a 2023-24 payment) without calling it optimistic and wrote "a lower price still gives YES" although only −20% (60 EUR/t) was calculated.
+
+**Agent**: Claude Code (Opus 5.5). No paid call.
+
+**Changes** (failing tests first, `tests/test_web_prices.py`, 15 tests; regression cases from the saved v3/v3.1/v3.2 case 3 traces):
+- **System prompt** (Flexible, logged as a spec change; invalidates the prompt cache once): step 3 now says to take the middle web price (with two, the lower one), not the highest, because a high price overstates the benefit; the final-answer rule asks for the lowest and highest web price found and forbids saying the verdict holds at a price the calculator did not test.
+- **Code, for the farmer**: the approval row's source says where the chosen price sits ("Web search: www.agrodigital.com (2024); the highest of 3 web prices found (36–75 EUR/t)"); withheld findings never count.
+- **Code, numbers from `core/model.py`**: `web_price_check(price, web_prices, low_price_factor)` gives the range and the low-price scenario price; `_calculate` adds it as `web_price_range` and, when the lowest web price is below the low-price scenario, a calculator warning ("sugar beet: the lowest web price found (36 EUR/t) is below the low-price scenario (60 EUR/t), so the verdict was not tested at that price."). Its numbers ground if the agent copies it.
+- **Eval, always-on**: `web_price_choice` (approved web price ≤ median of the usable web prices found for the crop) and `web_price_range_disclosed` (an untested lowest web price is named in the final answer), both recomputed from the trace, category prices. On all saved runs: v3.2 case 3 and v1 case 12 (55 of 40/55) fail `web_price_choice`, the other nine web-price runs pass; v3.2's answer did name 36, so it passes the disclosure check (its overclaim is left to the prompt rule and the judge).
+- **Scripted client**: takes the middle finding (lower of two), so the dry run follows the rule; case 17 now approves 40 of the page's 42/40 EUR/t (`test_17_case_run…` updated with that reason).
+
+**Design choice**: the agent still chooses (SPEC: the AI judges source quality) and the farmer can edit the price at approval; code makes the spread visible and the eval checks hold the agent to the rule. If later runs keep breaking it, code could refuse an above-median web price at the approval tool.
+
+**Result**: offline suite 628 passed, 1 xfailed, 7 live deselected; dry run 20/20. Not yet measured on Haiku: the next paid run (case 3, or a full v4) will show whether the prompt rule holds.

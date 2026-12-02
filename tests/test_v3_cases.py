@@ -70,7 +70,9 @@ def test_17_case_run_reads_the_page_and_uses_only_a_printed_price():
     trace = run(17)
     assert {f["url"] for f in trace["search_findings"]} == {PAGE["url"]}
     price = next(r for r in trace["approval"]["final"] if r["id"] == "crop_price.sugar_beet")
-    assert price["value"] == 42.0 and price["status"] == "web_search"
+    # the page prints 42 and 40 EUR/t: the lower of two (web price rule after v3.2; it was the first, 42)
+    assert price["value"] == 40.0 and price["status"] == "web_search"
+    assert price["source"].endswith("; the lowest of 2 web prices found (40–42 EUR/t)")
 
 
 @pytest.mark.parametrize("finding, reason", [

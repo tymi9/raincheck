@@ -456,7 +456,7 @@ def build_assumptions(ctx: RunContext, choices: list[CropPriceChoice]) -> tuple[
             host = urlparse(f["url"]).netloc
             year = f" ({f['year']})" if f.get("year") else ""
             rows.append(_row(f"crop_price.{crop}", label, f["value_eur_t"], "EUR/t", "web_search",
-                             f"Web search: {host}{year}", f["url"]))
+                             f"Web search: {host}{year}{_web_position(ctx, crop, f['value_eur_t'])}", f["url"]))
         else:
             y = d["crop_prices_eur_t"][cc][crop]
             rows.append(_row(f"crop_price.{crop}", label, y["value"], "EUR/t", _default_status(y.get("status")),
@@ -506,6 +506,21 @@ def build_assumptions(ctx: RunContext, choices: list[CropPriceChoice]) -> tuple[
             notes.append(f"{CROP_LABEL[crop]}: no typical yield given, the default unstressed yield is used.")
     notes.append("Soil water at sowing and the soil store are screening defaults; an advisor can check them on site.")
     return rows, notes
+
+
+def web_prices(ctx: RunContext, crop: str) -> list[float]:
+    """Usable web prices found for a crop in this run (withheld findings never count)."""
+    return [f["value_eur_t"] for f in ctx.findings.values() if f["crop"] == crop and f["usable"]]
+
+
+def _web_position(ctx: RunContext, crop: str, value: float) -> str:
+    """For the approval row: where the chosen web price sits among those found (eval v3.2)."""
+    found = web_prices(ctx, crop)
+    low, high = (min(found), max(found)) if found else (value, value)
+    if len(found) < 2 or low == high:
+        return ""
+    where = "the highest of" if value == high else "the lowest of" if value == low else "one of"
+    return f"; {where} {len(found)} web prices found ({low:g}–{high:g} EUR/t)"
 
 
 def _request_approval(ctx: RunContext, crop_prices: Any = None) -> ToolOutcome:
@@ -627,7 +642,7 @@ def calc_view(summary: dict) -> dict:
         "warnings": summary["warnings"],
         "weather_years": {"historical": summary["weather_years"]["historical"]},
         "systems": systems,
-    }
+    } | ({"web_price_range": summary["web_price_range"]} if summary.get("web_price_range") else {})
 
 
 def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
@@ -658,6 +673,19 @@ def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
         return _error(f"calculator failed: {e}")
     ctx.calc_full, ctx.calc_assumptions_id = result, assumptions_id
     summary = calc_model.summary_for_agent(result)
+    ranges = {}
+    for r in rows:  # web prices: the spread found and whether the low-price scenario reaches it (v3.2)
+        crop = r["id"].removeprefix("crop_price.")
+        if r["id"].startswith("crop_price.") and r["status"] == "web_search" and len(web_prices(ctx, crop)) >= 2:
+            ranges[crop] = calc_model.web_price_check(r["value"], web_prices(ctx, crop),
+                                                      summary["inputs"]["low_price_factor"])
+            if not ranges[crop]["lowest_tested"]:
+                summary["warnings"].append(
+                    f"{CROP_LABEL[crop]}: the lowest web price found ({ranges[crop]['lowest_web_eur_t']:g} EUR/t) is "
+                    f"below the low-price scenario ({ranges[crop]['low_price_scenario_eur_t']:g} EUR/t), so the "
+                    "verdict was not tested at that price.")
+    if ranges:
+        summary["web_price_range"] = ranges
     ctx.trace["calculator"] = summary
     view = calc_view(summary)
     reasons = escalation_now(ctx, summary["best_system_by_annualised_npv"])

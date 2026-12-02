@@ -210,10 +210,15 @@ class ScriptedClient:
             if to_search and not disabled and len(searched) < 3:
                 return self._tools(*[("web_search", {"crop": c, "query": f"{c.replace('_', ' ')} farm-gate price"})
                                      for c in to_search[: 3 - len(searched)]])
-            findings = {}
+            found: dict[str, list] = {}
             for n, inp, r in calls:
-                if n == "web_search" and (r or {}).get("ok") and r.get("findings"):
-                    findings.setdefault(inp["crop"], r["findings"][0]["id"])
+                if n == "web_search" and (r or {}).get("ok"):
+                    found.setdefault(inp["crop"], []).extend(r.get("findings") or [])
+            findings = {}  # the middle web price, with two the lower one (system prompt)
+            for crop, fs in found.items():
+                if fs:
+                    fs = sorted(fs, key=lambda f: f["value_eur_t"])
+                    findings[crop] = fs[(len(fs) - 1) // 2]["id"]
             choices = []
             for c in crops:
                 if c in have:

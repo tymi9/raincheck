@@ -179,6 +179,17 @@ def payback(capex: float, mean_benefit: float) -> float | None:
     return capex / mean_benefit
 
 
+def web_price_check(price_eur_t: float, web_prices_eur_t: list[float], low_price_factor: float) -> dict:
+    """Where an approved web price sits among the usable web prices found for its crop,
+    and whether the low-price scenario reaches the lowest of them (eval v3.2: the agent
+    took the highest of 36, 61 and 75 EUR/t; prices 20% lower test 60, not 36)."""
+    low = min(web_prices_eur_t)
+    tested = round(price_eur_t * low_price_factor, 2)
+    return {"approved_eur_t": float(price_eur_t), "web_prices_found": len(web_prices_eur_t),
+            "lowest_web_eur_t": float(low), "highest_web_eur_t": float(max(web_prices_eur_t)),
+            "low_price_scenario_eur_t": tested, "lowest_tested": low >= tested}
+
+
 def verdict_rule(npv_historical: float, npv_future: float, npv_low_price: float) -> str:
     """SPEC section 7: YES if NPV > 0 in all three scenarios; MARGINAL if NPV > 0 in
     historical but not in all three; NO otherwise (including future-only gains)."""
