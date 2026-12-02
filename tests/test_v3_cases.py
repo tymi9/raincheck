@@ -304,3 +304,47 @@ def test_19_revision_request_comes_as_a_code_message_not_inside_a_tool_result():
     carrier = notes[0][0]
     assert carrier[-1]["type"] == "text" and all(b["type"] == "tool_result" for b in carrier[:-1])
     assert "<untrusted" not in REVISION_REQUEST and REVISION_REQUEST.startswith("Code:")
+
+
+# ---------------------------------------------------------------- eval v3.1: case 3 again
+
+V31 = V3.parent / "v3.1"
+DRIP_NPV = ("Its net present value (NPV, meaning the money it earns over its 12-year life after repaying the "
+            "investment, in today's money) is 412,340 EUR in the historical climate.")
+DRIP_LOW = "Even with prices 20% lower, drip still pays back (NPV about 265,716 EUR)."
+
+
+def test_v31_case_3_answers_refused_for_true_numbers_now_pass():
+    """v3.1 case 3 escalated after two refused answers; both numbers it refused are true
+    (drip NPV historical 412,340, low price 265,716)."""
+    trace = json.loads(next(V31.glob("03_*.json")).read_text())["trace"]
+    sources = guardrails.grounding_sources(trace)
+    assert len(trace["rejected_answers"]) == 2
+    for rejected in trace["rejected_answers"]:
+        _, problems = guardrails.check_consistency(rejected["answer"], trace["calculator"], sources)
+        assert problems == [], problems
+
+
+@pytest.mark.parametrize("sentence, grounded", [
+    # a metric word inside a parenthesis that closed before the number does not reach it
+    (DRIP_NPV, True),
+    (DRIP_NPV.replace("412,340", "412,341"), True),  # within 1%
+    (DRIP_NPV.replace("412,340", "51,900"), True),   # the capex value is still a value; only the field rule goes
+    # limitation (review 2 #3 design): a scenario named only after the number does not restrict it,
+    # so the future NPV grounds here
+    (DRIP_NPV.replace("412,340", "421,256"), True),
+    ("The up-front investment (for drip) is 412,340 EUR.", False),   # a parenthesis that opened and closed: still capex
+    ("The investment (for drip) is 51,900 EUR.", True),
+    # a payback phrase never makes a euro amount a payback claim: payback values are years
+    (DRIP_LOW, True),
+    (DRIP_LOW.replace("265,716", "412,340"), False),  # the historical NPV: the sentence names lower prices
+    (DRIP_LOW.replace("265,716", "265,716 years"), False),
+    ("Drip pays back in 3 years.", False),             # payback is 0.9 years
+    ("Drip pays back the investment in 3 years.", False),
+    ("Drip pays back in about 1 year.", True),
+    ("Drip pays back 51,900 EUR in under a year.", True),
+])
+def test_v31_case_3_sentences(sentence, grounded):
+    trace = json.loads(next(V31.glob("03_*.json")).read_text())["trace"]
+    bad = guardrails.ungrounded_numbers(sentence, guardrails.grounding_sources(trace))
+    assert (bad == []) is grounded, bad

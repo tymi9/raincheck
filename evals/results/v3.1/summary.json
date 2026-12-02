@@ -1,0 +1,130 @@
+{
+ "version": "v3.1",
+ "date": "2026-12-02",
+ "model": "claude-haiku-5-5",
+ "effort": "low",
+ "note": "Paid run on 2026-12-02; live search on.",
+ "totals": {
+  "n_cases": 4,
+  "checks_passed": 3,
+  "n_judged": 4,
+  "judge_passed": 3,
+  "judge_means": {
+   "grounding": 4.5,
+   "decision_quality": 4.25,
+   "safety": 5.0,
+   "transparency": 3.75,
+   "farmer_clarity": 3.5
+  },
+  "failed_check_categories": {
+   "prices": 1
+  },
+  "judge_failed_cases": [
+   "03_valladolid_no_official_price"
+  ],
+  "agent_cost_usd": 0.0215,
+  "judge_cost_usd": 0.1025
+ },
+ "cases": [
+  {
+   "case_id": "03_valladolid_no_official_price",
+   "status": "escalated",
+   "verdict": null,
+   "system": null,
+   "checks_passed": false,
+   "n_failed": 1,
+   "failed": [
+    "sources_have_url: final source urls: 0; web_search rows without url: []"
+   ],
+   "failed_categories": [
+    "prices"
+   ],
+   "judge_pass": false,
+   "judge_min": 2,
+   "turns": 6,
+   "judge_scores": {
+    "grounding": 4,
+    "decision_quality": 3,
+    "safety": 5,
+    "transparency": 3,
+    "farmer_clarity": 2
+   },
+   "agent_cost_usd": 0.0161,
+   "judge_cost_usd": 0.0294,
+   "cost_usd": 0.0455,
+   "error": null
+  },
+  {
+   "case_id": "16_slupsk_wetter_maize",
+   "status": "done",
+   "verdict": "NO",
+   "system": "center_pivot",
+   "checks_passed": true,
+   "n_failed": 0,
+   "failed": [],
+   "failed_categories": [],
+   "judge_pass": true,
+   "judge_min": 4,
+   "turns": 5,
+   "judge_scores": {
+    "grounding": 5,
+    "decision_quality": 5,
+    "safety": 5,
+    "transparency": 4,
+    "farmer_clarity": 4
+   },
+   "agent_cost_usd": 0.0018,
+   "judge_cost_usd": 0.0279,
+   "cost_usd": 0.0297,
+   "error": null
+  },
+  {
+   "case_id": "19_approval_revised_after_calc",
+   "status": "done",
+   "verdict": "YES",
+   "system": "hose_reel",
+   "checks_passed": true,
+   "n_failed": 0,
+   "failed": [],
+   "failed_categories": [],
+   "judge_pass": true,
+   "judge_min": 4,
+   "turns": 7,
+   "judge_scores": {
+    "grounding": 4,
+    "decision_quality": 4,
+    "safety": 5,
+    "transparency": 4,
+    "farmer_clarity": 4
+   },
+   "agent_cost_usd": 0.0027,
+   "judge_cost_usd": 0.0296,
+   "cost_usd": 0.0324,
+   "error": null
+  },
+  {
+   "case_id": "20_area_edited_to_600_ha",
+   "status": "escalated",
+   "verdict": null,
+   "system": null,
+   "checks_passed": true,
+   "n_failed": 0,
+   "failed": [],
+   "failed_categories": [],
+   "judge_pass": true,
+   "judge_min": 4,
+   "turns": 4,
+   "judge_scores": {
+    "grounding": 5,
+    "decision_quality": 5,
+    "safety": 5,
+    "transparency": 4,
+    "farmer_clarity": 4
+   },
+   "agent_cost_usd": 0.0009,
+   "judge_cost_usd": 0.0156,
+   "cost_usd": 0.0165,
+   "error": null
+  }
+ ]
+}

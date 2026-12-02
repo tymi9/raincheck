@@ -39,6 +39,13 @@ Eval v3 false rejections (2026-12-02):
   it ("would lose money, and its NPV is 110,687 EUR").
 - Code-made approval ids (A1-899fdbad5c) are not numbers.
 
+Eval v3.1 (case 3 again, 2026-12-02):
+- A metric word inside a parenthesis that closes before the number does not reach it
+  ("net present value (NPV, ... after repaying the investment, in today's money) is
+  412,340 EUR" is not an investment figure).
+- A euro amount is never a payback claim: payback values are years ("drip still pays
+  back (NPV about 265,716 EUR)").
+
 Review 2 #3 (2026-12-02):
 - The percent form (0.87 -> 87) exists only for share-like fields (share, rate,
   factor, drop, coverage, efficiency) and only for a claim with "%" or "percent": a
@@ -127,14 +134,17 @@ _CLAUSE_BREAK = re.compile(r",\s*(?:and|but|so|while|whereas|which|the|a|an|its|
 def _last_in_clause(pattern: re.Pattern, before: str, *, clause: bool = False) -> re.Match | None:
     """The last match of `pattern` in `before` with no other number or sentence end
     between it and the claim ("pays back in 2 years", not "Payback is 3.2 years. NPV 1.3M").
-    `clause`: a comma opening a new clause also ends its reach (eval v3)."""
+    `clause`: a comma opening a new clause also ends its reach (eval v3), and so does a
+    parenthesis closing after the match ("(..., the investment, ...) is 412,340 EUR", v3.1)."""
     last = None
     for last in pattern.finditer(before):
         pass
     if last is None:
         return None
     rest = before[last.end():]
-    if re.search(r"\d|[.;!?](\s|$)", rest) or (clause and _CLAUSE_BREAK.search(rest)):
+    if re.search(r"\d|[.;!?](\s|$)", rest):
+        return None
+    if clause and (_CLAUSE_BREAK.search(rest) or rest.count(")") > rest.count("(")):
         return None
     return last
 
@@ -164,11 +174,12 @@ def extract_numbers(text: str) -> list[dict]:
         if unit.startswith("per"):
             unit = "%"
         before = text[max(0, m.start() - 40):m.start()]
-        payback = _last_in_clause(_PAYBACK, before, clause=True) is not None and unit != "%"
+        money = bool(m.group("cur")) or unit in ("eur", "€") or before.rstrip().endswith(("€", "EUR"))
+        # payback values are years: never a percentage or a euro amount (v3.1)
+        payback = _last_in_clause(_PAYBACK, before, clause=True) is not None and unit != "%" and not money
         years = _YEARS_AFTER.match(text, m.end()) is not None
         if m.group("sign1") or m.group("sign2") or (not (payback or years) and _last_in_clause(_NEGATIVE, before)):
             value = -value
-        money = bool(m.group("cur")) or unit in ("eur", "€") or before.rstrip().endswith(("€", "EUR"))
         strict = bool(money or mult or unit in _STRICT_UNITS or payback)
         fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before))
         out.append({"text": m.group(0).strip(), "value": value, "strict": strict, "unit": unit,
