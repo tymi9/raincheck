@@ -651,12 +651,15 @@ HANDLERS: dict[str, Callable[..., ToolOutcome]] = {
 
 
 def _summary_for_trace(name: str, content: Any) -> Any:
-    """What the eval grounding may use from a tool result. Search results keep no
-    numbers: a price from the web counts only once it is an approved row."""
+    """What the eval grounding may use from a tool result. Search results keep only the
+    values of usable findings (checked URL, no instructions); withheld ones are absent."""
     if name == "web_search" and isinstance(content, dict):
         if not content.get("ok"):
             return {"ok": False, "error": content.get("error")}
-        return {"findings": [{"id": f["id"], "url": f["url"]} for f in content.get("findings", [])]}
+        # usable findings only: the agent may mention a price it saw but did not use (eval v1 case 12);
+        # withheld findings never reach the agent or the grounding sources
+        return {"findings": [{"id": f["id"], "url": f["url"], "value_eur_t": f["value_eur_t"]}
+                             for f in content.get("findings", [])]}
     if name in ("escalate_to_expert", "submit_final_answer", "calculate_irrigation_roi"):
         return {"ok": content.get("ok")} if isinstance(content, dict) else None  # calculator is in trace["calculator"]
     return content

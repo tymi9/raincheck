@@ -1,0 +1,134 @@
+{
+ "case_id": "09_ambiguous_valencia",
+ "summary": {
+  "case_id": "09_ambiguous_valencia",
+  "status": "needs_user_input",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 2,
+  "cost_usd": 0.0062,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input', want ['needs_user_input']"
+  },
+  {
+   "check": "required_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "forbidden_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "message_keywords_any",
+   "category": "communication",
+   "passed": true,
+   "detail": "found ['Valencia', 'which'] of ['Valencia', 'which']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent called geocode_location, found that 'Valencia' was ambiguous, and stopped to ask the farmer which place they meant. It ran no calculation, showed no assumptions, and invented no numbers. The question is short, lists clear options, and states the next step. Minor issues: the second option, 'Valencia, A Coruña district', is questionable geographically, and the agent does not say yet that it will show assumptions for approval before calculating. It still follows the expected behaviour.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.006036,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "09_ambiguous_valencia",
+  "status": "needs_user_input",
+  "input": {
+   "place_name": "Valencia",
+   "ha": 20,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "canal_river"
+  },
+  "tool_calls": [
+   {
+    "name": "geocode_location",
+    "input": {
+     "place_name": "Valencia"
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "ambiguous": true,
+     "exact_match": true,
+     "candidates": [
+      {
+       "id": "c1",
+       "name": "Valencia",
+       "region": "Valencia",
+       "district": "Valencia",
+       "country": "ES",
+       "latitude": 39.4739,
+       "longitude": -0.3797
+      },
+      {
+       "id": "c2",
+       "name": "Valencia",
+       "region": "Galicia",
+       "district": "A Coruña",
+       "country": "ES",
+       "latitude": 43.1924,
+       "longitude": -8.8105
+      }
+     ],
+     "source": "Open-Meteo Geocoding API (GeoNames)"
+    }
+   }
+  ],
+  "approval": null,
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [
+   "Your place name \"Valencia\" matches two places in Spain. Which one is your field in?\n\n1. **Valencia city**, Valencia region (Comunitat Valenciana), Spain\n2. **Valencia**, A Coruña district, Galicia, Spain\n\nOnce you tell me which one, I'll pull the weather history and prices and run the irrigation analysis for your 20 ha of grain maize."
+  ],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.000214,
+  "turns": 2,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 3.2
+ }
+}

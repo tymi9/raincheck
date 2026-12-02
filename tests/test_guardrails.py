@@ -284,3 +284,18 @@ def test_price_claim_grounds_on_per_unit_price_fields():
     assert guardrails.ungrounded_numbers(text, tool_result) == []
     assert guardrails.ungrounded_numbers("The latest year's price is higher (296.3 EUR/t).", tool_result) == ["296.3 EUR"]
     assert guardrails.ungrounded_numbers("The electricity price is 0.265 EUR/kWh.", {"eur_kwh": 0.265}) == []
+
+
+# Eval v1 false rejections (2026-12-02): true numbers the field-aware check refused.
+
+def test_v1_case4_dry_year_net_benefit_grounds_on_p90_field():
+    calc = {"systems": {"center_pivot": {"scenarios": {"historical": {"dry_year_p90_eur": 7184, "wet_year_p10_eur": 14580}}}}}
+    text = "Dry-year results are weak: the center pivot's dry-year P90 net benefit is 7184 EUR."
+    assert guardrails.ungrounded_numbers(text, calc) == []
+    assert guardrails.ungrounded_numbers("Its dry-year net benefit is 7999 EUR.", calc) == ["7999 EUR"]
+
+
+def test_v1_case5_reference_codes_are_not_numbers():
+    text = "Soil water store (90 mm) and soil water at sowing (50 mm) are FAO-56 / SPEC defaults."
+    assert guardrails.ungrounded_numbers(text, {"s0_mm": 50, "soil_capacity_mm": 90}) == []
+    assert [n["value"] for n in guardrails.extract_numbers("FAO-56, CMIP6, ERA5 and a loss of -7 EUR")] == [-7.0]

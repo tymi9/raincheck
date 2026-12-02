@@ -546,3 +546,17 @@ def test_judge_errors_are_recorded_not_raised():
 
     out = run_evals.safe_judge(_case(1), {"status": "done"}, Down())
     assert out["ok"] is False and "503" in out["error"]
+
+
+def test_v1_case12_usable_search_values_ground_but_withheld_ones_never_do():
+    """Eval v1: the agent said a 40 EUR/t search price was found but not used (true and
+    transparent); search values only grounded once approved, so the answer was refused."""
+    content = {"ok": True, "findings": [{"id": "f2", "value_eur_t": 40.0, "url": "https://a.example/x", "quote": "q"}],
+               "withheld": [{"id": "f1", "reason": "the page text looked like instructions to the assistant"}]}
+    summary = tools._summary_for_trace("web_search", content)
+    assert summary["findings"] == [{"id": "f2", "url": "https://a.example/x", "value_eur_t": 40.0}]
+    assert "withheld" not in json.dumps(summary)
+    trace = {"tool_calls": [{"name": "web_search", "ok": True, "result_summary": summary}]}
+    text = "A 2027-dated 40 EUR/t figure was found but not used because its date looked unreliable."
+    from core import guardrails
+    assert guardrails.ungrounded_numbers(text, *guardrails.grounding_sources(trace)) == []

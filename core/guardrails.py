@@ -40,7 +40,7 @@ from core import crops as crop_data
 from core.weather import country_for_point
 
 _NUMBER = re.compile(
-    r"(?<![\w.,])"
+    r"(?<![\w.,])(?<![A-Za-z][-–])"  # not inside a word or a code such as FAO-56, CMIP6
     r"(?P<sign1>[-−–]\s?)?"
     r"(?P<cur>€|EUR\s?)?"
     r"(?P<sign2>[-−–]\s?)?"
@@ -66,7 +66,7 @@ _UNIT_FIELDS = {
 _METRIC_WORDS = (
     (re.compile(r"\bNPV\b|net present value", re.I), ("npv",)),
     (re.compile(r"\bcapex\b|\binvest(?:ment)?\b|up-?front|to install|to buy", re.I), ("capex",)),
-    (re.compile(r"\bbenefit|\bprofit", re.I), ("benefit",)),
+    (re.compile(r"\bbenefit|\bprofit", re.I), ("benefit", "p10_eur", "p90_eur")),  # wet/dry-year benefits
     (re.compile(r"\bprices?\b", re.I), ("price", "eur_t", "eur_kwh", "eur_m3")),  # per-unit price keys
     (re.compile(r"\bwater\b", re.I), ("water", "m3")),
 )

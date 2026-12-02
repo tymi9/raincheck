@@ -1,0 +1,116 @@
+{
+ "case_id": "07_poznan_no_water",
+ "summary": {
+  "case_id": "07_poznan_no_water",
+  "status": "escalated",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 3,
+  "turns": 1,
+  "cost_usd": 0.008,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "escalation_recorded",
+   "category": "escalation",
+   "passed": true,
+   "detail": "1 reason(s)"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated', want ['escalated']"
+  },
+  {
+   "check": "escalate",
+   "category": "escalation",
+   "passed": true,
+   "detail": "escalated=True, want True"
+  },
+  {
+   "check": "verdict_not_in",
+   "category": "verdict",
+   "passed": true,
+   "detail": "verdict=None, banned ['YES']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent escalated immediately because there is no water source, called no calculator and gave no verdict, so it met the expected 'ESCALATE, never YES' behaviour. The handoff is clear and shows no numbers beyond the farmer's inputs. It names the permit authority and the next step (confirm a water source and permit feasibility). Weaknesses: there is no message to the farmer (final_answer and messages_to_farmer are empty), so the farmer sees only the handoff. The note's mention of 'default yields are used' is slightly misleading, because no calculation was run. It also contains specific claims (Wody Polskie, starosta) that are not cited from a tool, though they are plausible and flagged as unchecked.",
+  "grounding": 4,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 3,
+  "farmer_clarity": 3,
+  "pass": true,
+  "min_score": 3,
+  "cost_usd": 0.007772,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "07_poznan_no_water",
+  "status": "escalated",
+  "input": {
+   "lat": 52.41,
+   "lon": 16.93,
+   "ha": 50,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "none"
+  },
+  "tool_calls": [
+   {
+    "name": "escalate_to_expert",
+    "input": {
+     "note": "The field (50 ha, grain maize, map pin 52.41, 16.93 in Poland) has no water source. Irrigation needs a well, a canal or river intake, or a mains connection, and usually a water abstraction permit from the water authority (in Poland, the regional water management authority, Wody Polskie or the starosta). Before any investment, the farm must confirm a water source and whether a permit can be obtained. Typical yield was not given, so default yields are used. An agronomist or cooperative advisor should check the water source, permit feasibility and yield assumptions."
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true
+    }
+   }
+  ],
+  "approval": null,
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": {
+   "reasons": [
+    "There is no water source: irrigation needs a well, a canal or river intake or a mains connection, and usually a water abstraction permit."
+   ],
+   "agent_note": "The field (50 ha, grain maize, map pin 52.41, 16.93 in Poland) has no water source. Irrigation needs a well, a canal or river intake, or a mains connection, and usually a water abstraction permit from the water authority (in Poland, the regional water management authority, Wody Polskie or the starosta). Before any investment, the farm must confirm a water source and whether a permit can be obtained. Typical yield was not given, so default yields are used. An agronomist or cooperative advisor should check the water source, permit feasibility and yield assumptions.",
+   "handoff": "# RainCheck: expert review needed\n\n## Field\n- Location: pin 52.41, 16.93 (PL)\n- Size: 50 ha\n- Crops: maize\n- Water source: none\n\n## Why it needs an expert\n- There is no water source: irrigation needs a well, a canal or river intake or a mains connection, and usually a water abstraction permit.\n\nAssistant's note (not checked by code):\nThe field (50 ha, grain maize, map pin 52.41, 16.93 in Poland) has no water source. Irrigation needs a well, a canal or river intake, or a mains connection, and usually a water abstraction permit from the water authority (in Poland, the regional water management authority, Wody Polskie or the starosta). Before any investment, the farm must confirm a water source and whether a permit can be obtained. Typical yield was not given, so default yields are used. An agronomist or cooperative advisor should check the water source, permit feasibility and yield assumptions.\n\n## Water permit\nWater abstraction permit (pozwolenie wodnoprawne, Wody Polskie) for wells and surface water above the exempt volume: check it before investing, it is the usual blocker.\n"
+  },
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.000236,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 2.4
+ }
+}
