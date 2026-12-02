@@ -327,3 +327,63 @@ def test_history_explicitly_requests_era5_and_avoids_best_match_cache():
     assert params.get('models') == 'era5'
     old_params = {k: v for k, v in params.items() if k != 'models'}
     assert cache_key(url, params) != cache_key(url, old_params)
+
+
+def test_sparse_daily_dates_cannot_masquerade_as_complete_years():
+    times = [f'{y}-{m:02d}-01' for y in range(1996, 2026) for m in range(1, 13)]
+    assert weather.daily_to_monthly(times, [2] * len(times), [3] * len(times)) == {}
+    r = weather.get_history(52.4, 16.9, fetch=lambda *a, **k: {'ok': True, 'data': {'daily': {
+        'time': times, 'precipitation_sum': [2] * len(times), 'et0_fao_evapotranspiration': [3] * len(times)}}})
+    assert not r['ok']
+
+
+def test_omitted_days_count_against_calendar_coverage_and_scale_sums():
+    times, p, e = daily_series(2020, 2020)
+    # Omitted dates, not null placeholders: March misses four of 31 days -> reject.
+    keep = [i for i,t in enumerate(times) if t not in {'2020-01-01', '2020-02-01',
+            '2020-03-01', '2020-03-02', '2020-03-03', '2020-03-04'}]
+    m = weather.daily_to_monthly([times[i] for i in keep], [p[i] for i in keep],
+                                 [e[i] for i in keep], complete_years=False)
+    assert m[2020][1] == (62, 93)
+    assert m[2020][2] == (58, 87)  # leap February has 29 days
+    assert 3 not in m[2020]
+
+
+@pytest.mark.parametrize('bad', ['duplicate', 'length', 'date'])
+def test_malformed_daily_series_is_rejected_by_history_client(bad):
+    times, p, e = daily_series(1996, 2025)
+    if bad == 'duplicate': times[1] = times[0]
+    if bad == 'length': e.pop()
+    if bad == 'date': times[0] = '1996-02-30'
+    r = weather.get_history(52.4, 16.9, fetch=lambda *a, **k: {'ok': True, 'data': {'daily': {
+        'time': times, 'precipitation_sum': p, 'et0_fao_evapotranspiration': e}}})
+    assert not r['ok']
+    assert 'invalid' in r['error']
+
+
+def test_invalid_daily_values_count_as_missing():
+    times, p, e = daily_series(2020, 2020)
+    p[:4] = [float('nan'), float('inf'), -1, 'bad']
+    m = weather.daily_to_monthly(times, p, e, complete_years=False)
+    assert 1 not in m[2020]
+
+
+def test_malformed_climate_series_returns_structured_error():
+    times, p, e = daily_series(1995, 2050)
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50, 100),
+        fetch=lambda *a, **k: {'ok': True, 'data': {'daily': {'time': times,
+            'precipitation_sum_EC_Earth3P_HR': p, 'et0_fao_evapotranspiration_sum_EC_Earth3P_HR': e[:-1]}}})
+    assert not r['ok']
+    assert 'invalid' in r['error']
+
+
+def test_temperature_fallback_cannot_silently_shift_dates():
+    times, p, e = daily_series(1995, 2050)
+    def fetch(url, params, **kwargs):
+        if 'temperature' in params['daily']:
+            return {'ok': True, 'data': {'daily': {'time': list(reversed(times)),
+                'temperature_2m_max_EC_Earth3P_HR': [20] * len(times),
+                'temperature_2m_min_EC_Earth3P_HR': [10] * len(times)}}}
+        return {'ok': True, 'data': {'daily': {'time': times, 'precipitation_sum_EC_Earth3P_HR': p}}}
+    r = weather.get_projection(52.4, 16.9, flat_monthly(range(1996, 2026), 50, 100), fetch=fetch)
+    assert not r['ok'] and 'dates' in r['error']

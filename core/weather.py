@@ -16,6 +16,7 @@ Output weather format (consumed by core.model): `{year: {month: (precip_mm, et0_
 from __future__ import annotations
 
 import math
+import calendar
 import unicodedata
 from datetime import date
 from typing import Callable
@@ -171,24 +172,43 @@ def history_window(today: date | None = None) -> tuple[int, int]:
     return last - HISTORY_YEARS + 1, last
 
 
+def _finite_number(value, *, nonnegative: bool = False) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) and (not nonnegative or v >= 0) else None
+
+
 def daily_to_monthly(times: list[str], precip: list, et0: list, complete_years: bool = True) -> Monthly:
-    """Sum daily values per month. A month needs 90% of its days with both values;
-    with `complete_years`, only years with all 12 months are kept."""
+    """Sum paired valid daily values, requiring 90% of actual calendar days.
+
+    Omitted dates and invalid values count as missing. Accepted sums are scaled to
+    the calendar month. Duplicate/invalid dates and unequal arrays are malformed.
+    """
+    if len(times) != len(precip) or len(times) != len(et0):
+        raise ValueError("daily arrays have unequal lengths")
     sums: dict[tuple[int, int], list[float]] = {}
+    seen = set()
     for t, p, e in zip(times, precip, et0):
-        y, m = int(t[:4]), int(t[5:7])
-        acc = sums.setdefault((y, m), [0.0, 0.0, 0, 0])
-        acc[3] += 1
+        d = date.fromisoformat(t)
+        if d.isoformat() != t or d in seen:
+            raise ValueError("invalid or duplicate daily date")
+        seen.add(d)
+        acc = sums.setdefault((d.year, d.month), [0.0, 0.0, 0])
+        p, e = _finite_number(p, nonnegative=True), _finite_number(e, nonnegative=True)
         if p is None or e is None:
             continue
-        acc[0] += float(p)
-        acc[1] += float(e)
+        acc[0] += p
+        acc[1] += e
         acc[2] += 1
     monthly: Monthly = {}
-    for (y, m), (p, e, n_ok, n_all) in sums.items():
-        if n_all and n_ok / n_all >= MIN_DAY_COVERAGE:
-            # scale up for the few missing days so sums stay comparable
-            factor = n_all / n_ok
+    for (y, m), (p, e, n_ok) in sums.items():
+        expected = calendar.monthrange(y, m)[1]
+        if n_ok / expected >= MIN_DAY_COVERAGE:
+            factor = expected / n_ok
             monthly.setdefault(y, {})[m] = (round(p * factor, 2), round(e * factor, 2))
     if complete_years:
         monthly = {y: ms for y, ms in monthly.items() if len(ms) == 12}
@@ -211,8 +231,11 @@ def get_history(lat: float, lon: float, *, today: date | None = None, fetch: Fet
     if not r["ok"]:
         return {"ok": False, "error": f"ERA5 history unavailable: {r['error']}"}
     daily = r["data"].get("daily") or {}
-    monthly = daily_to_monthly(daily.get("time", []), daily.get("precipitation_sum", []),
-                               daily.get("et0_fao_evapotranspiration", []))
+    try:
+        monthly = daily_to_monthly(daily.get("time", []), daily.get("precipitation_sum", []),
+                                   daily.get("et0_fao_evapotranspiration", []))
+    except (TypeError, ValueError) as exc:
+        return {"ok": False, "error": f"invalid ERA5 daily data: {exc}"}
     if len(monthly) < 20:
         return {"ok": False, "error": f"only {len(monthly)} complete years of ERA5 data"}
     return {
@@ -249,7 +272,7 @@ def hargreaves_et0(tmax: float, tmin: float, lat_deg: float, doy: int) -> float:
 
 def _et0_coverage(daily: dict, model: str) -> float:
     values = daily.get(f"et0_fao_evapotranspiration_sum_{model}") or []
-    return sum(v is not None for v in values) / len(values) if values else 0.0
+    return sum(_finite_number(v, nonnegative=True) is not None for v in values) / len(values) if values else 0.0
 
 
 def _model_monthly(daily: dict, model: str, lat: float) -> tuple[Monthly, int]:
@@ -258,11 +281,15 @@ def _model_monthly(daily: dict, model: str, lat: float) -> tuple[Monthly, int]:
     et0 = list(daily.get(f"et0_fao_evapotranspiration_sum_{model}") or [None] * len(times))
     tmax = daily.get(f"temperature_2m_max_{model}") or [None] * len(times)
     tmin = daily.get(f"temperature_2m_min_{model}") or [None] * len(times)
+    if any(len(values) != len(times) for values in (precip, et0, tmax, tmin)):
+        raise ValueError(f"{model} daily arrays have unequal lengths")
     filled = 0
     for i, t in enumerate(times):
-        if et0[i] is None and tmax[i] is not None and tmin[i] is not None:
+        et0[i] = _finite_number(et0[i], nonnegative=True)
+        high, low = _finite_number(tmax[i]), _finite_number(tmin[i])
+        if et0[i] is None and high is not None and low is not None and high >= low:
             doy = date.fromisoformat(t).timetuple().tm_yday
-            et0[i] = hargreaves_et0(tmax[i], tmin[i], lat, doy)
+            et0[i] = hargreaves_et0(high, low, lat, doy)
             filled += 1
     return daily_to_monthly(times, precip, et0, complete_years=False), filled
 
@@ -346,12 +373,18 @@ def get_projection(lat: float, lon: float, historical: Monthly, *, fetch: Fetch 
     if need_temps:
         t = _climate_request(lat, lon, need_temps, "temperature_2m_max,temperature_2m_min", fetch)
         if t["ok"]:
-            for key, values in (t["data"].get("daily") or {}).items():
+            temperature_daily = t["data"].get("daily") or {}
+            if temperature_daily.get("time") != daily.get("time"):
+                return {"ok": False, "error": "invalid CMIP6 temperature fallback: dates do not match"}
+            for key, values in temperature_daily.items():
                 if key != "time":
                     daily[key] = values
     per_model, filled_by_model = {}, {}
     for model in CLIMATE_MODELS:
-        monthly, filled = _model_monthly(daily, model, lat)
+        try:
+            monthly, filled = _model_monthly(daily, model, lat)
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "error": f"invalid CMIP6 daily data: {exc}"}
         if monthly:
             per_model[model] = monthly
             filled_by_model[model] = filled
