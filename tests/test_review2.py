@@ -475,3 +475,27 @@ def test_8_saved_records_keep_their_text_apart_from_escaping():
     record = judge.run_record(t)
     assert record["escalation"]["reasons"] == t["escalation"]["reasons"]  # no tags in them: unchanged
     assert record["escalation"]["handoff"].startswith('<untrusted source="escalation_handoff">')
+
+
+# ---------------------------------------------------------------- #9 the judge sees tool results
+
+def test_9_judge_sees_the_tool_result_that_backs_a_true_claim():
+    """v2 case 4 quoted the Eurostat latest-year price 226.4 EUR/t; the judge called it
+    unverified because the record it got had no tool results."""
+    t = saved("v2", "04")
+    assert "226.4" in " ".join(t["final"]["reasons"] + t["final"]["caveats"])
+    record = judge.run_record(t)
+    prices = next(c for c in record["tool_calls"] if c["name"] == "get_official_crop_prices")
+    assert prices["result"]["prices"]["maize"]["latest_eur_t"] == 226.4
+    assert '"latest_eur_t": 226.4' in judge.judge_prompt(case(4), t)
+    assert "result" in judge.SYSTEM_PROMPT.split("You get the eval case")[1].split("\n")[0]
+
+
+def test_9_tool_results_stay_compact_and_web_text_stays_untrusted():
+    t = saved("v2", "03")
+    record = judge.run_record(t)
+    assert all(len(json.dumps(c["result"])) < 2000 for c in record["tool_calls"])
+    search_result = next(c["result"] for c in record["tool_calls"] if c["name"] == "web_search")
+    assert all(f["url"].startswith('<untrusted source="search_finding_url">') for f in search_result["findings"])
+    calc = next(c["result"] for c in record["tool_calls"] if c["name"] == "calculate_irrigation_roi")
+    assert calc == {"ok": True}  # the calculator's numbers are in record["calculator"], not twice
