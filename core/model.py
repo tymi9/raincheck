@@ -1,0 +1,306 @@
+"""Water balance, yield response and irrigation economics (SPEC section 7).
+
+Pure functions only: no I/O, no network, no model calls. Every number the UI shows
+comes from `simulate()`.
+
+Weather is monthly: `{year: {month: (precip_mm, et0_mm)}}`. Kc and effective rain
+are monthly in the spec, so monthly sums give the same ETc and Peff as daily data
+(plan item 3). Partial months at the start and end of a season are handled by
+`CropParams.kc_month` (already scaled by the share of the month in season) and
+`CropParams.season_frac`.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Mapping, Sequence
+
+SYSTEM_KEYS = ("drip", "hose_reel", "center_pivot")
+SCENARIOS = ("historical", "future", "low_price")
+
+MonthlyWeather = Mapping[int, Mapping[int, tuple[float, float]]]
+
+
+@dataclass(frozen=True)
+class CropParams:
+    key: str
+    ky: float
+    kc_month: Mapping[int, float]     # month -> sum of daily Kc in season / days in month
+    season_frac: Mapping[int, float]  # month -> share of the month inside the season
+    ym: float                         # unstressed yield, t/ha (default; may be calibrated)
+    price: float                      # EUR per t
+
+
+@dataclass(frozen=True)
+class SystemParams:
+    key: str
+    efficiency: float
+    lifetime: int
+    capex_per_ha: float
+    kwh_per_m3: float
+    annual_cost_per_ha: float = 0.0
+    min_field_ha: float = 0.0
+
+
+@dataclass(frozen=True)
+class Economics:
+    fixed_capex: float
+    water_price: float        # EUR per m3
+    electricity_price: float  # EUR per kWh
+    om_rate: float = 0.03
+    discount_rate: float = 0.06
+    low_price_factor: float = 0.8
+    s0: float = 50.0          # soil water available at sowing, mm
+
+
+@dataclass(frozen=True)
+class CalcInputs:
+    ha: float
+    rotation: Sequence[str]
+    crops: Mapping[str, CropParams]
+    systems: Sequence[SystemParams]
+    economics: Economics
+    historical: MonthlyWeather
+    future: MonthlyWeather
+    typical_yields: Mapping[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SeasonBalance:
+    etc: float
+    peff: float
+    eta_rainfed: float
+    i_net: float
+    loss: float
+
+
+# --- water balance and yield response ----------------------------------------
+
+def effective_rain(p_mm: float) -> float:
+    """Monthly USDA-SCS effective rainfall (as in FAO CROPWAT), mm."""
+    p = max(0.0, float(p_mm))
+    if p <= 250.0:
+        return p * (125.0 - 0.2 * p) / 125.0
+    return 125.0 + 0.1 * p
+
+
+def yield_loss(ky: float, eta: float, etc: float) -> float:
+    """FAO-33 relative yield loss, clamped to [0, 1]."""
+    if etc <= 0:
+        return 0.0
+    return min(1.0, max(0.0, ky * (1.0 - eta / etc)))
+
+
+def season_balance(months: Mapping[int, tuple[float, float]], crop: CropParams, s0: float) -> SeasonBalance:
+    """ETc, effective rain, rainfed ETa, net irrigation need and yield loss for one season."""
+    missing = [m for m in crop.kc_month if m not in months]
+    if missing:
+        raise ValueError(f"weather is missing months {missing} for {crop.key}")
+    etc = sum(crop.kc_month[m] * months[m][1] for m in crop.kc_month)
+    peff = sum(crop.season_frac[m] * effective_rain(months[m][0]) for m in crop.season_frac)
+    eta = min(etc, peff + s0)
+    return SeasonBalance(
+        etc=etc,
+        peff=peff,
+        eta_rainfed=eta,
+        i_net=max(0.0, etc - peff - s0),
+        loss=yield_loss(crop.ky, eta, etc),
+    )
+
+
+def calibrate_ym(typical_yield: float, losses: Sequence[float]) -> float:
+    """Unstressed yield that reproduces the farmer's typical (rainfed) yield on average."""
+    mean_relative = sum(1.0 - l for l in losses) / len(losses) if losses else 1.0
+    if mean_relative <= 0:
+        return typical_yield
+    return typical_yield / mean_relative
+
+
+# --- economics ----------------------------------------------------------------
+
+def crf(rate: float, years: int) -> float:
+    """Capital recovery factor: annual payment per EUR of capex over `years`."""
+    if years <= 0:
+        raise ValueError("lifetime must be positive")
+    if rate == 0:
+        return 1.0 / years
+    g = (1.0 + rate) ** years
+    return rate * g / (g - 1.0)
+
+
+def npv(capex: float, annual_benefit: float, rate: float, years: int) -> float:
+    """NPV of a constant annual benefit over the system lifetime."""
+    return -capex + annual_benefit / crf(rate, years)
+
+
+def payback(capex: float, mean_benefit: float) -> float | None:
+    """Simple payback in years; None when the system never pays back."""
+    if mean_benefit <= 0:
+        return None
+    return capex / mean_benefit
+
+
+def verdict_rule(npv_historical: float, npv_future: float) -> str:
+    """SPEC section 7: YES if NPV > 0 in both, MARGINAL if in one, NO if in neither."""
+    positives = (npv_historical > 0) + (npv_future > 0)
+    return {2: "YES", 1: "MARGINAL", 0: "NO"}[positives]
+
+
+def percentile(values: Sequence[float], q: float) -> float:
+    """Linear-interpolated percentile (same as numpy's default), q in [0, 100]."""
+    if not values:
+        raise ValueError("no values")
+    s = sorted(values)
+    pos = (len(s) - 1) * q / 100.0
+    lo, hi = math.floor(pos), math.ceil(pos)
+    return s[lo] + (s[hi] - s[lo]) * (pos - lo)
+
+
+# --- full simulation ----------------------------------------------------------
+
+def crop_for_season(rotation: Sequence[str], index: int) -> str:
+    """SPEC section 7: crop in season y = rotation[y mod len(rotation)] (y counted from 0)."""
+    return rotation[index % len(rotation)]
+
+
+def _round(x: float | None, nd: int = 0):
+    if x is None:
+        return None
+    return int(round(x)) if nd == 0 else round(x, nd)
+
+
+def simulate(inp: CalcInputs) -> dict:
+    """3 systems x 3 scenarios, single crop or rotation. Returns JSON-ready dict.
+
+    `series` holds the year-by-year net benefit for the chart; everything else is
+    the summary the agent and the UI read.
+    """
+    if not inp.rotation:
+        raise ValueError("rotation must name at least one crop")
+    eco = inp.economics
+
+    # Calibrate Ym per crop on the historical weather (as if grown every year).
+    ym: dict[str, float] = {}
+    for c in dict.fromkeys(inp.rotation):
+        crop = inp.crops[c]
+        if c in inp.typical_yields and inp.typical_yields[c]:
+            losses = [season_balance(inp.historical[y], crop, eco.s0).loss for y in sorted(inp.historical)]
+            ym[c] = calibrate_ym(inp.typical_yields[c], losses)
+        else:
+            ym[c] = crop.ym
+
+    weather_for = {"historical": inp.historical, "future": inp.future, "low_price": inp.historical}
+    price_factor = {"historical": 1.0, "future": 1.0, "low_price": eco.low_price_factor}
+
+    # Season balances depend on weather and crop, not on the system: compute once.
+    seasons: dict[str, list[tuple[int, str, SeasonBalance]]] = {}
+    for scen, weather in weather_for.items():
+        rows = []
+        for i, year in enumerate(sorted(weather)):
+            c = crop_for_season(inp.rotation, i)
+            rows.append((year, c, season_balance(weather[year], inp.crops[c], eco.s0)))
+        seasons[scen] = rows
+
+    systems_out: dict[str, dict] = {}
+    series: dict[str, dict[str, list[dict]]] = {s: {} for s in SCENARIOS}
+    for sysp in inp.systems:
+        capex = eco.fixed_capex + sysp.capex_per_ha * inp.ha
+        capital_charge = capex * crf(eco.discount_rate, sysp.lifetime)
+        scen_out = {}
+        for scen in SCENARIOS:
+            benefits, waters, gains, rainfed = [], [], [], []
+            per_crop: dict[str, list[float]] = {}
+            per_crop_gain: dict[str, list[float]] = {}
+            yearly = []
+            for year, c, b in seasons[scen]:
+                crop = inp.crops[c]
+                y_rainfed = ym[c] * (1.0 - b.loss)
+                gain = ym[c] - y_rainfed
+                water_m3 = b.i_net / sysp.efficiency * 10.0 * inp.ha
+                benefit = (
+                    gain * inp.ha * crop.price * price_factor[scen]
+                    - water_m3 * eco.water_price
+                    - water_m3 * sysp.kwh_per_m3 * eco.electricity_price
+                    - eco.om_rate * capex
+                    - sysp.annual_cost_per_ha * inp.ha
+                )
+                benefits.append(benefit)
+                waters.append(water_m3)
+                gains.append(gain)
+                rainfed.append(y_rainfed)
+                per_crop.setdefault(c, []).append(benefit)
+                per_crop_gain.setdefault(c, []).append(gain)
+                yearly.append({"year": year, "crop": c, "net_benefit_eur": _round(benefit)})
+            series[scen][sysp.key] = yearly
+
+            mean_benefit = sum(benefits) / len(benefits)
+            total = sum(benefits)
+            npv_value = npv(capex, mean_benefit, eco.discount_rate, sysp.lifetime)
+            mean_rainfed = sum(rainfed) / len(rainfed)
+            pb = payback(capex, mean_benefit)
+            scen_out[scen] = {
+                "n_seasons": len(benefits),
+                "first_year": seasons[scen][0][0],
+                "last_year": seasons[scen][-1][0],
+                "mean_net_benefit_eur": _round(mean_benefit),
+                "wet_year_p10_eur": _round(percentile(benefits, 10)),
+                "dry_year_p90_eur": _round(percentile(benefits, 90)),
+                "share_years_pays": _round(sum(x >= capital_charge for x in benefits) / len(benefits), 2),
+                "payback_years": _round(pb, 1),
+                "npv_eur": _round(npv_value),
+                "annualised_npv_eur": _round(npv_value * crf(eco.discount_rate, sysp.lifetime)),
+                "water_m3_mean": _round(sum(waters) / len(waters)),
+                "water_m3_dry_year": _round(percentile(waters, 90)),
+                "yield_gain_t_ha_mean": _round(sum(gains) / len(gains), 2),
+                "yield_gain_pct_mean": _round(100.0 * (sum(gains) / len(gains)) / mean_rainfed, 1) if mean_rainfed > 0 else None,
+                "per_crop": {
+                    c: {
+                        "n_seasons": len(v),
+                        "mean_net_benefit_eur": _round(sum(v) / len(v)),
+                        "share_of_total_benefit": _round(sum(v) / total, 2) if total > 0 else None,
+                        "yield_gain_t_ha_mean": _round(sum(per_crop_gain[c]) / len(per_crop_gain[c]), 2),
+                    }
+                    for c, v in per_crop.items()
+                },
+            }
+        suitable = inp.ha >= sysp.min_field_ha
+        systems_out[sysp.key] = {
+            "capex_eur": _round(capex),
+            "annual_capital_charge_eur": _round(capital_charge),
+            "lifetime_years": sysp.lifetime,
+            "efficiency": sysp.efficiency,
+            "suitable_for_field": suitable,
+            "suitability_note": None if suitable else f"needs at least {sysp.min_field_ha:g} ha",
+            "scenarios": scen_out,
+            "rule_verdict": verdict_rule(scen_out["historical"]["npv_eur"], scen_out["future"]["npv_eur"]),
+        }
+
+    ranked = sorted(
+        (k for k, v in systems_out.items() if v["suitable_for_field"]),
+        key=lambda k: systems_out[k]["scenarios"]["historical"]["annualised_npv_eur"],
+        reverse=True,
+    )
+    return {
+        "inputs": {
+            "ha": inp.ha,
+            "rotation": list(inp.rotation),
+            "s0_mm": eco.s0,
+            "discount_rate": eco.discount_rate,
+            "om_rate": eco.om_rate,
+            "low_price_factor": eco.low_price_factor,
+            "fixed_capex_eur": _round(eco.fixed_capex),
+            "water_price_eur_m3": eco.water_price,
+            "electricity_price_eur_kwh": eco.electricity_price,
+            "crop_prices_eur_t": {c: inp.crops[c].price for c in dict.fromkeys(inp.rotation)},
+        },
+        "ym_t_ha": {c: _round(v, 2) for c, v in ym.items()},
+        "ym_calibrated": {c: bool(inp.typical_yields.get(c)) for c in ym},
+        "systems": systems_out,
+        "best_system_by_annualised_npv": ranked[0] if ranked else None,
+        "series": series,
+    }
+
+
+def summary_for_agent(result: dict) -> dict:
+    """The calculator result without the year-by-year series (saves tokens)."""
+    return {k: v for k, v in result.items() if k != "series"}

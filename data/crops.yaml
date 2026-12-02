@@ -1,0 +1,61 @@
+# Crop parameters for the water balance and yield response (SPEC sections 4 and 7).
+# Monthly Kc is derived in code (core/crops.py) from the FAO-56 stage lengths and
+# Kc ini / mid / end below: daily piecewise-linear curve, averaged per calendar month.
+#
+# status: sourced = taken from the cited source; verify = sourced but needs a second check;
+#         research = placeholder until Block 2 column D fills it with a source.
+
+sources:
+  fao56_t11: "FAO-56 (Allen et al. 1998), Table 11, lengths of crop development stages. https://www.fao.org/4/x0490e/x0490e0b.htm"
+  fao56_t12: "FAO-56 (Allen et al. 1998), Table 12, single crop coefficients. https://www.fao.org/4/x0490e/x0490e0b.htm"
+  fao33: "FAO-33 (Doorenbos & Kassam 1979) seasonal ky, as reproduced in FAO Irrigation and Drainage Paper 66. https://www.fao.org/4/i2800e/i2800e02.pdf"
+  fao_sugarbeet: "FAO Land & Water, crop information: sugarbeet (ky 1.1 root yield, 1.0 sugar yield). https://www.fao.org/land-water/databases-and-software/crop-information/sugarbeet"
+
+crops:
+  maize:
+    label: "Maize (grain)"
+    ky: {value: 1.25, source: fao33, status: sourced}
+    kc:
+      ini: {value: 0.30, source: fao56_t12, status: verify, note: "Cereals group Kc ini; the per-crop cell is an image in the online table"}
+      mid: {value: 1.20, source: fao56_t12, status: sourced}
+      end: {value: 0.60, source: fao56_t12, status: sourced, note: "0.60 = harvest at high grain moisture (usual with grain drying in PL); 0.35 if field-dried"}
+    seasons:
+      PL: {planting: "05-01", stages: [30, 40, 50, 30], source: fao56_t11, note: "Row 'April, Spain (spr, sum.); Calif.' shifted to a 1 May sowing; season May-Sep"}
+      ES: {planting: "04-15", stages: [30, 40, 50, 30], source: fao56_t11, note: "Row 'April, Spain (spr, sum.); Calif.'; season Apr-Sep"}
+    default_ym_t_ha:   # unstressed (fully irrigated) yield used when the farmer gives none
+      PL: {value: 10.0, source: research, status: research}
+      ES: {value: 12.0, source: research, status: research}
+    plausible_yield_t_ha: [2.0, 18.0]
+    price_unit_note: "Eurostat apri_ap_crpouta code 01500000 is EUR per 100 kg"
+
+  potato:
+    label: "Potato (main crop)"
+    ky: {value: 1.10, source: fao33, status: sourced}
+    kc:
+      ini: {value: 0.50, source: fao56_t12, status: verify, note: "Roots and tubers group Kc ini; the per-crop cell is an image in the online table"}
+      mid: {value: 1.15, source: fao56_t12, status: sourced}
+      end: {value: 0.75, source: fao56_t12, status: sourced, note: "about 0.40 for long-season potatoes with vine kill"}
+    seasons:
+      PL: {planting: "04-20", stages: [30, 35, 50, 30], source: fao56_t11, note: "Row 'April, Europe'; season Apr-Sep"}
+      ES: {planting: "02-20", stages: [30, 35, 50, 30], source: fao56_t11, note: "Row 'April, Europe' shifted to a February planting (early potatoes); season Feb-Jul"}
+    default_ym_t_ha:
+      PL: {value: 40.0, source: research, status: research}
+      ES: {value: 40.0, source: research, status: research}
+    plausible_yield_t_ha: [10.0, 70.0]
+    price_unit_note: "Eurostat apri_ap_crpouta code 05120000 is EUR per 100 kg"
+
+  sugar_beet:
+    label: "Sugar beet"
+    ky: {value: 1.00, source: fao33, status: sourced, note: "FAO-33 seasonal ky 1.0; FAO crop page gives 1.1 for root yield (fao_sugarbeet). Eval lever."}
+    kc:
+      ini: {value: 0.35, source: fao56_t12, status: sourced}
+      mid: {value: 1.20, source: fao56_t12, status: sourced}
+      end: {value: 0.70, source: fao56_t12, status: sourced, note: "for no irrigation in the last month; up to 1.0 with irrigation or rain"}
+    seasons:
+      PL: {planting: "04-10", stages: [50, 40, 50, 40], source: fao56_t11, note: "Row 'April, Idaho, USA' (continental); season Apr-Oct"}
+      ES: {planting: "03-20", stages: [30, 45, 90, 15], source: fao56_t11, note: "Row 'March, Calif., USA'; northern Spain spring sowing, season Mar-Sep"}
+    default_ym_t_ha:
+      PL: {value: 75.0, source: research, status: research}
+      ES: {value: 90.0, source: research, status: research}
+    plausible_yield_t_ha: [30.0, 130.0]
+    price_unit_note: "Eurostat apri_ap_crpouta code 02400000 is EUR per 1000 kg"

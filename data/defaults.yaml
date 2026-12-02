@@ -1,0 +1,78 @@
+# Economic and system defaults (SPEC sections 6 and 7). Every value has a source.
+# status: sourced | verify (sourced, needs a second check) | research (placeholder:
+# Block 2 column D replaces it). At runtime a price whose status is still `research`
+# is labelled `default_unverified`, which triggers escalation (SPEC section 8, layer 4).
+
+crop_prices_eur_t:
+  PL:
+    maize:      {value: 154.5, source: "Eurostat apri_ap_crpouta, PL, 2024, code 01500000 (15.45 EUR/100 kg)", status: sourced}
+    potato:     {value: 276.3, source: "Eurostat apri_ap_crpouta, PL, 2024, code 05120000 (27.63 EUR/100 kg)", status: sourced}
+    sugar_beet: {value: 40.97, source: "Eurostat apri_ap_crpouta, PL, 2024, code 02400000", status: sourced}
+  ES:
+    maize:      {value: 220.0, source: research, status: research}
+    potato:     {value: 250.0, source: research, status: research}
+    sugar_beet: {value: 45.0,  source: research, status: research}
+
+electricity_eur_kwh:   # non-household, excl. VAT; live value from Eurostat nrg_pc_205 replaces this
+  PL: {value: 0.17, source: research, status: research}
+  ES: {value: 0.14, source: research, status: research}
+
+water_price_eur_m3:    # by water source; pumping energy is costed separately
+  PL:
+    well:         {value: 0.02, source: research, status: research}
+    canal_river:  {value: 0.02, source: research, status: research}
+    municipal:    {value: 1.50, source: research, status: research}
+  ES:
+    well:         {value: 0.02, source: research, status: research}
+    canal_river:  {value: 0.08, source: research, status: research}
+    municipal:    {value: 1.50, source: research, status: research}
+
+systems:
+  drip:
+    label: "Drip"
+    efficiency:         {value: 0.90, source: "SPEC section 7 (VERIFY)", status: verify}
+    lifetime_years:     {value: 12,   source: "SPEC section 7 (VERIFY)", status: verify}
+    kwh_per_m3:         {value: 0.25, source: "plan item 5 (VERIFY): low operating pressure", status: verify}
+    annual_cost_eur_ha: {value: 300,  source: research, status: research, note: "drip tape replacement for row crops"}
+    min_field_ha:       {value: 0.1,  source: "plan item 5", status: verify}
+    capex_eur_ha:
+      PL: {value: 3000, source: research, status: research}
+      ES: {value: 2500, source: research, status: research}
+  hose_reel:
+    label: "Hose-reel sprinkler"
+    efficiency:         {value: 0.75, source: "SPEC section 7 (VERIFY)", status: verify}
+    lifetime_years:     {value: 15,   source: "SPEC section 7 (VERIFY)", status: verify}
+    kwh_per_m3:         {value: 0.55, source: "plan item 5 (VERIFY): high gun pressure", status: verify}
+    annual_cost_eur_ha: {value: 0,    source: "no consumables beyond O&M", status: verify}
+    min_field_ha:       {value: 1.0,  source: "plan item 5", status: verify}
+    capex_eur_ha:
+      PL: {value: 1500, source: research, status: research}
+      ES: {value: 1500, source: research, status: research}
+  center_pivot:
+    label: "Center pivot"
+    efficiency:         {value: 0.85, source: "SPEC section 7 (VERIFY)", status: verify}
+    lifetime_years:     {value: 25,   source: "SPEC section 7 (VERIFY)", status: verify}
+    kwh_per_m3:         {value: 0.35, source: "plan item 5 (VERIFY)", status: verify}
+    annual_cost_eur_ha: {value: 0,    source: "no consumables beyond O&M", status: verify}
+    min_field_ha:       {value: 10.0, source: "plan item 5: pivots need large, regular fields", status: verify}
+    capex_eur_ha:
+      PL: {value: 2000, source: research, status: research}
+      ES: {value: 1800, source: research, status: research}
+
+fixed_capex_eur:       # pump, filters, control head, connection to the water source
+  value: 15000
+  source: research
+  status: research
+
+economics:
+  om_rate:          {value: 0.03, source: "SPEC section 7", status: sourced}
+  discount_rate:    {value: 0.06, source: "SPEC section 7", status: sourced}
+  low_price_factor: {value: 0.80, source: "SPEC section 7 (low_price scenario: prices minus 20%)", status: sourced}
+  s0_mm:            {value: 50,   source: "SPEC section 7 default (SoilGrids cut)", status: sourced}
+
+guardrails:
+  price_band:        [0.3, 3.0]   # SPEC section 8 layer 2: outside 0.3x-3x of the default is "unusual"
+  escalate_capex_eur: 100000      # SPEC section 8 layer 4
+  escalate_field_ha:  500         # SPEC section 8 layer 4
+  field_ha_range:    [0.1, 10000] # SPEC section 8 layer 1
+  notes_max_chars:   500          # SPEC section 8 layer 1

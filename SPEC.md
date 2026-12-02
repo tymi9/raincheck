@@ -129,6 +129,13 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 
 **Verdict rule** (checked in code, chosen by the agent): YES needs NPV > 0 in `historical` and `future`; MARGINAL if NPV > 0 in only one of them; NO if NPV <= 0 in both.
 
+**Changes built 2026-12-02** (plan items 3, 5, 6; see `docs/agent-log.md`):
+- Weather is stored as monthly P and ET0 sums per year. Kc and Peff are monthly, so this gives the same ETc and Peff as daily data. Monthly Kc is derived from FAO-56 Table 11 stage lengths and Table 12 Kc ini / mid / end (daily piecewise-linear curve averaged per month, partial months scaled by days in season); planting dates and the Table 11 row used per crop and country are in `data/crops.yaml`. Peff in a partial month is scaled by the share of the month in season.
+- Sugar beet Ky checked against FAO-33: 1.0 (FAO's crop page gives 1.1 for root yield; kept as an eval lever).
+- Pumping energy is per system (`kwh_per_m3` in `data/defaults.yaml`), and systems can carry an annual cost per ha (drip tape): `benefit_y` also subtracts `annual_cost_per_ha * ha`.
+- "Share of years where irrigation pays" = share of seasons with `benefit_y >= capex * CRF(discount rate, lifetime)`. Outputs also include `annualised_npv` (NPV x CRF) to compare systems with different lifetimes, and a `suitable_for_field` flag from `min_field_ha` (center pivot needs at least 10 ha).
+- NPV uses the mean annual benefit over the scenario's seasons as a constant annuity over the system lifetime.
+
 ### Other defaults (in `data/defaults.yaml`, each with a source column)
 
 | Parameter | Drip | Hose-reel sprinkler | Center pivot |

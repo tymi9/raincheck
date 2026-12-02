@@ -37,10 +37,10 @@ Working rules: Python venv in `.venv`; `.env` is never read or printed (loaded o
 
 ### Block 2: Foundations
 A. Core maths
-- [ ] `data/crops.yaml`: monthly Kc per crop/country (FAO-56 Tables 11–12), Ky (FAO-33; verify sugar beet), seasons, default Ym, yield plausibility band, `source` per row. `core/crops.py`: `load_crops()`, `season_months(crop, country)`, `kc(crop, country, month)`
-- [ ] `data/defaults.yaml`: prices, efficiencies, lifetimes, capex/ha PL/ES, fixed capex, kWh/m³, water price, O&M, discount rate, each with `source` and `status`
-- [ ] `core/model.py` (pure): `effective_rain()`, `season_balance()`, `yield_loss()`, `calibrate_ym()`, `annual_benefits()`, `crf()`, `npv()`, `payback()`, `simulate(CalcInputs) -> CalcResult` (3 systems × 3 scenarios, rotation, per-crop share), `verdict_rule(npv_hist, npv_future)`
-- [ ] `tests/test_model.py` `(cx)`: Peff both branches + continuity at 250 mm; ETc hand calc; loss clamp; I_net = 0 in a wet season; rotation year→crop; calibration; NPV vs hand annuity; payback = ∞ when benefit ≤ 0; verdict truth table; low_price = 0.8×; drier → bigger benefit; crop shares sum to 1
+- [x] `data/crops.yaml`: monthly Kc per crop/country (FAO-56 Tables 11–12), Ky (FAO-33; verify sugar beet), seasons, default Ym, yield plausibility band, `source` per row. `core/crops.py`: `load_crops()`, `season_months(crop, country)`, `kc(crop, country, month)` *(structure, Kc, Ky, seasons sourced; default Ym values marked `research` are filled in column D)*
+- [x] `data/defaults.yaml`: prices, efficiencies, lifetimes, capex/ha PL/ES, fixed capex, kWh/m³, water price, O&M, discount rate, each with `source` and `status` *(structure + SPEC values; `research` placeholders filled in column D)*
+- [x] `core/model.py` (pure): `effective_rain()`, `season_balance()`, `yield_loss()`, `calibrate_ym()`, `annual_benefits()`, `crf()`, `npv()`, `payback()`, `simulate(CalcInputs) -> CalcResult` (3 systems × 3 scenarios, rotation, per-crop share), `verdict_rule(npv_hist, npv_future)`
+- [x] `tests/test_model.py` `(cx)`: Peff both branches + continuity at 250 mm; ETc hand calc; loss clamp; I_net = 0 in a wet season; rotation year→crop; calibration; NPV vs hand annuity; payback = ∞ when benefit ≤ 0; verdict truth table; low_price = 0.8×; drier → bigger benefit; crop shares sum to 1 *(+ `tests/test_crops.py`)*
 
 B. Data clients `(cx)`
 - [ ] `core/http.py`: `fetch_json(url, params)` with 10 s timeout, 1 retry, gzip disk cache in `data/cache/` (gitignored), `{"ok": False, "error"}` on failure, fault injection hook
