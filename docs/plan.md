@@ -85,11 +85,18 @@ Agent
 - *Status 2026-12-02*: offline parts done. `pytest` 378 passed; `python -m evals.run_evals --dry-run` passes the checks of all 16 cases on the scripted client. Paid checks done the same day (case 1 passes end to end with the approval pause). Deviations from the plan text are logged in `docs/agent-log.md` (Block 3 entry).
 
 ### Block 4: UI + deploy
-- [ ] `app.py`: form + `streamlit-folium` pin, live step log, approval `st.data_editor` with sources and "unusual" flags, results (verdict card, metrics, 30-year plotly chart, scenario table, per-crop shares, sources, caveats), escalation card + handoff download, sidebar spend/cap, passcode gate, Open-Meteo/Eurostat attribution; charts in `ui/charts.py`
-- [ ] Local click-through with the Playwright MCP + screenshots (paid run: ask first)
-- [ ] Deploy prep (`.streamlit/config.toml`, secrets template); **you** connect the repo on Streamlit Community Cloud and add secrets
-- [ ] `.claude/skills/run-evals/SKILL.md` (thin wrapper; logic stays in the script)
-- [ ] **Eval v1** (16 cases, Haiku agent + Sonnet judge, ~$0.6, after go-ahead); `evals/ITERATIONS.md` row
+Detailed plan approved by the user on 2026-12-02 (plan mode; reviewed against the code by a Plan agent first). Built and tested offline; paid and deploy steps wait for the go-ahead.
+- [ ] `agent/loop.py`: optional `on_step` callback on `start_run` / `resume_after_approval` / `resume_with_reply` (per call, not stored; callback errors swallowed). `core/budget.py`: `setting(name)` (env after `load_dotenv(RAINCHECK_ENV_FILE or .env)`, then Streamlit secrets) and `load_settings()`; `tests/fakes.py` shared fakes; conftest isolates the env file
+- [ ] `ui/view.py` (pure): step labels for all tools, approval table and `edits_from_table`, headline metrics from calculator JSON, scenario and per-crop tables, sources (links only for URLs seen in data), `md_escape` for agent/farmer/web text, unchecked-number labels for agent questions and escalation notes. `ui/access.py`: passcode fails closed, one live run at a time, 3 live runs per session. `ui/runtime.py`: client/services factories
+- [ ] `ui/charts.py`: yearly net benefit bars by crop with the annual capital charge line; caption for the future scenario
+- [ ] `ui/demo_runs.py` + `data/demo_runs/`: replays of v2 cases 1, 2, 7, 16 with the year-by-year series recomputed offline from the cache; written only if the recomputed calculator equals the saved one
+- [ ] `app.py`: Replay / Live modes, passcode, form (map pin or place name, rotation, water, yields, notes; or just a question), live step log in `st.status`, approval `st.data_editor`, question / ambiguous place / yield confirm screens, result (verdict card, metrics, chart, scenario table, per-crop, sources, caveats), escalation card + handoff download, error screens, sidebar spend/cap, attribution; widgets disabled while a run is busy
+- [ ] Tests: `test_ui_view`, `test_ui_charts`, `test_demo_runs`, `test_access`, `test_app` (Streamlit AppTest, scripted client, no API, no network), `on_step` in `test_loop`
+- [ ] Deploy prep (`.streamlit/config.toml`, `.streamlit/secrets.toml.example`, gitignore, `.env.example` passcode line); **you** add the passcode to `.env` and connect the repo on Streamlit Community Cloud
+- [ ] Local click-through in Replay mode with the Playwright MCP + screenshots (free)
+- [ ] Live click-through of cases 1 and 2 (paid ~$0.02–0.05: ask first)
+- [ ] `.claude/skills/run-evals/SKILL.md` (thin wrapper; logic stays in the script, which adds judge means and failure categories to its summary)
+- [x] **Eval v1** (16 cases, Haiku agent + Sonnet judge, after go-ahead); `evals/ITERATIONS.md` row (done in Block 3, then v2 and v1-rejudged)
 - Done when: deployed link runs cases 1 and 2, tests green, v1 results saved.
 
 ## Day 2 (branch `day2`)
