@@ -127,3 +127,17 @@ def test_live_mode_fails_closed_and_checks_the_passcode(monkeypatch):
     assert access.live_configured()
     assert access.passcode_ok("correct horse") and not access.passcode_ok("wrong") and not access.passcode_ok("")
     assert access.live_runs_left(0) == access.LIVE_RUNS_PER_SESSION and access.live_runs_left(9) == 0
+
+
+def test_save_run_is_off_by_default_and_writes_trace_and_series(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from ui import runtime
+    state = SimpleNamespace(trace=T1, ctx=SimpleNamespace(calc_full={"series": {"historical": {}}}))
+    assert runtime.save_run(state, "r1") is None  # conftest: RAINCHECK_SAVE_RUNS empty
+    monkeypatch.setenv("RAINCHECK_SAVE_RUNS", str(tmp_path))
+    path = runtime.save_run(state, "r1")
+    saved = json.loads(path.read_text())
+    assert path.name == "live_r1.json" and saved["trace"]["calculator"] == T1["calculator"]
+    assert saved["series"] == {"historical": {}}
+    assert runtime.save_run(None, "r2") is None

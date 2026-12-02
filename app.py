@@ -13,6 +13,8 @@ cannot start a second run that spends again.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import pandas as pd
 import streamlit as st
 
@@ -25,7 +27,7 @@ budget.load_settings()
 
 SS = st.session_state
 for key, value in {"mode": "Replay a saved run", "run": None, "pending": None, "busy": False, "live_runs": 0,
-                   "unlocked": False, "flash": None, "flash_error": None}.items():
+                   "unlocked": False, "flash": None, "flash_error": None, "run_id": None}.items():
     SS.setdefault(key, value)
 
 CROP_KEYS = ("maize", "potato", "sugar_beet")
@@ -155,6 +157,7 @@ def run_pending() -> None:
     try:
         if action["action"] == "start":
             SS.live_runs += 1
+            SS.run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             client = runtime.make_client()
             SS.run = loop.start_run(action["form"], client=client, services=runtime.make_services(client),
                                     on_step=on_step)
@@ -165,6 +168,7 @@ def run_pending() -> None:
                                                 on_step=on_step)
         elif action["action"] == "reply":
             SS.run = loop.resume_with_reply(SS.run, action["text"], confirm_yields=action["confirm"], on_step=on_step)
+        runtime.save_run(SS.run, SS.run_id or "unknown")
     except ValueError as e:  # a bad edit at the approval gate: the run is unchanged, the table stays
         SS.flash_error = str(e)
     except Exception as e:  # missing key, network, anything else: shown, never silent

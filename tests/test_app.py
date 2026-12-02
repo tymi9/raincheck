@@ -64,8 +64,9 @@ def test_wrong_passcode_keeps_live_mode_locked(monkeypatch):
     assert at.session_state.unlocked is False and "Wrong passcode" in texts(at.error)
 
 
-def test_live_flow_form_approval_edit_and_result(monkeypatch):
+def test_live_flow_form_approval_edit_and_result(monkeypatch, tmp_path):
     monkeypatch.setenv("RAINCHECK_DEMO_PASSCODE", "pw")
+    monkeypatch.setenv("RAINCHECK_SAVE_RUNS", str(tmp_path / "runs"))
     monkeypatch.setattr("ui.runtime.make_client", lambda: ScriptedClient())
     monkeypatch.setattr("ui.runtime.make_services", lambda client: make_services())
     at = app()
@@ -92,6 +93,9 @@ def test_live_flow_form_approval_edit_and_result(monkeypatch):
     assert state.trace["approval"]["final"][0]["status"] == "farmer_provided"
     assert state.trace["final"]["verdict"] in texts(at.success) + texts(at.warning) + texts(at.error)
     assert at.session_state.live_runs == 1 and at.session_state.busy is False
+    saved = json.loads((tmp_path / "runs" / f"live_{at.session_state.run_id}.json").read_text())
+    assert saved["trace"]["calculator"] == json.loads(json.dumps(state.trace["calculator"], default=str))
+    assert set(saved["series"]) == {"historical", "future", "low_price"}
 
 
 def test_ambiguous_place_offers_candidate_buttons(monkeypatch):
