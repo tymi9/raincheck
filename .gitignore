@@ -1,5 +1,6 @@
 # secrets and local state
 .env
+.streamlit/secrets.toml
 usage_log.csv
 .claude/state/
 .claude/settings.local.json

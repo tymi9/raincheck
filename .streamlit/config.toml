@@ -1,0 +1,11 @@
+# RainCheck Streamlit settings (safe to commit: no secrets here; secrets go in
+# .streamlit/secrets.toml locally or in the Streamlit Community Cloud secrets box).
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+
+[theme]
+base = "light"
+primaryColor = "#257de0"
