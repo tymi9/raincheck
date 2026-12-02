@@ -370,3 +370,47 @@ def test_5_saved_v2_runs_pass_every_current_always_on_check(name, trace):
     if name == "v2/14_eurostat_timeout":  # cited the Eurostat table before default rows carried its URL (#1)
         failed = [r for r in failed if r["check"] != "final_sources_known"]
     assert failed == [], failed
+
+
+# ---------------------------------------------------------------- #6 NO with no recommended system
+
+class ChangeFinal(ScriptedClient):
+    """The probe's client: the careful scripted agent with only its final call changed."""
+
+    def __init__(self, change):
+        super().__init__()
+        self.change = change
+
+    def create(self, **kw):
+        r, c = super().create(**kw)
+        for b in r.content:
+            if getattr(b, "name", None) == "submit_final_answer":
+                b.input = self.change(copy.deepcopy(b.input))
+        return r, c
+
+
+def test_6_no_without_a_system_must_match_the_best_systems_rule():
+    """Probe `no_without_system`: NO with a null system finished `done` while all three were YES."""
+    no = ChangeFinal(lambda f: {**f, "verdict": "NO", "recommended_system": None,
+                                "reasons": ["No irrigation system is profitable."], "caveats": []})
+    s = loop.auto_approve(loop.start_run(POZNAN, client=no, services=make_services()))
+    rules = {k: v["rule_verdict"] for k, v in s.trace["calculator"]["systems"].items()}
+    assert set(rules.values()) == {"YES"}
+    assert s.status == "escalated" and s.trace["final"] is None
+    assert all("rule_verdict" in p for r in s.trace["rejected_answers"] for p in r["problems"][:1])
+
+
+@pytest.mark.parametrize("best_rule,verdict,ok", [
+    ("NO", "NO", True), ("YES", "NO", False), ("MARGINAL", "NO", False), ("MARGINAL", "MARGINAL", False)])
+def test_6_null_system_rule(best_rule, verdict, ok):
+    calc = {"best_system_by_annualised_npv": "drip",
+            "systems": {"drip": {"rule_verdict": best_rule, "suitable_for_field": True}}}
+    answer = {"verdict": verdict, "recommended_system": None, "reasons": ["Plain words."], "caveats": [], "sources": []}
+    _, problems = guardrails.check_consistency(answer, calc, [calc])
+    assert (problems == []) is ok, problems
+
+
+def test_6_no_with_no_suitable_system_is_accepted():
+    calc = {"best_system_by_annualised_npv": None, "systems": {"drip": {"rule_verdict": "NO"}}}
+    answer = {"verdict": "NO", "recommended_system": None, "reasons": ["Plain words."], "caveats": [], "sources": []}
+    assert guardrails.check_consistency(answer, calc, [calc])[1] == []

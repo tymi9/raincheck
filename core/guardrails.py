@@ -619,10 +619,10 @@ def check_consistency(final: Any, calculator: dict | None, sources: list[Any]) -
         elif answer["verdict"] != info.get("rule_verdict"):
             problems.append(f"verdict {answer['verdict']} does not match the rule_verdict of {rec} "
                             f"({info.get('rule_verdict')})")
-    else:
+    else:  # no system named: the verdict is the best system's rule (review 2 #6: NO is not exempt)
         best = calculator.get("best_system_by_annualised_npv")
         rule = (systems.get(best) or {}).get("rule_verdict") if best else "NO"
-        if answer["verdict"] != "NO" and answer["verdict"] != rule:
+        if answer["verdict"] != rule:
             problems.append(f"verdict {answer['verdict']} with no recommended system; the best system {best} "
                             f"has rule_verdict {rule}")
         elif answer["verdict"] != "NO":
