@@ -29,6 +29,16 @@ Review #8 (2026-12-02) made the match signed and field-aware:
   more invented numbers ground by coincidence. Escalation thresholds (keys with
   `trigger` or `threshold`) may be quoted in any context.
 
+Eval v3 false rejections (2026-12-02):
+- A payback claim or a number of years is never made negative by a sign word: those
+  values are never negative ("would lose money, and it would take about 839 years to
+  pay back").
+- A metric word or payback phrase belongs to its own clause: a comma that opens a new
+  one (", and", ", the", ", its" ...) ends its reach ("the equipment prices per
+  hectare, the 30,000 EUR fixed cost" is not a price). Sign words still reach across
+  it ("would lose money, and its NPV is 110,687 EUR").
+- Code-made approval ids (A1-899fdbad5c) are not numbers.
+
 Review 2 #3 (2026-12-02):
 - The percent form (0.87 -> 87) exists only for share-like fields (share, rate,
   factor, drop, coverage, efficiency) and only for a claim with "%" or "percent": a
@@ -108,13 +118,23 @@ def _parse(num: str) -> float:
     return float(s.replace(",", "."))
 
 
-def _last_in_clause(pattern: re.Pattern, before: str) -> re.Match | None:
+_APPROVAL_ID = re.compile(r"\bA\d+-[0-9a-f]{10}\b")  # agent.tools._request_approval ids, e.g. A1-899fdbad5c
+_YEARS_AFTER = re.compile(r"[- ]?(?:years?|yrs?)\b", re.I)  # "839 years", "15-year": never negative
+_CLAUSE_BREAK = re.compile(r",\s*(?:and|but|so|while|whereas|which|the|a|an|its|their|this|that|these|those)\b",
+                           re.I)
+
+
+def _last_in_clause(pattern: re.Pattern, before: str, *, clause: bool = False) -> re.Match | None:
     """The last match of `pattern` in `before` with no other number or sentence end
-    between it and the claim ("pays back in 2 years", not "Payback is 3.2 years. NPV 1.3M")."""
+    between it and the claim ("pays back in 2 years", not "Payback is 3.2 years. NPV 1.3M").
+    `clause`: a comma opening a new clause also ends its reach (eval v3)."""
     last = None
     for last in pattern.finditer(before):
         pass
-    if last is None or re.search(r"\d|[.;!?](\s|$)", before[last.end():]):
+    if last is None:
+        return None
+    rest = before[last.end():]
+    if re.search(r"\d|[.;!?](\s|$)", rest) or (clause and _CLAUSE_BREAK.search(rest)):
         return None
     return last
 
@@ -122,7 +142,7 @@ def _last_in_clause(pattern: re.Pattern, before: str) -> re.Match | None:
 def _metric_fields(before: str) -> tuple[str, ...] | None:
     best, fields = -1, None
     for pattern, names in _METRIC_WORDS:
-        m = _last_in_clause(pattern, before)
+        m = _last_in_clause(pattern, before, clause=True)
         if m and m.start() > best:
             best, fields = m.start(), names
     return fields
@@ -134,7 +154,7 @@ def extract_numbers(text: str) -> list[dict]:
     `payback`: follows a payback/ROI phrase, so it must match a payback value.
     `fields`: source-field fragments the claim must match (None: any field)."""
     out = []
-    text = text or ""
+    text = _APPROVAL_ID.sub(lambda m: " " * len(m.group()), text or "")  # same length: offsets hold
     for m in _NUMBER.finditer(text):
         value = _parse(m.group("num"))
         mult = (m.group("mult") or "").lower()
@@ -144,9 +164,10 @@ def extract_numbers(text: str) -> list[dict]:
         if unit.startswith("per"):
             unit = "%"
         before = text[max(0, m.start() - 40):m.start()]
-        if m.group("sign1") or m.group("sign2") or _last_in_clause(_NEGATIVE, before):
+        payback = _last_in_clause(_PAYBACK, before, clause=True) is not None and unit != "%"
+        years = _YEARS_AFTER.match(text, m.end()) is not None
+        if m.group("sign1") or m.group("sign2") or (not (payback or years) and _last_in_clause(_NEGATIVE, before)):
             value = -value
-        payback = _last_in_clause(_PAYBACK, before) is not None and unit != "%"
         money = bool(m.group("cur")) or unit in ("eur", "€") or before.rstrip().endswith(("€", "EUR"))
         strict = bool(money or mult or unit in _STRICT_UNITS or payback)
         fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before))

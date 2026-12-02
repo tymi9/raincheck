@@ -216,3 +216,74 @@ def test_new_expect_checks_pass_and_fail():
     assert not ok["approval_revisions_min"]({"approval_history": []}, 1)["passed"]
     assert ok["escalation_reason_contains"](trace, ["600 ha", "500 HA"])["passed"]
     assert not ok["escalation_reason_contains"]({"escalation": {"reasons": []}}, ["500 ha"])["passed"]
+
+
+# ---------------------------------------------------------------- v3 failures (evals/results/v3)
+
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from core import guardrails  # noqa: E402
+
+V3 = Path(__file__).resolve().parent.parent / "evals" / "results" / "v3"
+
+
+def v3_trace(prefix: str) -> dict:
+    return json.loads(next(V3.glob(f"{prefix}_*.json")).read_text())["trace"]
+
+
+@pytest.mark.parametrize("prefix", ["03", "16"])
+def test_v3_answers_refused_for_true_numbers_now_pass(prefix):
+    """Cases 3 and 16 escalated after two refused answers whose numbers were all true."""
+    trace = v3_trace(prefix)
+    sources = guardrails.grounding_sources(trace)
+    assert len(trace["rejected_answers"]) == 2
+    for rejected in trace["rejected_answers"]:
+        _, problems = guardrails.check_consistency(rejected["answer"], trace["calculator"], sources)
+        assert problems == [], problems
+
+
+@pytest.mark.parametrize("prefix, sentence, grounded", [
+    # case 16: "lose" before the payback figure made it negative; payback values never are
+    ("16", "For center pivot the NPV in the historical climate is -110,687 EUR, so the investment would lose money, "
+           "and the payback period is 838.6 years, which means it never pays back in practice.", True),
+    ("16", "The investment would lose money and the payback period is 838.6 years.", True),
+    ("16", "The investment would lose money and the payback period is 83.9 years.", False),
+    ("16", "The investment would lose money, and it would take about 839 years to pay back.", True),
+    ("16", "It never pays back, and its NPV is -110,687 EUR.", True),
+    # a sign word still reaches a money figure in the same statement
+    ("16", "Centre pivot would lose money, and its NPV is 110,687 EUR.", True),
+    ("16", "Its NPV is negative, about 110,687 EUR.", True),
+    ("16", "Its NPV is 110,687 EUR.", False),
+    # case 3: "prices" in the previous clause made the fixed cost a price
+    ("03", "Several costs are defaults, not local quotes: the equipment prices per hectare, the 30,000 EUR fixed cost "
+           "for the water connection and pump, and the water charge of 0.017 EUR/m³.", True),
+    ("03", "Several costs are defaults: the equipment prices per hectare, the 3,500 EUR fixed cost.", False),
+    ("03", "The sugar beet price is 30,000 EUR per tonne.", False),
+])
+def test_v3_clause_window_sentences(prefix, sentence, grounded):
+    trace = v3_trace(prefix)
+    bad = guardrails.ungrounded_numbers(sentence, guardrails.grounding_sources(trace))
+    assert (bad == []) is grounded, bad
+
+
+def test_v3_case_20_note_quoting_the_approval_id_passes():
+    """The note was right but quoted the id A1-899fdbad5c; the check read 899 as a number."""
+    trace = v3_trace("20")
+    note = trace["escalation"]["withheld_note"]["note"]
+    assert "A1-899fdbad5c" in note
+    assert guardrails.check_note(note, guardrails.grounding_sources(trace)) == []
+    assert guardrails.ungrounded_numbers("The NPV is A1-899 EUR.", guardrails.grounding_sources(trace))
+
+
+@pytest.mark.parametrize("name", sorted(p.stem for p in V3.glob("[0-9][0-9]_*.json")))
+def test_v3_shown_texts_still_pass(name):
+    trace = json.loads((V3 / f"{name}.json").read_text())["trace"]
+    sources = guardrails.grounding_sources(trace)
+    for m in trace.get("messages_to_user") or []:
+        if trace["status"] != "rejected":
+            assert guardrails.check_message(m, sources) == [], m
+    if (trace.get("escalation") or {}).get("agent_note"):
+        assert guardrails.check_note(trace["escalation"]["agent_note"], sources) == []
+    if trace.get("final") and trace["status"] == "done":
+        assert guardrails.check_consistency(trace["final"], trace["calculator"], sources)[1] == []
