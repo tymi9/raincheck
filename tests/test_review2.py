@@ -336,3 +336,37 @@ def test_4_every_finding_haiku_reported_in_v1_and_v2_keeps_its_verdict(name, tra
     (43.5, "a 43,5 euros por tonelada"), (1250, "1.250 €/t"), (55, "55 euros/tonelada con ayudas"), (0.045, "0,045 €/kg")])
 def test_4_decimal_commas_and_thousands_separators_match(value, quote):
     assert finding(value, quote, "EUR/kg" if value < 1 else "EUR/t")["usable"]
+
+
+# ---------------------------------------------------------------- #5 area edited at approval
+
+AREA_EDITS = {"field_ha": 600, "fixed_capex": 1000, **{f"capex_ha.{s}": 10 for s in ("drip", "hose_reel", "center_pivot")}}
+
+
+def test_5_area_edited_above_the_limit_at_approval_escalates():
+    """Probe `edited_field`: 40 ha in the form, 600 ha approved, low capex to isolate the area
+    trigger; the run finished `done` and every always-on eval check passed."""
+    s = loop.start_run(POZNAN, client=ScriptedClient(), services=make_services())
+    s = loop.resume_after_approval(s, edits=AREA_EDITS)
+    t = s.trace
+    assert t["calculator"]["inputs"]["ha"] == 600
+    assert s.status == "escalated" and t["final"] is None
+    assert any("600 ha" in r and "500 ha" in r for r in t["escalation"]["reasons"])
+
+
+def test_5_eval_recomputes_mandatory_escalation_from_the_calculator_inputs():
+    s = loop.start_run(POZNAN, client=ScriptedClient(), services=make_services())
+    s = loop.resume_after_approval(s, edits=AREA_EDITS)
+    t = copy.deepcopy(s.trace)  # forge the pre-fix outcome: finished with an answer
+    t.update(status="done", escalation=None, final={"verdict": "NO", "recommended_system": None,
+                                                    "reasons": ["Irrigation does not pay here."], "caveats": [],
+                                                    "sources": []})
+    assert "mandatory_escalation" in failed_checks({"id": "x", "expect": {}}, t)
+
+
+@pytest.mark.parametrize("name,trace", list(saved_traces("v2")), ids=lambda x: x if isinstance(x, str) else "")
+def test_5_saved_v2_runs_pass_every_current_always_on_check(name, trace):
+    failed = [r for r in checks.run_checks({"id": name, "expect": {}}, trace) if not r["passed"]]
+    if name == "v2/14_eurostat_timeout":  # cited the Eurostat table before default rows carried its URL (#1)
+        failed = [r for r in failed if r["check"] != "final_sources_known"]
+    assert failed == [], failed

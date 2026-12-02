@@ -254,14 +254,18 @@ def _row(id_: str, label: str, value: float, unit: str, status: str, source: str
 
 
 def escalation_now(ctx: RunContext, system: str | None = None) -> list[str]:
-    """Code triggers at this point of the run (capex only once a system is known)."""
+    """Code triggers at this point of the run (capex only once a system is known). The
+    field size is the approved one once the farmer has approved: an area edited at the
+    gate is what the calculator uses (review 2 #5)."""
     capex = label = None
     calc = ctx.trace.get("calculator")
     if calc and system and system in calc["systems"]:
         capex, label = calc["systems"][system]["capex_eur"], SYSTEM_LABEL[system]
+    approval = ctx.trace.get("approval") or {}
+    rows = approval.get("final") if approval.get("approved") else None
+    ha = next((r["value"] for r in rows or [] if r["id"] == "field_ha"), ctx.form.get("ha"))
     return guardrails.escalation_reasons(
-        water_source=ctx.water_source, ha=ctx.form.get("ha"), capex_eur=capex, system_label=label,
-        approved_rows=(ctx.trace.get("approval") or {}).get("final") if (ctx.trace.get("approval") or {}).get("approved") else None,
+        water_source=ctx.water_source, ha=ha, capex_eur=capex, system_label=label, approved_rows=rows,
         consistency_failures=ctx.consistency_failures)
 
 

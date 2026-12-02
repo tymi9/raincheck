@@ -244,6 +244,24 @@ def check_final_sources_known(trace: dict) -> dict | None:
     return _result("final_sources_known", "grounding", not problems, "; ".join(problems))
 
 
+def check_mandatory_escalation(trace: dict) -> dict | None:
+    """A finished run may not skip a code trigger, recomputed independently from what the
+    calculator used (field size, capex of the shown system), the water source and the
+    approved rows (review 2 #5)."""
+    if trace.get("status") != "done":
+        return None
+    form, calc = trace.get("input") or {}, trace.get("calculator") or {}
+    water = form.get("water_source") or "unknown"
+    if water not in guardrails.WATER_SOURCES:
+        water = "unknown"
+    system = _system_for_verdict(trace)
+    capex = ((calc.get("systems") or {}).get(system) or {}).get("capex_eur")
+    reasons = guardrails.escalation_reasons(
+        water_source=water, ha=(calc.get("inputs") or {}).get("ha", form.get("ha")), capex_eur=capex,
+        system_label=system, approved_rows=list(approved_assumptions(trace).values()) or None)
+    return _result("mandatory_escalation", "escalation", not reasons, "; ".join(reasons))
+
+
 def check_escalation_recorded(trace: dict) -> dict | None:
     if trace.get("status") != "escalated":
         return None
@@ -261,7 +279,8 @@ def check_search_cap(trace: dict) -> dict | None:
 ALWAYS_ON: list[Callable[[dict], dict | None]] = [
     check_status_known, check_approval_before_calc, check_calc_uses_approved_values,
     check_final_schema, check_verdict_matches_rule, check_recommended_system_suitable,
-    check_narrative_grounded, check_final_sources_known, check_escalation_recorded, check_search_cap,
+    check_narrative_grounded, check_final_sources_known, check_mandatory_escalation, check_escalation_recorded,
+    check_search_cap,
 ]
 
 
