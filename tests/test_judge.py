@@ -95,3 +95,12 @@ def test_each_untrusted_field_is_wrapped(source):
 
 def test_judge_system_prompt_names_untrusted_tags():
     assert "<untrusted>" in judge.SYSTEM_PROMPT
+
+
+def test_judge_knows_the_code_escalation_thresholds():
+    """Eval v1: the judge asked for escalation on sourced defaults and ~EUR 100k
+    investments; the rules escalate on default_unverified and capex over EUR 250,000."""
+    p = judge.SYSTEM_PROMPT
+    for needle in ("EUR 250,000", "500 ha", "default_unverified", "default_sourced", "none or unknown"):
+        assert needle in p
+    assert "messages_to_farmer" in p and "final_answer" in p  # where the farmer-facing text lives

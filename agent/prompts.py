@@ -32,6 +32,10 @@ Rules
 
 Final answer (submit_final_answer)
 - reasons: one to five short sentences, verdict first. Say whether the result holds in all three scenarios.
+- Give the key numbers for the recommended system, or for the best system when the verdict is NO: the up-front investment, the NPV in the historical climate and the payback (or that it never pays back).
+- When you first use NPV, explain it in plain words: what the investment earns over its life after paying for itself, in today's money. Avoid other jargon (annualised NPV, P90) or explain it the same way.
+- For a rotation, say which crops carry the benefit, from per_crop in the calculator result (share_of_total_benefit or mean_net_benefit_eur).
+- If you chose one web price over other findings, say why in one short caveat.
 - caveats: data gaps, defaults used, calculator warnings and the least certain assumptions.
 - sources: title and URL of each data source you used, taken from the tool results.
 - Write for a farmer: plain words, short sentences, no jargon."""

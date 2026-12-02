@@ -560,3 +560,10 @@ def test_v1_case12_usable_search_values_ground_but_withheld_ones_never_do():
     text = "A 2027-dated 40 EUR/t figure was found but not used because its date looked unreliable."
     from core import guardrails
     assert guardrails.ungrounded_numbers(text, *guardrails.grounding_sources(trace)) == []
+
+
+def test_system_prompt_asks_for_v2_answer_content():
+    """Eval v1 triage: per-crop breakdown for rotations, NPV in plain words, numbers in a NO answer."""
+    assert "per_crop" in SYSTEM_PROMPT
+    assert "NPV" in SYSTEM_PROMPT and "plain words" in SYSTEM_PROMPT
+    assert "verdict is NO" in SYSTEM_PROMPT and "investment" in SYSTEM_PROMPT
