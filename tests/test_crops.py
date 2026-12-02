@@ -9,7 +9,7 @@ SPEC_MONTHS = {
     ("maize", "PL"): [5, 6, 7, 8, 9],
     ("maize", "ES"): [4, 5, 6, 7, 8, 9],
     ("potato", "PL"): [4, 5, 6, 7, 8, 9],
-    ("potato", "ES"): [2, 3, 4, 5, 6, 7],
+    ("potato", "ES"): [4, 5, 6, 7, 8, 9],
     ("sugar_beet", "PL"): [4, 5, 6, 7, 8, 9, 10],
     ("sugar_beet", "ES"): [3, 4, 5, 6, 7, 8, 9],
 }
@@ -120,3 +120,17 @@ def test_full_pipeline_on_defaults_runs():
     r = model.simulate(inp)
     pc = r["systems"]["hose_reel"]["scenarios"]["historical"]["per_crop"]
     assert set(pc) == set(rot)
+
+
+def test_spanish_maincrop_potato_calendar_matches_price_category():
+    from core import prices
+    start, end = crops.season_window('potato', 'ES')
+    # MAPA national main-season sowing peak is April; FAO-56 Europe stages are 145 days.
+    assert start.month == 4
+    assert end.month in (8, 9)
+    assert crops.season_months('potato', 'ES') == [4, 5, 6, 7, 8, 9]
+    season = crops.load_crops()['potato']['seasons']['ES']
+    assert season['price_category'] == prices.CROP_CODES['potato'][0] == '05120000'
+    default = crops.load_defaults()['crop_prices_eur_t']['ES']['potato']
+    assert default['price_category'] == season['price_category']
+    assert 'main crop' in default['source'].lower()

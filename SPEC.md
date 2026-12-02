@@ -48,10 +48,12 @@ A web app where a farmer drops a pin on their field, picks a crop or a crop rota
 | Crop | Why it is in | Ky (water sensitivity) | Season PL | Season ES |
 |---|---|---|---|---|
 | Maize (grain) | The anchor crop, very sensitive to drought at flowering | 1.25 (FAO) | May to Sep | Apr to Sep |
-| Potato | Most water-sensitive and highest value per ha of the three, shallow roots; irrigation pays here first | 1.10 (FAO) | Apr to Sep | Feb to Jul |
+| Potato | Most water-sensitive and highest value per ha of the three, shallow roots; irrigation pays here first | 1.10 (FAO) | Apr to Sep | Apr to Sep (main crop) |
 | Sugar beet | Classic rotation partner on the same fields, deep roots so less sensitive: the useful contrast | about 1.0, VERIFY against FAO-33 | Apr to Oct | Mar to Sep (northern Spain) |
 
 All three are spring-sown row crops that fit one rotation and can be served by the same hose-reel irrigator. That gives the app its strongest feature: **rotation mode**. A farmer does not grow maize every year, so the app values the machine over the real rotation (for example maize → potato → sugar beet), with a per-crop breakdown showing which years carry the investment.
+
+**Codex review fix #6 (2026-12-02)**: Spanish potato is main-season, consistent with the Eurostat main-crop price (`05120000`, Olympic 2020–2024 default 325.8 EUR/t). MAPA’s national sowing calendar peaks in April; use April 20 as a representative day and FAO-56 Table 11 April/Europe stages (145 days). This replaces the unsupported early-potato February shift. It is a country screening calendar; regional and early-potato schedules differ. Sources and assumptions are in `data/crops.yaml`.
 
 Kc per month: derive from FAO-56 Tables 11 and 12, store in `data/crops.yaml` with a source column.
 

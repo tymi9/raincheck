@@ -8,6 +8,7 @@
 # gives no typical yield; with a typical yield the calculator calibrates Ym instead.
 
 sources:
+  mapa_potato_calendar: "MAPA (2021), Calendario de siembra, recolección y comercialización 2014-2016, pp. 158-159: patata media estación, national sowing 36% March, 45% April, 11% May. https://www.mapa.gob.es/dam/mapa/contenido/estadisticas/temas/estadisticas-agrarias/2.agricultura/8.-calendarios_siembras-recoleccion/calendario-2014-2016/01-calendariosiembra-nuevo-sencilla-1.pdf#page=159"
   fao56_t11: "FAO-56 (Allen et al. 1998), Table 11, lengths of crop development stages. https://www.fao.org/4/x0490e/x0490e0b.htm"
   fao56_t12: "FAO-56 (Allen et al. 1998), Table 12, single crop coefficients. https://www.fao.org/4/x0490e/x0490e0b.htm"
   fao33: "FAO-33 (Doorenbos & Kassam 1979) seasonal ky, as reproduced in FAO Irrigation and Drainage Paper 66. https://www.fao.org/4/i2800e/i2800e02.pdf"
@@ -58,7 +59,9 @@ crops:
       end: {value: 0.75, source: fao56_t12, status: sourced, note: "about 0.40 for long-season potatoes with vine kill"}
     seasons:
       PL: {planting: "04-20", stages: [30, 35, 50, 30], source: fao56_t11, note: "Row 'April, Europe'; season Apr-Sep"}
-      ES: {planting: "02-20", stages: [30, 35, 50, 30], source: fao56_t11, note: "Row 'April, Europe' shifted to a February planting (early potatoes); season Feb-Jul"}
+      ES: {planting: "04-20", stages: [30, 35, 50, 30], source: mapa_potato_calendar,
+           status: verify, confidence: medium, price_category: "05120000",
+           note: "Main-season potato: April is the MAPA national planting peak; day 20 is a representative assumption. Stage lengths from FAO-56 Table 11, April/Europe (145 days), end September 11. Matches Eurostat main crop price 05120000; not an early-potato calendar or a regional planting prescription."}
     extra_cost_eur_t:
       PL: {value: 20.0, source: wodr_2024, status: sourced, confidence: medium,
            note: "harvest (contract combine) 2,230.98 + haulage 272.43 + sorting 158.82 PLN/ha on 30 t/ha = 88.7 PLN/t at 4.4425 PLN/EUR; storage and packing not included. Cross-check: Fricke 2013 Hamerstorf trial, 225 EUR/ha extra fertiliser and machinery for +17.2 t/ha (13 EUR/t)"}
@@ -67,7 +70,7 @@ crops:
       PL: {value: 45.0, source: eurostat_yields, status: verify, confidence: low,
            note: "Eurostat national mean 29.6-34.8 t/ha 2020-2025 (mostly rainfed). Polish irrigation trials: Kruszyn 2001-03 sprinkler 37.7 vs 22.2 t/ha rainfed; IHAR Jadwisin drip about 50 t/ha (abstracts only). Ym between them"}
       ES: {value: 40.0, source: mapa_anuario, status: verify, confidence: medium,
-           note: "MAPA 2023 regadío potato 34.2 (mid-season) to 37.8 t/ha (early); about 75% of area irrigated. Ym slightly above the irrigated average"}
+           note: "MAPA 2023 regadío mid-season potato 34.2 t/ha; Ym 40 is a screening assumption above that irrigated average, for the main-season calendar"}
     plausible_yield_t_ha: [10.0, 70.0]
     price_unit_note: "Eurostat apri_ap_crpouta code 05120000 is EUR per 100 kg"
 
