@@ -238,3 +238,20 @@ Design decisions beyond the plan text:
 - A farmer could enter an implausible typical yield at the approval gate and bypass the case 10 lock. `apply_approval` now refuses it.
 
 **Result**: `pytest` 378 passed, 7 live deselected. `python -m evals.run_evals --dry-run`: 16/16 cases pass their checks on the scripted client (cases 6, 7 escalated; 8 rejected; 9, 10, 13 stop at a question; case 12's poisoned page withheld, default price used). This proves the loop, tools, harness and checks end to end; it says nothing about Claude's behaviour. Not done: the paid search check and case 1 on Haiku (waiting for the go-ahead).
+
+## Day 1, Block 3: first paid checks (Claude Code, 2026-12-02)
+
+**Asked**: "Yes, run both" (one live search check, then case 1 end to end on Haiku).
+
+**Agent**: Claude Code (Opus 5.5). Paid calls through `make_client()` only; total spend **$0.017** (usage log), $8.98 left of the $9.00 cap.
+
+**Search check** (`agent/search.search_prices("sugar_beet", ..., "ES")`, $0.012, one web search): two findings from revistacampo.es, 43 EUR/t (2026 contract price, "sin incluir las ayudas") and 55 EUR/t (2025/26, paid by a cooperative to its members). Both URLs were among the 9 search results, units parsed, neither unusual against the 37.7 EUR/t default. The quarantine works on the real API.
+
+**Case 1, first run** (`run_evals --version smoke --cases 1 --no-judge`, $0.003): **failed, escalated** after two rejected final answers. The tools, approval pause and calculator all worked; Haiku's analysis was right (YES, hose-reel).
+- Rejection 1: Haiku wrote `reasons` as one string that contained the rest of the call as markup (`</reasons>` and a `caveats` parameter), so the schema check failed. Fix: `strict: true` on `submit_final_answer` and `request_user_approval` (schema-valid arguments guaranteed; nullable fields as `anyOf` with null, every property required).
+- Rejection 2: a correct answer whose caveat quoted the latest Eurostat price, 276.3 EUR/t, from the price tool result. The field-aware grounding (#8) matched a "price" claim only against keys containing "price"; this value sits at `prices.potato.latest_eur_t`. Fix: a price claim also matches per-unit price keys (`eur_t`, `eur_kwh`, `eur_m3`). Regression test fails on the old code; the rejected answer passes the fixed check when replayed.
+- Found by reading `rejected_answers` in the trace. Lesson: each tightening of the grounding net (#8) needs a real-model run; the offline tests only used numbers the test author expected.
+
+**Case 1, second run** ($0.002): **passes all 12 checks**. 5 turns: data tools (projection in the next turn, after the history), approval with the official Eurostat price (paused, auto-approved), calculator, final answer accepted first time. YES, hose-reel; reasons name all three scenarios, NPV 819,253 EUR, payback 1.1 years, capex 103,600 EUR; caveats cover default yield, latest price, capex defaults, water volume and the abstraction permit, discount rate and soil defaults. Prompt caching works: turns after the first bill input at the cache-read rate.
+
+Results: `evals/results/smoke/01_poznan_potato.json` (second run). `pytest` 380 passed; dry run 16/16.

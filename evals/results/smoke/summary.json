@@ -1,0 +1,22 @@
+{
+ "version": "smoke",
+ "model": "claude-haiku-5-5",
+ "note": "Paid run on 2026-12-02; live search off.",
+ "cases": [
+  {
+   "case_id": "01_poznan_potato",
+   "status": "done",
+   "verdict": "YES",
+   "system": "hose_reel",
+   "checks_passed": true,
+   "n_failed": 0,
+   "failed": [],
+   "failed_categories": [],
+   "judge_pass": null,
+   "judge_min": null,
+   "turns": 5,
+   "cost_usd": 0.0021,
+   "error": null
+  }
+ ]
+}
