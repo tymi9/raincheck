@@ -179,10 +179,12 @@ def payback(capex: float, mean_benefit: float) -> float | None:
     return capex / mean_benefit
 
 
-def verdict_rule(npv_historical: float, npv_future: float) -> str:
-    """SPEC section 7: YES if NPV > 0 in both, MARGINAL if in one, NO if in neither."""
-    positives = (npv_historical > 0) + (npv_future > 0)
-    return {2: "YES", 1: "MARGINAL", 0: "NO"}[positives]
+def verdict_rule(npv_historical: float, npv_future: float, npv_low_price: float) -> str:
+    """SPEC section 7: YES if NPV > 0 in all three scenarios; MARGINAL if NPV > 0 in
+    historical but not in all three; NO otherwise (including future-only gains)."""
+    if npv_historical <= 0:
+        return "NO"
+    return "YES" if npv_future > 0 and npv_low_price > 0 else "MARGINAL"
 
 
 def percentile(values: Sequence[float], q: float) -> float:
@@ -356,7 +358,8 @@ def simulate(inp: CalcInputs) -> dict:
             "suitable_for_field": suitable,
             "suitability_note": None if suitable else f"needs at least {sysp.min_field_ha:g} ha",
             "scenarios": scen_out,
-            "rule_verdict": verdict_rule(scen_out["historical"]["npv_eur"], scen_out["future"]["npv_eur"]),
+            "rule_verdict": verdict_rule(scen_out["historical"]["npv_eur"], scen_out["future"]["npv_eur"],
+                                         scen_out["low_price"]["npv_eur"]),
         }
 
     ranked = sorted(

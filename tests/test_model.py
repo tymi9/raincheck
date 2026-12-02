@@ -147,9 +147,18 @@ def test_payback():
     assert model.payback(10_000, -50) is None
 
 
-@pytest.mark.parametrize("hist,fut,verdict", [(1, 1, "YES"), (1, -1, "MARGINAL"), (-1, 1, "MARGINAL"), (0, -1, "NO"), (0, 0, "NO")])
-def test_verdict_rule(hist, fut, verdict):
-    assert model.verdict_rule(hist, fut) == verdict
+@pytest.mark.parametrize("hist,fut,low,verdict", [
+    (1, 1, 1, "YES"),
+    (1, 1, -1, "MARGINAL"),      # price-sensitive: YES needs all three scenarios
+    (1, 1, 0, "MARGINAL"),       # zero is not > 0
+    (1, -1, 1, "MARGINAL"),
+    (1, -1, -1, "MARGINAL"),
+    (-1, 1, 1, "NO"),            # future-only gains are NO: historical must pay first
+    (0, 1, -1, "NO"),
+    (0, 0, 0, "NO"),
+])
+def test_verdict_rule(hist, fut, low, verdict):
+    assert model.verdict_rule(hist, fut, low) == verdict
 
 
 def test_percentile_matches_numpy_linear():
@@ -337,6 +346,16 @@ def test_rule_verdict_follows_npv():
     assert s["scenarios"]["historical"]["npv_eur"] > 0 and s["rule_verdict"] == "YES"
     r = model.simulate(inputs(eco=economics(fixed_capex=10_000_000)))
     assert r["systems"]["hose_reel"]["rule_verdict"] == "NO"
+
+
+def test_rule_verdict_is_marginal_when_only_low_price_fails():
+    # Pays in historical and future climate, but not at a near-zero price.
+    eco = economics(fixed_capex=0, water_price=0, electricity_price=0, om_rate=0, low_price_factor=0.01)
+    r = model.simulate(inputs(eco=eco, hist=weather(range(1995, 2025), 0, 200), fut=weather(range(2035, 2051), 0, 200)))
+    s = r["systems"]["hose_reel"]
+    npv = {k: v["npv_eur"] for k, v in s["scenarios"].items()}
+    assert npv["historical"] > 0 and npv["future"] > 0 and npv["low_price"] < 0
+    assert s["rule_verdict"] == "MARGINAL"
 
 
 def test_yield_gain_pct_only_where_rainfed_is_viable():

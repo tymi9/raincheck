@@ -153,7 +153,9 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 
 The weather ranking uses the same full calendar months (union of crop-season months) in every year of a rotation, independently of crop prices, rotation order and system. Benefit and dry-year water use come from the same selected year; calculator output identifies the years, weather metric and months. These are representative weather years, not financial percentiles.
 
-**Verdict rule** (checked in code, chosen by the agent): YES needs NPV > 0 in `historical` and `future`; MARGINAL if NPV > 0 in only one of them; NO if NPV <= 0 in both.
+**Verdict rule** (checked in code, chosen by the agent): YES needs NPV > 0 in all three scenarios (`historical`, `future`, `low_price`); MARGINAL if NPV > 0 in `historical` but not in all three; NO otherwise (NPV <= 0 in `historical`, whatever the future shows).
+
+- *Changed 2026-12-02 (user decision, for robustness)*: the rule was "YES needs NPV > 0 in `historical` and `future`; MARGINAL if in only one; NO if in neither". A YES now also has to survive a 20% price drop, and a system that pays only in the projected future climate is NO, not MARGINAL. This makes the verdict more conservative in general; it was not tuned to any one eval case. Effect on the cases: `docs/agent-log.md`.
 
 **Changes built 2026-12-02** (plan items 3, 5, 6; see `docs/agent-log.md`):
 - Weather is stored as monthly P and ET0 sums per year. This is a monthly approximation: it does not resolve rainfall timing or daily Kc–ET0 covariance. Monthly Kc is derived from FAO-56 Table 11 stage lengths and Table 12 Kc ini / mid / end (daily piecewise-linear curve averaged per month, partial months scaled by days in season); planting dates and the Table 11 row used per crop and country are in `data/crops.yaml`. Peff in a partial month is scaled by the share of the month in season.
