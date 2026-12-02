@@ -1,0 +1,11 @@
+"""Test isolation: no test may touch the real usage_log.csv, .env or the Anthropic API."""
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def isolated_budget(tmp_path, monkeypatch):
+    log = tmp_path / "usage_log.csv"
+    monkeypatch.setenv("RAINCHECK_USAGE_LOG", str(log))
+    monkeypatch.delenv("BUDGET_CAP_USD", raising=False)
+    monkeypatch.setenv("RAINCHECK_ANTHROPIC_KEY", "test-key-not-real")
+    return log

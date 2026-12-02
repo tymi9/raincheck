@@ -12,3 +12,6 @@ __pycache__/
 
 # os
 .DS_Store
+
+# app caches and results scratch
+data/cache/

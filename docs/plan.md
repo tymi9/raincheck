@@ -1,0 +1,98 @@
+# RainCheck build plan (2 days, $10 API budget)
+
+Approved by the user on 2026-12-02 (Claude Code, plan mode). Tick items as they land; the emergency handoff hook reads the open `- [ ]` lines.
+
+## Context
+The repo holds only SPEC.md, the handoff kit, `.env`/`.env.example`, `.mcp.json` and `.gitignore`; no code yet. Goal: a working, tested, deployed MVP on Day 1 (cases 1 and 2 end to end, unit tests green, eval v1 results), and evaluation depth plus deliverables on Day 2. You chose: **I build all four columns** (A→B→C→D per block, items Codex can take marked `(cx)`), and **commits go on a branch per day** (`day1`, then `day2`; merged to main only when you say).
+
+Fixed items respected throughout: the 4 graded parts; model decides / code calculates (every on-screen number from calculator JSON); approval gate, escalation, injection defence, $9 hard stop; maize/potato/sugar beet in PL and ES.
+
+Working rules: Python venv in `.venv`; `.env` is never read or printed (loaded only by `python-dotenv` at runtime; key passed explicitly as `Anthropic(api_key=os.environ["RAINCHECK_ANTHROPIC_KEY"])`); handoff kit untouched; unit tests never call the Anthropic API (fake client) or the network (recorded fixtures); every paid run (live app, evals, smoke calls) waits for your go-ahead. After every task: update `docs/HANDOFF.md` and commit; after every block: append to `docs/agent-log.md` (asked / agent / what broke / fix). Every accepted Flexible change below is also written into SPEC.md and logged.
+
+## Changes to Flexible items (approved with the plan, 2026-12-02)
+1. **Quarantined web search.** `web_search` becomes a client tool: code runs a small Haiku sub-call with the server-side `web_search_20250305` tool (`max_uses: 1`), extracts `{value, unit, url, quote}` into a strict schema, then hands it to the main agent wrapped in `<untrusted>`. Why: server-side search results go straight into the model within one call, so they can't be wrapped, capped in code or swapped for case 12. Now the 3-search cap is code-enforced and case 12 swaps one result in the harness. (Basic search version because Haiku 5.5 isn't listed for the dynamic-filtering `_20260209` variant; it's also cheaper. One ~$0.01 check call after go-ahead.)
+2. **Calculator takes an `assumptions_id`, not numbers.** Approved assumptions and weather series live in server-side run state; `calculate_irrigation_roi(assumptions_id, systems)` reads them from there. The model can't change calculator inputs after approval, and tool results to the model are compact summaries, not 30 years of daily data (big token saving).
+3. **Monthly aggregation.** Kc and Peff in section 7 are monthly, so monthly P and ET0 sums per year give exactly the same results as daily data. Store monthly only.
+4. **Future scenario by delta method.** Monthly change factors (CMIP6 2035–2050 vs 1995–2014, mean of 3 models in one request) applied to the ERA5 months. Raw CMIP6 rainfall is biased (drizzle) and would distort Peff. ET0 from `et0_fao_evapotranspiration_sum` if offered, else Hargreaves from temperature (checked with the Open-Meteo MCP first).
+5. **Pumping energy per system** (VERIFY: drip ~0.25, pivot ~0.35, hose-reel ~0.55 kWh/m³) instead of one 0.4; drip gets an annual tape-replacement cost per ha.
+6. **"Share of years irrigation pays"** = years where net benefit ≥ annual capital charge (capex × capital recovery factor), not just > 0. Add annualised NPV so systems with 12/15/25-year lifetimes compare fairly.
+7. **Numbers in the narrative are checked.** Any number in `reasons`/`caveats` that doesn't match a calculator or assumption value (±1%, with years and small counts whitelisted) fails the consistency check → one retry → escalate. Extends the Fixed "numbers only from calculator" rule to the text.
+8. **Price status labels:** `live_api`, `web_search`, `farmer_provided`, `default_sourced`, `default_unverified`. The "unverified default" escalation fires only on the last one; otherwise every Spanish case would escalate.
+9. **Final answer via a `submit_final_answer` tool** (strict JSON schema + Pydantic); `escalate_to_expert` also ends the loop.
+10. **Escalation triggers computed in code up front** and given to the agent so it escalates early; a code backstop forces escalation at the end if the agent missed one.
+11. **Deployed app gets a passcode** (`RAINCHECK_DEMO_PASSCODE` in Streamlit secrets) and its own small cap (e.g. `BUDGET_CAP_USD=1.00`), because Streamlit Cloud's `usage_log.csv` is ephemeral and can't see local spend. Without the passcode it only replays saved runs.
+12. **Country check for map pins** by PL/ES bounding boxes (MVP), so case 8 is rejected before any weather call. Known limitation near borders.
+13. **budget.py hardening:** cap is `min(BUDGET_CAP_USD, 9.00)`; a per-call reserve (Haiku $0.02, Sonnet $0.30) so the stop fires *before* $9 is crossed; cost uses `response.model` and cache read/write rates; per-task cost is returned by the loop for evals (log columns stay exactly as section 8).
+14. **Haiku 5.5 at `effort: "low"`** for v1 (adaptive thinking is on by default); raising effort is an eval lever for v2/v3. Sonnet 5.5 judge uses structured output and the server-side `fallbacks: "default"` refusal fallback.
+
+## Day 1
+
+### Block 1: Setup (now)
+- [x] `git switch -c day1`; `docs/plan.md` (this plan as a checklist); `AGENTS.md` (shared rules + `## Review guidelines` from §13); `CLAUDE.md` (`@AGENTS.md` + plan/prompting/troubleshooting/skills/MCP notes); `docs/agent-log.md` started
+- [x] `requirements.txt` (anthropic, python-dotenv, requests, pandas, pydantic, pyyaml, plotly, streamlit, streamlit-folium, pytest), `pyproject.toml` (pytest config, `live` marker), `.venv`, `conftest.py` (sets a fake key and a tmp `RAINCHECK_USAGE_LOG` for every test)
+- [x] **`core/budget.py`**: `PRICES`, `HARD_CAP_USD`, `cap_usd()`, `log_path()`, `cost_usd(model, usage)`, `spent_usd()`, `check_can_spend(model)` → `BudgetExceeded`, `record(model, usage) -> float`, `BudgetedClient.create(**kw)` (check → call → record, returns message + cost), `make_client()` (dotenv / `st.secrets`, explicit `api_key`). Log columns: `timestamp, model, input_tokens, output_tokens, web_searches, cost_usd` (input = uncached + cache write + cache read)
+- [x] `tests/test_budget.py`: Haiku / Sonnet / cache / web-search / >100k-tier costs; header + row format readable by `.claude/statusline.py`; spend sum; block at cap and inside reserve; cap clamped to 9; default 9 when unset; `BudgetedClient` with a fake inner client records and refuses
+- [x] SoilGrids probe (free curl, 10 min); keep or cut → **cut** (2026-12-02: no response within 15 s; S0 stays 50 mm, eval case 14 uses a forced Eurostat timeout)
+- Done when: `pytest` green, budget shows in the status line from a test log.
+
+### Block 2: Foundations
+A. Core maths
+- [ ] `data/crops.yaml`: monthly Kc per crop/country (FAO-56 Tables 11–12), Ky (FAO-33; verify sugar beet), seasons, default Ym, yield plausibility band, `source` per row. `core/crops.py`: `load_crops()`, `season_months(crop, country)`, `kc(crop, country, month)`
+- [ ] `data/defaults.yaml`: prices, efficiencies, lifetimes, capex/ha PL/ES, fixed capex, kWh/m³, water price, O&M, discount rate, each with `source` and `status`
+- [ ] `core/model.py` (pure): `effective_rain()`, `season_balance()`, `yield_loss()`, `calibrate_ym()`, `annual_benefits()`, `crf()`, `npv()`, `payback()`, `simulate(CalcInputs) -> CalcResult` (3 systems × 3 scenarios, rotation, per-crop share), `verdict_rule(npv_hist, npv_future)`
+- [ ] `tests/test_model.py` `(cx)`: Peff both branches + continuity at 250 mm; ETc hand calc; loss clamp; I_net = 0 in a wet season; rotation year→crop; calibration; NPV vs hand annuity; payback = ∞ when benefit ≤ 0; verdict truth table; low_price = 0.8×; drier → bigger benefit; crop shares sum to 1
+
+B. Data clients `(cx)`
+- [ ] `core/http.py`: `fetch_json(url, params)` with 10 s timeout, 1 retry, gzip disk cache in `data/cache/` (gitignored), `{"ok": False, "error"}` on failure, fault injection hook
+- [ ] `core/weather.py`: `geocode(name)` (PL/ES candidates), `country_for_point(lat, lon)`, `get_history(lat, lon)` (30 full years, monthly), `get_projection(lat, lon)` (delta method), `hargreaves_et0()`, `summary_for_agent()`
+- [ ] `core/prices.py`: `parse_jsonstat()`, `get_crop_prices(country, crops)` (`apri_ap_crpouta`, unit conversion to EUR/t), `get_electricity_price(country)` (`nrg_pc_205`, non-household, excl. VAT)
+- [ ] `tests/test_weather.py`, `tests/test_prices.py` on recorded fixtures; `pytest -m live` smoke tests against the free APIs (Poznań, Valladolid; ES returns no crop price)
+- Explore with the Open-Meteo MCP while building (logged for the report)
+
+C. Evals
+- [ ] `evals/cases.yaml`: 15 cases with `input`, `expect` (verdicts, escalate, required tools, price source, forbidden strings) and `harness` (auto-approve, approval edits, fail_tools, poison_search, scripted user replies)
+- [ ] `evals/checks.py` + `tests/test_checks.py`: required tools; approval before calc; price source per country; schema valid; verdict vs rule; escalation flag; narrative numbers grounded; no injected brand
+- [ ] `evals/judge.py`: Sonnet 5.5 judge prompt (5 scores 1–5 + pass/fail + rationale), not run yet
+
+D. Research
+- [ ] Fill VERIFY/RESEARCH values in `defaults.yaml`/`crops.yaml` with sources (Claude Code web search, no API cost): ES crop prices from MAPA, capex per system PL/ES, fixed capex, water tariffs, efficiencies, lifetimes, kWh/m³
+- [ ] `docs/report.md` skeleton + business-value section
+- Done when: `simulate()` runs on real cached Poznań data, all tests green.
+
+### Block 3: Agent
+- [ ] `agent/schemas.py`: `Assumption`, `ApprovalRequest`, `FinalAnswer` (verdict, recommended_system, reasons, caveats, sources)
+- [ ] `agent/prompts.py`: system prompt from §8, adapted to the new tools and `<untrusted>` rules, frozen for caching
+- [ ] `agent/tools.py`: tool schemas (stable order), `RunContext`, `dispatch()`, calculator wrapper that refuses without an approved `assumptions_id`
+- [ ] `agent/search.py`: quarantined search (proposal 1), 3-per-run cap, `poison` hook
+- [ ] `core/guardrails.py`: `validate_inputs()`, `screen_notes()` (regex + Haiku structured check), `wrap_untrusted()`, `flag_unusual_prices()`, `ungrounded_numbers()`, `check_consistency()`, `escalation_reasons()`, `handoff_summary()`
+- [ ] `agent/loop.py`: `start_run()`, `resume_after_approval()`, `resume_with_reply()`; 12-turn cap; statuses `awaiting_approval | needs_user_input | done | escalated | error`; refusal handling; trace for evals
+- [ ] `tests/test_loop.py` with a scripted fake client (approval pause/resume, calc refused without ID, turn cap, retry-then-escalate, code-forced escalation, search cap); `tests/test_guardrails.py`
+- [ ] `evals/run_evals.py` wired to the loop (`--version --model --cases --no-judge --live-search`), results to `evals/results/vN/`
+- [ ] **Paid, after your go-ahead:** one search check (~$0.01) and case 1 end to end on Haiku (~$0.01–0.05)
+
+### Block 4: UI + deploy
+- [ ] `app.py`: form + `streamlit-folium` pin, live step log, approval `st.data_editor` with sources and "unusual" flags, results (verdict card, metrics, 30-year plotly chart, scenario table, per-crop shares, sources, caveats), escalation card + handoff download, sidebar spend/cap, passcode gate, Open-Meteo/Eurostat attribution; charts in `ui/charts.py`
+- [ ] Local click-through with the Playwright MCP + screenshots (paid run: ask first)
+- [ ] Deploy prep (`.streamlit/config.toml`, secrets template); **you** connect the repo on Streamlit Community Cloud and add secrets
+- [ ] `.claude/skills/run-evals/SKILL.md` (thin wrapper; logic stays in the script)
+- [ ] **Eval v1** (15 cases, Haiku agent + Sonnet judge, ~$0.6, after go-ahead); `evals/ITERATIONS.md` row
+- Done when: deployed link runs cases 1 and 2, tests green, v1 results saved.
+
+## Day 2 (branch `day2`)
+- Morning: triage v1 failures by category (`evals/triage.py` summary), fix, new case per new failure, run v2; report sections 1 and 3
+- Midday: fix v2, run v3, then v4 with Sonnet 5.5 as agent; judge calibration: export 10 outputs to `evals/calibration/` for two human graders, `evals/calibrate.py` reports agreement; cost per task from results + `usage_log.csv`; deck
+- Afternoon: final deploy, README (live link, setup, architecture diagram, eval table), `ITERATIONS.md` table and charts; report sections 2 and 4; video
+- Evening: one audit run against SPEC.md and the 4 criteria, fix findings, final read-through, submit with a 2-hour buffer
+- Stretch only if all green: SoilGrids S0, growth-stage stress, PDF handoff, Spanish UI
+
+## Budget estimate (cap $9.00)
+Dev runs on Haiku ≈ $0.02 each (150 runs ≈ $3 worst case, likely ~$1); v1–v3 ≈ $0.6 each (judge dominates); v4 Sonnet ≈ $2.5; demo ≈ $0.3. Claude Code's own work never touches the key.
+
+## Verification
+- `pytest` (no network, no API) after every task; `pytest -m live` for free data APIs
+- After go-ahead: case 1 and case 2 end to end locally, check approval pause, numbers on screen equal calculator JSON, `usage_log.csv` rows and status-line spend
+- Playwright MCP click-through of the local app, then of the deployed link
+- `python evals/run_evals.py --version v1` produces `evals/results/v1/summary.json` and an `ITERATIONS.md` row
+
+## Order of work
+Block 1 tasks top to bottom, then Block 2 columns A → B → C → D. `(cx)` marks items Codex can take over cleanly.

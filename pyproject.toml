@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-m 'not live'"
+markers = [
+    "live: calls free public data APIs (Open-Meteo, Eurostat, SoilGrids); never Anthropic. Run with: pytest -m live",
+]

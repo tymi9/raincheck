@@ -72,7 +72,7 @@ Kc per month: derive from FAO-56 Tables 11 and 12, store in `data/crops.yaml` wi
 | `get_climate_projection` | Open-Meteo Climate API (CMIP6, 1950 to 2050) | Daily precipitation and ET0 for 2035 to 2050 to build the future-climate scenario. Check that ET0 is offered; if not, compute it from temperature with Hargreaves |
 | `get_official_crop_prices` | Eurostat dissemination API, dataset `apri_ap_crpouta` (ex-farm selling prices) | Codes: maize `01500000` (EUR per 100 kg), main crop potatoes `05120000` (EUR per 100 kg), sugar beet `02400000` (EUR per 1000 kg). **Poland has data, Spain does not**, so for Spain the agent must fall back to web search. That fallback is a real decision the agent makes, and eval case 3 tests it |
 | `get_energy_price` | Eurostat `nrg_pc_205` (electricity, non-household), check the code | Electricity price for pumping, per country |
-| `get_soil_properties` (optional) | ISRIC SoilGrids REST v2.0 (beta, sometimes paused) | Sand and clay at the field to set soil water storage S0. Try it in the first 10 minutes of the build; if it does not respond, cut it and keep the default. Either way, eval case 14 tests a tool failure |
+| `get_soil_properties` (optional) | ISRIC SoilGrids REST v2.0 (beta, sometimes paused) | Sand and clay at the field to set soil water storage S0. Try it in the first 10 minutes of the build; if it does not respond, cut it and keep the default. Either way, eval case 14 tests a tool failure. **Cut 2026-12-02**: no response within 15 s during the build probe; S0 stays 50 mm (stretch item) |
 | `web_search` | Anthropic server-side web search, `max_uses: 3` | Spanish crop prices (official agriculture ministry sources first), water tariffs, irrigation system costs, subsidies. Must return source URLs |
 | `request_user_approval` | App-side, pauses the agent | Sends assumptions and sources to the UI and waits for the farmer |
 | `calculate_irrigation_roi` | Deterministic Python | Water balance and economics for 3 systems x 3 scenarios, single crop or rotation |
@@ -162,6 +162,7 @@ Also: fixed capex (pump, filters, control head) RESEARCH; pumping energy 0.4 kWh
 **Layer 5. Cost guardrails**
 - Max 12 agent turns and max 3 web searches per analysis.
 - `core/budget.py` logs every call to `usage_log.csv` (columns: `timestamp, model, input_tokens, output_tokens, web_searches, cost_usd`) and blocks new calls once spend reaches the cap. Spend so far is shown in the sidebar and in the Claude Code status line.
+  - *Changed 2026-12-02 (plan item 13)*: the cap is `min(BUDGET_CAP_USD, 9.00)`, so a typo can never lift it past the hard stop; each call must fit a per-call reserve (Haiku $0.02, Sonnet $0.30) under the cap, so the stop fires before $9 is crossed; cost is priced from the model that actually answered, including cache read/write rates and the Haiku >100K-token rate card; `input_tokens` in the log counts uncached + cache-write + cache-read tokens. All calls go through `BudgetedClient` from `make_client()`.
 - The log is per machine, but the $10 is shared. Set the cap with `BUDGET_CAP_USD`: $9.00 if one person runs the app and evals, split it (for example $4.50 each) if two do. Check the usage page in the Claude Console once a day.
 
 ### Agent system prompt (draft)
