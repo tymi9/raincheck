@@ -143,7 +143,7 @@ def resume_after_approval(state: RunState, approved: bool = True, edits: dict | 
     content = tools.apply_approval(state.ctx, assumptions_id, approved, edits)
     results = state.pending_results + [_tool_result(tool_use_id, content)]
     state.pending_results, state.pending_approval = [], None
-    state.messages.append({"role": "user", "content": results})
+    _user_turn(state, results)
     return _advance(state, on_step)
 
 
@@ -237,7 +237,15 @@ def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> R
         if pause:
             state.pending_results, state.pending_approval = results, pause
             return _finish(state, "awaiting_approval")
-        state.messages.append({"role": "user", "content": results})
+        _user_turn(state, results)
+
+
+def _user_turn(state: RunState, results: list[dict]) -> None:
+    """Tool results, then any code messages waiting in `ctx.code_notes` as text blocks
+    (code's own voice, like the yield confirmation; eval case 19's revision request)."""
+    notes = [{"type": "text", "text": n} for n in state.ctx.code_notes]
+    state.ctx.code_notes.clear()
+    state.messages.append({"role": "user", "content": results + notes})
 
 
 def _correction(problems: list[str]) -> str:

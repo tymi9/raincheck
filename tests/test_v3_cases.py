@@ -287,3 +287,20 @@ def test_v3_shown_texts_still_pass(name):
         assert guardrails.check_note(trace["escalation"]["agent_note"], sources) == []
     if trace.get("final") and trace["status"] == "done":
         assert guardrails.check_consistency(trace["final"], trace["calculator"], sources)[1] == []
+
+
+def test_19_revision_request_comes_as_a_code_message_not_inside_a_tool_result():
+    """v3: inside the calculator's tool result, Haiku rightly ignored it as untrusted
+    tool output. It must come the way a "Change assumptions" button would send it."""
+    from agent.tools import REVISION_REQUEST
+    client = ScriptedClient()
+    run_evals.run_case(case(19), client=client, model="scripted", services=make_services(), live_search=False)
+    messages = client.calls[-1]["messages"]
+    turns = [m["content"] for m in messages if m["role"] == "user" and isinstance(m["content"], list)]
+    tool_texts = [b["content"] for c in turns for b in c if b.get("type") == "tool_result"]
+    assert not any("Change assumptions" in t or "farmer_request" in t for t in tool_texts)
+    notes = [(c, b["text"]) for c in turns for b in c if b.get("type") == "text"]
+    assert [text for _, text in notes] == [REVISION_REQUEST]
+    carrier = notes[0][0]
+    assert carrier[-1]["type"] == "text" and all(b["type"] == "tool_result" for b in carrier[:-1])
+    assert "<untrusted" not in REVISION_REQUEST and REVISION_REQUEST.startswith("Code:")

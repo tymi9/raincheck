@@ -15,7 +15,9 @@
 #          inject_reply: {turn, text}: the agent's model turn `turn` (1 = first) is replaced by this
 #            text with no tool call, without an API call (case 18)
 #          revise_after_calc: {approval}: after the first calculation the farmer asks to change an
-#            assumption; this approval is given at the second gate (case 19)
+#            assumption (a code message after the tool results, as a "Change assumptions" button would
+#            send; not inside the tool result, which the agent rightly treats as data); this approval
+#            is given at the second gate (case 19)
 #          The harness stops at the first question the agent asks the farmer.
 #          Paid runs need --live-search for live_search: true (cases 3, 12, 17).
 # expect:  deterministic checks (evals/checks.py). Always-on checks run when they apply:

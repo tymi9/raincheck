@@ -235,7 +235,10 @@ class ScriptedClient:
             return self._tools(("calculate_irrigation_roi", {"assumptions_id": approval["assumptions_id"]}))
         if not calc.get("ok"):
             return self._tools(("escalate_to_expert", {"note": "The calculator could not run on these assumptions."}))
-        if calc.get("farmer_request"):  # the farmer wants to change an assumption: ask again, same choices
+        revision = any(isinstance(m["content"], list) and any(
+            isinstance(b, dict) and b.get("type") == "text" and 'pressed "Change assumptions"' in b.get("text", "")
+            for b in m["content"]) for m in messages if m["role"] == "user")
+        if revision and len(results("request_user_approval")) == 1:  # ask again, same choices
             choices = next(inp for n, inp, _ in reversed(calls) if n == "request_user_approval")
             return self._tools(("request_user_approval", choices))
         must_escalate = ("Escalation required by code" in first or calc.get("escalation_required")

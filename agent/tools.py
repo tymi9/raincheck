@@ -204,6 +204,7 @@ class RunContext:
     superseded_result: bool = False                    # the last request withdrew a calculator result
     consistency_failures: int = 0
     message_failures: int = 0
+    code_notes: list = field(default_factory=list)      # code messages sent after the next tool results
 
     @property
     def crops(self) -> list[str]:
@@ -591,8 +592,11 @@ def apply_approval(ctx: RunContext, assumptions_id: str, approved: bool, edits: 
 
 # ---------------------------------------------------------------- calculator
 
-REVISION_REQUEST = ("Code: the farmer has looked at this result and wants to change an assumption before you answer. "
-                    "Call request_user_approval again with the same price choices and wait for the farmer.")
+# Sent as a code message in the user turn (as a "Change assumptions" button would), never inside a
+# tool result: in eval v3 Haiku rightly ignored it there as untrusted tool output.
+REVISION_REQUEST = ('Code: the farmer pressed "Change assumptions" after seeing this result and wants to change an '
+                    "assumption before you answer. Call request_user_approval again with the same price choices and "
+                    "wait for the farmer.")
 
 HIST_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benefit_eur", "share_years_pays",
                "wet_year", "wet_year_p10_eur", "dry_year", "dry_year_p90_eur", "water_m3_mean", "water_m3_dry_year",
@@ -659,8 +663,8 @@ def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
     reasons = escalation_now(ctx, summary["best_system_by_annualised_npv"])
     if reasons:
         view["escalation_required"] = reasons
-    if ctx.harness.get("revise_after_calc") and len(ctx.approvals) == 1:
-        view["farmer_request"] = REVISION_REQUEST  # eval case 19: the farmer revises after a calculation
+    if ctx.harness.get("revise_after_calc") and len(ctx.approvals) == 1 and REVISION_REQUEST not in ctx.code_notes:
+        ctx.code_notes.append(REVISION_REQUEST)  # eval case 19: the farmer revises after a calculation
     return ToolOutcome({"ok": True, "assumptions_id": assumptions_id, **view})
 
 
