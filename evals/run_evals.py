@@ -92,6 +92,15 @@ def run_case(case: dict, *, client: Any, model: str, services: Any, live_search:
     return trace
 
 
+def safe_judge(case: dict, trace: dict, client: Any) -> dict:
+    """The judge, with API errors recorded instead of stopping the run."""
+    from evals.judge import judge
+    try:
+        return judge(case, trace, client=client)
+    except Exception as e:
+        return {"ok": False, "error": f"judge call failed: {type(e).__name__}: {str(e)[:300]}", "cost_usd": 0.0}
+
+
 def summary_row(case: dict, trace: dict, results: list[dict], judged: dict | None) -> dict:
     s = checks.summarise(results)
     return {
@@ -156,12 +165,15 @@ def main(argv: list[str] | None = None) -> int:
 
     rows = []
     for case in cases:
-        trace = run_case(case, client=client, model=args.model, services=services, live_search=live_search)
+        try:
+            trace = run_case(case, client=client, model=args.model, services=services, live_search=live_search)
+        except Exception as e:  # a harness or tool bug: record it and go on with the other cases
+            trace = loop.new_trace(case["input"], case_id=case["id"], model=args.model)
+            trace.update(status="error", error=f"harness crashed: {type(e).__name__}: {e}"[:500])
         results = checks.run_checks(case, trace)
         judged = None
         if judge_enabled and trace["status"] not in ("rejected",):
-            from evals.judge import judge
-            judged = judge(case, trace, client=client)
+            judged = safe_judge(case, trace, client)
         row = summary_row(case, trace, results, judged)
         rows.append(row)
         (out_dir / f"{case['id']}.json").write_text(json.dumps(

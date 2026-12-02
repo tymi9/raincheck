@@ -537,3 +537,12 @@ def test_final_answer_and_approval_tools_are_strict():
 
     for name in ("submit_final_answer", "request_user_approval"):
         check(by_name[name]["input_schema"])
+
+
+def test_judge_errors_are_recorded_not_raised():
+    class Down:
+        def create(self, **kw):
+            raise RuntimeError("503")
+
+    out = run_evals.safe_judge(_case(1), {"status": "done"}, Down())
+    assert out["ok"] is False and "503" in out["error"]
