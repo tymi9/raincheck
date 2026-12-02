@@ -29,6 +29,7 @@ class CropParams:
     season_frac: Mapping[int, float]  # month -> share of the month inside the season
     ym: float                         # unstressed yield, t/ha (default; may be calibrated)
     price: float                      # EUR per t
+    extra_cost_per_t: float = 0.0     # cost that scales with yield: harvest, haulage, sorting, drying
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,7 @@ class SystemParams:
     kwh_per_m3: float
     annual_cost_per_ha: float = 0.0
     min_field_ha: float = 0.0
+    labour_eur_m3: float = 0.0        # moving hose-reels etc., per m3 applied
 
 
 @dataclass(frozen=True)
@@ -221,9 +223,8 @@ def simulate(inp: CalcInputs) -> dict:
                 gain = ym[c] - y_rainfed
                 water_m3 = b.i_net / sysp.efficiency * 10.0 * inp.ha
                 benefit = (
-                    gain * inp.ha * crop.price * price_factor[scen]
-                    - water_m3 * eco.water_price
-                    - water_m3 * sysp.kwh_per_m3 * eco.electricity_price
+                    gain * inp.ha * (crop.price * price_factor[scen] - crop.extra_cost_per_t)
+                    - water_m3 * (eco.water_price + sysp.kwh_per_m3 * eco.electricity_price + sysp.labour_eur_m3)
                     - eco.om_rate * capex
                     - sysp.annual_cost_per_ha * inp.ha
                 )
@@ -277,6 +278,9 @@ def simulate(inp: CalcInputs) -> dict:
             "annual_capital_charge_eur": _round(capital_charge),
             "lifetime_years": sysp.lifetime,
             "efficiency": sysp.efficiency,
+            "kwh_per_m3": sysp.kwh_per_m3,
+            "labour_eur_m3": sysp.labour_eur_m3,
+            "annual_cost_eur_ha": sysp.annual_cost_per_ha,
             "suitable_for_field": suitable,
             "suitability_note": None if suitable else f"needs at least {sysp.min_field_ha:g} ha",
             "scenarios": scen_out,
@@ -300,6 +304,7 @@ def simulate(inp: CalcInputs) -> dict:
             "water_price_eur_m3": eco.water_price,
             "electricity_price_eur_kwh": eco.electricity_price,
             "crop_prices_eur_t": {c: inp.crops[c].price for c in dict.fromkeys(inp.rotation)},
+            "extra_cost_eur_t": {c: inp.crops[c].extra_cost_per_t for c in dict.fromkeys(inp.rotation)},
         },
         "ym_t_ha": {c: _round(v, 2) for c, v in ym.items()},
         "ym_calibrated": {c: bool(inp.typical_yields.get(c)) for c in ym},

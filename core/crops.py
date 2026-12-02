@@ -110,6 +110,7 @@ def crop_params(crop: str, country: str, price_eur_t: float, ym_t_ha: float | No
         season_frac=season_frac,
         ym=ym_t_ha if ym_t_ha is not None else default_ym(crop, country)["value"],
         price=price_eur_t,
+        extra_cost_per_t=c["extra_cost_eur_t"][country]["value"],
     )
 
 
@@ -127,6 +128,7 @@ def system_params(country: str, overrides: dict[str, dict] | None = None) -> lis
             kwh_per_m3=o.get("kwh_per_m3", s["kwh_per_m3"]["value"]),
             annual_cost_per_ha=o.get("annual_cost_eur_ha", s["annual_cost_eur_ha"]["value"]),
             min_field_ha=s["min_field_ha"]["value"],
+            labour_eur_m3=o.get("labour_eur_m3", s["labour_eur_m3"]["value"]),
         ))
     return out
 
@@ -134,8 +136,9 @@ def system_params(country: str, overrides: dict[str, dict] | None = None) -> lis
 def default_economics(country: str, water_source: str, **overrides: float) -> Economics:
     d = load_defaults()
     water = d["water_price_eur_m3"][country].get(water_source)
+    fixed = d["fixed_capex_eur"]
     values = dict(
-        fixed_capex=d["fixed_capex_eur"]["value"],
+        fixed_capex=fixed.get(water_source, fixed["well"])["value"],  # none/unknown: assume a well is needed
         water_price=water["value"] if water else 0.0,
         electricity_price=d["electricity_eur_kwh"][country]["value"],
         om_rate=d["economics"]["om_rate"]["value"],

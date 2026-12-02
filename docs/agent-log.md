@@ -83,3 +83,37 @@ Design findings during planning that changed the spec:
 **Hypothesis check on real weather (free, Open-Meteo)**: case 1 YES (matches) but center pivot edges hose-reel by 2% on annualised NPV; case 4 Oviedo comes out YES for hose-reel (small positive NPV), so its NO/MARGINAL hypothesis fails; case 5 Toledo NO (matches). Poznań potato payback is 0.2 years, which is not credible: the economics have no per-tonne cost for the extra harvest and use the 2024 potato price, a peak year. Raised with the user before freezing the cases.
 
 **Agent**: Claude Code (orchestration, spot checks, edits) with four Claude Code research subagents. Codex not used yet.
+
+## Day 1, economics check: why was payback 0.2 years? (Claude Code, Opus 5.5)
+
+**Asked**: "Fix economics now. Before applying it, check why payback is 0.2 years: show capex/ha, yield gain, revenue gain and costs for case 1 against sources. Price and harvest cost alone shouldn't explain it."
+
+**How it was found**: a scratch script broke case 1 (Poznań, potato, 40 ha, well, hose-reel) into per-year water balance and per-ha economics from the calculator internals, on the cached ERA5 weather. Each line was then compared with published figures. Claude Code read the two key sources itself: the WODR Poznań December 2024 crop budgets (potato, maize, sugar beet) and Fricke (2013), "Wirtschaftlichkeit der Feldbewässerung" (DLG, LfULG Sachsen), a full cost breakdown of a 100 ha hose-reel scheme. The web-fetch agent could not read the Saxony PDF, so the text was extracted locally with a short Swift PDFKit script (no `pdftoppm` on this Mac).
+
+**Decomposition, case 1 hose-reel, per ha** (before → after):
+
+| Item | Before | After | Source check |
+|---|---|---|---|
+| Capex | 1,019 (850 + 169 fixed share) | 2,590 (1,340 + 1,250 fixed share) | Fricke: 1,840/ha for a complete scheme; our 850 came from used-machine listings and left out buried mains, hydrants and the pump unit. **Biggest single error, about 2.5×** |
+| Price | 276.3 EUR/t (2024) | 196.8 (Olympic 2020–2024) | 2024 is the highest PL potato price since 2010 |
+| Yield gain | 16.6 t/ha (+59% of rainfed) | unchanged | Rolbiecki light soils +91%; Hamerstorf trial +17.2 t/ha (+30%) with 132 mm. Plausible for light soil (S0 = 50 mm), high for heavier soils |
+| Revenue gain | 4,590 | 3,269 | |
+| Extra-tonne cost | 0 | 332 (20 EUR/t) | WODR: harvest + haulage + sorting 88.7 PLN/t; Fricke Hamerstorf 225/ha for +17.2 t |
+| Energy | 0.55 kWh/m³ → 345 | 0.60 → 377 | Fricke deep well 0.60 |
+| Labour | 0 | 47 (0.02 EUR/m³) | Fricke 0.4 h/ha per 30 mm at 15 EUR/h |
+| Water fee, O&M | 26, 31 | 26, 78 | O&M is 3% of a bigger capex |
+| Net benefit | about 4,200 | 2,409 | |
+| **Payback** | **0.2 years** | **1.1 years** | Fricke Hamerstorf about 1 year; Lipiński (2015) 1.72 years |
+
+So the user was right: price and harvest cost explained less than half the gap. The capex was the main problem. It was a used-machine price, not the cost of a working scheme, and the fixed capex assumed a small pump. Irrigation need (net 166 mm vs 70–125 mm measured in Polish trials) and ERA5 P and ET0 (each about 10% above station data, so they partly cancel) are left as they are and noted as limitations.
+
+**Done**: `core/prices.py` Olympic 5-year average (fixture re-recorded for 2020–2024); `core/model.py` `extra_cost_per_t` (crop) and `labour_eur_m3` (system) in the benefit formula and outputs, low-price scenario cuts the price only; `core/crops.py` fixed capex by water source; `data/defaults.yaml` (prices, hose-reel capex 1,340, kWh 0.60, labour 0.02, fixed capex well 50,000 / canal 30,000 / municipal 30,000); `data/crops.yaml` `extra_cost_eur_t` (WODR; ES reuses PL, low confidence); SPEC sections 6 and 7. 234 offline tests pass. No API spend.
+
+**All map-pin eval cases after the fix** (free, cached weather): case 1 YES, payback 1.1 years for hose-reel, but center pivot still has the higher annualised NPV; case 2 YES, potato carries 83–110% of the benefit; case 4 Oviedo now NO for every system (matches the hypothesis); case 5 NO; case 7 and case 10 (Poznań maize) NO, matching Polish experience that grain maize irrigation rarely pays.
+
+**Open questions for the user (not changed silently)**:
+- *EUR 100k escalation trigger* (SPEC section 8): with realistic capex, every Poznań case passes it (case 1 hose-reel 103,600), so nearly every Polish run would escalate.
+- *Pivot vs hose-reel*: Fricke shows 98% of irrigated area in Lower Saxony uses hose-reels. The model gives a pivot the whole field, but a circle covers only 78.5% of a square field. With that corner loss, a rough estimate puts case 1 hose-reel ahead (about 86k vs 72k EUR/year annualised NPV). Pivot capex is also our weakest value (US survey, 2017).
+- *Fixed capex does not scale*: 50,000 EUR for a well and pump sized for 100 ha is charged to a 0.3 ha field and a 2,000 ha one alike. The verdicts do not change (case 5 stays NO; case 6 runs on a canal and escalates on size), but the numbers at both ends are rough.
+
+**Agent**: Claude Code, single agent (decomposition, source reading, edits). Codex not used yet.

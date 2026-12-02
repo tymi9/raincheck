@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from core import model
@@ -168,6 +170,33 @@ def test_benefit_formula_one_year():
     capex = 10_000 + 1500 * 10
     expected = 10 * loss * 10 * 100 - water * 0.05 - water * 0.5 * 0.15 - 0.03 * capex
     assert r["series"]["historical"]["hose_reel"][0]["net_benefit_eur"] == round(expected)
+
+
+def test_extra_tonne_cost_and_labour_reduce_benefit():
+    hist = weather([2000], 0, 150)
+    eco = economics(om_rate=0.03, water_price=0.05, electricity_price=0.15)
+    c = replace(crop(), extra_cost_per_t=20.0)
+    sysp = replace(system(), labour_eur_m3=0.02)
+    r = model.simulate(inputs(hist=hist, ha=10.0, eco=eco, crops={"test": c}, systems=[sysp]))
+    loss = 1 - 50 / 300
+    gain_t = 10 * loss * 10                       # Ym 10 t/ha x loss x 10 ha
+    water = 250 / 0.75 * 10 * 10
+    capex = 10_000 + 1500 * 10
+    expected = gain_t * (100 - 20) - water * (0.05 + 0.5 * 0.15 + 0.02) - 0.03 * capex
+    assert r["series"]["historical"]["hose_reel"][0]["net_benefit_eur"] == round(expected)
+    assert r["inputs"]["extra_cost_eur_t"] == {"test": 20.0}
+    assert r["systems"]["hose_reel"]["labour_eur_m3"] == 0.02
+
+
+def test_low_price_cut_does_not_touch_extra_tonne_cost():
+    eco = economics(water_price=0, electricity_price=0, om_rate=0)
+    c = replace(crop(), extra_cost_per_t=30.0)
+    sc = model.simulate(inputs(eco=eco, crops={"test": c}))["systems"]["hose_reel"]["scenarios"]
+    base = model.simulate(inputs(eco=eco))["systems"]["hose_reel"]["scenarios"]
+    gain_value = base["historical"]["mean_net_benefit_eur"]      # gain_t x 100
+    # historical: gain_t x (100 - 30); low price: gain_t x (80 - 30)
+    assert sc["historical"]["mean_net_benefit_eur"] == pytest.approx(0.7 * gain_value, abs=1)
+    assert sc["low_price"]["mean_net_benefit_eur"] == pytest.approx(0.5 * gain_value, abs=1)
 
 
 def test_low_price_is_eighty_percent_of_revenue():

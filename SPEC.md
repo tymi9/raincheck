@@ -98,6 +98,8 @@ All HTTP tools: 10-second timeout, one retry, disk cache keyed by request, and a
 
 Spain: no Eurostat data. Research a default from the Spanish agriculture ministry's prices received by farmers and store it with its source.
 
+**Changed 2026-12-02 (economics check)**: the default price is no longer the latest year. `get_crop_prices` returns the Olympic average of the latest five published years (drop the highest and lowest, average the other three; plain mean if fewer than five years), plus every yearly value and the latest one. 2024 was a price peak: PL potato 276.3 EUR/t is the highest since 2010, the 2020–2024 Olympic average is 196.8. Defaults (EUR/t) PL / ES: maize 165.6 / 247.7, potato 196.8 / 325.8, sugar beet 36.5 / 37.7.
+
 ## 7. Calculation model (`core/model.py`, pure functions, unit tested)
 
 For each season y and crop c:
@@ -143,6 +145,9 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 - Pumping energy is per system (`kwh_per_m3` in `data/defaults.yaml`), and systems can carry an annual cost per ha (drip tape): `benefit_y` also subtracts `annual_cost_per_ha * ha`.
 - "Share of years where irrigation pays" = share of seasons with `benefit_y >= capex * CRF(discount rate, lifetime)`. Outputs also include `annualised_npv` (NPV x CRF) to compare systems with different lifetimes, and a `suitable_for_field` flag from `min_field_ha` (center pivot needs at least 10 ha).
 - NPV uses the mean annual benefit over the scenario's seasons as a constant annuity over the system lifetime.
+- **Changed 2026-12-02 (economics check)**: `benefit_y` also charges the costs that scale with the extra harvest and the labour of moving sprinklers:
+  `benefit_y = gain_t * (crop_price * price_factor - extra_cost_per_t) - water_m3 * (water_price + kwh_per_m3 * electricity_price + labour_per_m3) - om_rate * capex - annual_cost_per_ha * ha`.
+  `extra_cost_per_t` per crop and country is in `data/crops.yaml` (WODR Poznań Dec 2024: potato harvest, haulage and sorting 20 EUR/t; maize drying and haulage 60 EUR/t; sugar beet factory service 1.1 EUR/t). The `low_price` scenario cuts the price only, not these costs. Fixed capex now depends on the water source (well 50,000; canal or river 30,000; municipal 30,000 EUR per farm; `none`/`unknown` use the well).
 - Yield output per scenario: rainfed and irrigated mean yield (t/ha) and the gain in t/ha; the gain in % of the rainfed yield is reported only when the rainfed yield is at least 20% of the irrigated one (otherwise it explodes, e.g. 3,500% for rainfed maize near Toledo). Added 2026-12-02, Block 2D.
 
 ### Other defaults (in `data/defaults.yaml`, each with a source column)
@@ -151,11 +156,12 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 |---|---|---|---|
 | Application efficiency | 0.90 (FAO TM4 Table 8) | 0.70 (USBR traveling gun 60-75%; was 0.75) | 0.85 (USBR pivot 75-90%) |
 | Lifetime (years) | 12 (assumption, no source found) | 15 (assumption, no source found) | 25 (K-State survey 2017) |
-| Capex per ha, PL / ES (EUR) | 730 / 730 | 850 / 850 | 2,000 / 2,000 |
-| Pumping energy (kWh/m³) | 0.25 | 0.55 | 0.33 |
+| Capex per ha, PL / ES (EUR) | 730 / 730 | 1,340 / 1,340 (Fricke 2013: mains, hydrants, 2 machines per 100 ha; was 850 from used-machine listings) | 2,000 / 2,000 |
+| Pumping energy (kWh/m³) | 0.25 | 0.60 (Fricke 2013, deep well; was 0.55) | 0.33 |
+| Labour (EUR/m³) | 0 | 0.02 (Fricke 2013: 0.4 h/ha per 30 mm at 15 EUR/h) | 0 |
 | Annual cost per ha (EUR) | 500 (tape) | 0 | 0 |
 
-Also: fixed capex EUR 6,750 per farm (well, pump, filter, permit; bottom-up PL); water (non-energy) per m³: PL well 0.011 (Dz.U. 2023 poz. 2471), PL surface 0.013, PL municipal 1.21, ES well 0, ES canal 0.017 (CH Duero canon + tarifa per ha / 5,000 m³), ES municipal 1.21 (placeholder, `research`); O&M 3% of capex per year; discount rate 6%. Default Ym (t/ha) PL / ES: maize 11 / 13, potato 45 / 40, sugar beet 80 / 90.
+Also: fixed capex per farm by water source (well 50,000 = 60 m well 20,000 + pump with grid connection and controls 30,000, Fricke 2013, sized for 100 ha; canal/river and municipal 30,000, pump only; was 6,750 for any source); water (non-energy) per m³: PL well 0.011 (Dz.U. 2023 poz. 2471), PL surface 0.013, PL municipal 1.21, ES well 0, ES canal 0.017 (CH Duero canon + tarifa per ha / 5,000 m³), ES municipal 1.21 (placeholder, `research`); O&M 3% of capex per year; discount rate 6%. Default Ym (t/ha) PL / ES: maize 11 / 13, potato 45 / 40, sugar beet 80 / 90.
 
 **Sourced 2026-12-02 (Block 2D)**: every value in `data/defaults.yaml` and `data/crops.yaml` now has a source, a status (`sourced` / `verify` / `research`) and a confidence. Capex values are low-confidence (installer interviews, dealer lists, a US survey and forum figures); Spanish capex reuses Polish values where no Spanish price was found. Details and URLs are in the YAML files; the research log is in `docs/agent-log.md`.
 

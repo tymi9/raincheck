@@ -4,7 +4,10 @@ Both use the Eurostat dissemination API (JSON-stat 2.0). Results carry the datas
 period and a human-readable source URL so the approval table can cite them.
 
 - Crop prices: `apri_ap_crpouta` (selling prices of crop products, absolute prices),
-  latest year with a value per crop, converted to EUR per tonne.
+  converted to EUR per tonne. The default price is the Olympic average of the latest
+  five years (drop the highest and lowest, average the other three), because an
+  irrigation system lives 12-25 years and a single year can be a peak (Polish potato
+  2024: EUR 276/t, the highest since 2010). The latest year is reported alongside.
 - Electricity: `nrg_pc_205` (non-household consumers, bi-annual), band IB
   (20-499 MWh a year, a typical irrigation pump), excluding VAT and other recoverable
   taxes (farms reclaim VAT), latest semester with a value.
@@ -32,7 +35,8 @@ CROP_CODES = {
 }
 ENERGY_BAND = "MWH20-499"
 ENERGY_TAX = "X_VAT"
-LOOKBACK_YEARS = 6
+LOOKBACK_YEARS = 7  # enough to hold five published years
+PRICE_YEARS = 5
 
 Fetch = Callable[..., dict]
 
@@ -76,6 +80,15 @@ def _period_key(period: str) -> tuple[int, int]:
     return int(year), int(half or 0)
 
 
+def olympic_average(values: list[float]) -> float:
+    """Mean after dropping the highest and lowest value (needs 5+ values); plain mean otherwise."""
+    if not values:
+        raise ValueError("no values")
+    if len(values) >= 5:
+        values = sorted(values)[1:-1]
+    return sum(values) / len(values)
+
+
 def get_crop_prices(country: str, crops: list[str], *, today: date | None = None, fetch: Fetch = fetch_json) -> dict:
     unknown = [c for c in crops if c not in CROP_CODES]
     if unknown:
@@ -98,13 +111,21 @@ def get_crop_prices(country: str, crops: list[str], *, today: date | None = None
         if not mine:
             missing.append(crop)
             continue
-        latest = max(mine, key=lambda row: _period_key(row["time"]))
+        mine = sorted((r for r in mine if r["value"] is not None), key=lambda row: _period_key(row["time"]))
+        if not mine:
+            missing.append(crop)
+            continue
+        recent = mine[-PRICE_YEARS:]
+        yearly = {int(r["time"]): round(r["value"] * to_eur_t, 2) for r in recent}
+        latest = recent[-1]
         prices[crop] = {
-            "eur_t": round(latest["value"] * to_eur_t, 2),
-            "published_value": latest["value"],
-            "published_unit": "EUR per 1000 kg" if to_eur_t == 1.0 else "EUR per 100 kg",
+            "eur_t": round(olympic_average(list(yearly.values())), 2),
+            "method": "olympic_average_5y" if len(yearly) >= PRICE_YEARS else f"mean_{len(yearly)}y",
+            "yearly_eur_t": yearly,
+            "latest_eur_t": yearly[int(latest["time"])],
             "year": int(latest["time"]),
             "provisional": latest["status"] == "p",
+            "published_unit": "EUR per 1000 kg" if to_eur_t == 1.0 else "EUR per 100 kg",
         }
     return {
         "ok": True,

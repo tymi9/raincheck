@@ -36,26 +36,53 @@ def test_parse_jsonstat_list_values():
     assert [r["t"] for r in prices.parse_jsonstat(data)] == ["a", "c"]
 
 
-def test_poland_crop_prices_match_spec_defaults():
+def test_olympic_average_drops_extremes():
+    assert prices.olympic_average([1, 2, 3, 4, 100]) == 3.0
+    assert prices.olympic_average([10, 20]) == 15.0          # under 5 values: plain mean
+    with pytest.raises(ValueError):
+        prices.olympic_average([])
+
+
+def test_poland_crop_prices_are_olympic_averages():
     r = prices.get_crop_prices("PL", ["maize", "potato", "sugar_beet"], today=TODAY,
                                fetch=fixture("eurostat_crop_prices_pl_es.json"))
     assert r["ok"] and r["missing"] == []
-    assert r["prices"]["maize"]["eur_t"] == 154.5      # 15.45 per 100 kg (SPEC section 6)
-    assert r["prices"]["potato"]["eur_t"] == 276.3     # 27.63 per 100 kg
-    assert r["prices"]["sugar_beet"]["eur_t"] == 40.97  # already per tonne
-    assert r["prices"]["maize"]["year"] == 2024
+    potato = r["prices"]["potato"]
+    # 2020-2024: 145.4 / 132.8 / 192.8 / 252.1 / 276.3; drop 132.8 and 276.3
+    assert potato["eur_t"] == pytest.approx(196.77, abs=0.01)
+    assert potato["latest_eur_t"] == 276.3 and potato["year"] == 2024
+    assert potato["method"] == "olympic_average_5y"
+    assert sorted(potato["yearly_eur_t"]) == [2020, 2021, 2022, 2023, 2024]
+    assert r["prices"]["maize"]["eur_t"] == pytest.approx(165.57, abs=0.01)
+    assert r["prices"]["sugar_beet"]["eur_t"] == pytest.approx(36.46, abs=0.01)
+    assert r["prices"]["sugar_beet"]["published_unit"] == "EUR per 1000 kg"
     assert "apri_ap_crpouta" in r["source"]
 
 
 def test_spain_has_eurostat_prices_now():
     r = prices.get_crop_prices("ES", ["maize", "potato", "sugar_beet"], today=TODAY,
                                fetch=fixture("eurostat_crop_prices_pl_es.json"))
-    assert r["prices"]["maize"]["eur_t"] == pytest.approx(226.4)
-    assert r["prices"]["potato"]["eur_t"] == pytest.approx(453.0)
-    assert r["prices"]["sugar_beet"] == {
-        "eur_t": 56.4, "published_value": 56.4, "published_unit": "EUR per 1000 kg",
-        "year": 2024, "provisional": True,
+    assert r["prices"]["maize"]["eur_t"] == pytest.approx(247.73, abs=0.01)
+    assert r["prices"]["potato"]["eur_t"] == pytest.approx(325.77, abs=0.01)
+    beet = r["prices"]["sugar_beet"]
+    assert beet["eur_t"] == pytest.approx(37.73, abs=0.01)
+    assert beet["latest_eur_t"] == 56.4 and beet["provisional"] is True
+
+
+def test_short_history_uses_plain_mean():
+    two_years = {
+        "id": ["prod_veg", "geo", "time"], "size": [1, 1, 2],
+        "dimension": {
+            "prod_veg": {"category": {"index": {"05120000": 0}}},
+            "geo": {"category": {"index": {"PL": 0}}},
+            "time": {"category": {"index": {"2023": 0, "2024": 1}}},
+        },
+        "value": {"0": 25.21, "1": 27.63},
     }
+    r = prices.get_crop_prices("PL", ["potato"], today=TODAY, fetch=lambda *a, **k: {"ok": True, "data": two_years})
+    potato = r["prices"]["potato"]
+    assert potato["method"] == "mean_2y"
+    assert potato["eur_t"] == pytest.approx((252.1 + 276.3) / 2, abs=0.01)
 
 
 def test_no_data_is_missing_not_failure():
@@ -74,7 +101,7 @@ def test_request_parameters():
     prices.get_crop_prices("PL", ["maize", "sugar_beet"], today=TODAY, fetch=fetch)
     assert seen["url"].endswith("/apri_ap_crpouta")
     assert seen["params"]["prod_veg"] == ["01500000", "02400000"]
-    assert seen["params"]["sinceTimePeriod"] == "2020"
+    assert seen["params"]["sinceTimePeriod"] == "2019"   # LOOKBACK_YEARS = 7 before 2026
 
 
 def test_unknown_crop():

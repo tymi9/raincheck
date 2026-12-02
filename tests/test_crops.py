@@ -78,6 +78,26 @@ def test_default_economics_with_override():
     assert eco.electricity_price == 0.2 and eco.s0 == 50 and eco.discount_rate == 0.06
 
 
+def test_fixed_capex_depends_on_water_source():
+    d = crops.load_defaults()["fixed_capex_eur"]
+    assert crops.default_economics("PL", "well").fixed_capex == d["well"]["value"]
+    assert crops.default_economics("ES", "canal_river").fixed_capex == d["canal_river"]["value"]
+    assert crops.default_economics("PL", "municipal").fixed_capex == d["municipal"]["value"]
+    # no water source yet: the farmer would have to drill a well
+    assert crops.default_economics("PL", "none").fixed_capex == d["well"]["value"]
+    assert d["canal_river"]["value"] < d["well"]["value"]
+
+
+def test_per_tonne_costs_and_labour_are_loaded():
+    for country in ("PL", "ES"):
+        for key in ("maize", "potato", "sugar_beet"):
+            p = crops.crop_params(key, country, 100.0)
+            assert 0 < p.extra_cost_per_t < 100.0
+        labour = {s.key: s.labour_eur_m3 for s in crops.system_params(country)}
+        assert labour["hose_reel"] > 0 and labour["drip"] == 0 and labour["center_pivot"] == 0
+    assert crops.system_params("PL", overrides={"hose_reel": {"labour_eur_m3": 0.05}})[1].labour_eur_m3 == 0.05
+
+
 def test_full_pipeline_on_defaults_runs():
     hist = {y: {m: (40.0, 120.0) for m in range(1, 13)} for y in range(1995, 2025)}
     fut = {y: {m: (35.0, 130.0) for m in range(1, 13)} for y in range(2035, 2051)}

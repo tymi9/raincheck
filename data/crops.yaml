@@ -16,6 +16,7 @@ sources:
   eurostat_yields: "Eurostat apro_cpsh1, crop production in EU standard humidity, yield t/ha 2020-2025, fetched 2026-12-02. https://ec.europa.eu/eurostat/databrowser/view/apro_cpsh1/default/table"
   coboru_maize: "COBORU post-registration variety trials (PDO) 2023, grain maize: 109-120 dt/ha by maturity group (high input, rainfed). https://coboru.gov.pl/Publikacje_COBORU/Wyniki_PDO/WPDO_kukurydza_2023.pdf"
   mapa_anuario: "MAPA Anuario de Estadística (2022, 2023 avance), chapter 7: secano/regadío yields. https://www.mapa.gob.es/es/estadistica/temas/publicaciones/anuario-de-estadistica/"
+  wodr_2024: "WODR Poznań, Kalkulacje rolnicze, December 2024 (ziemniaki_jadalne.pdf, kukurydza_na_ziarno.pdf, buraki_cukrowe.pdf). https://wodr.poznan.pl/images/2025/doradztwo/ekonomika/grudzien_2024/"
   acor_beet: "ACOR (Duero sugar cooperative) campaign yields 2022/23-2024/25: 103, 94.6, 87.3 t/ha, Agronews Castilla y León. https://www.agronewscastillayleon.com/acor-cierra-campana-24-25/"
 
 crops:
@@ -29,6 +30,11 @@ crops:
     seasons:
       PL: {planting: "05-01", stages: [30, 40, 50, 30], source: fao56_t11, note: "Row 'April, Spain (spr, sum.); Calif.' shifted to a 1 May sowing; season May-Sep"}
       ES: {planting: "04-15", stages: [30, 40, 50, 30], source: fao56_t11, note: "Row 'April, Spain (spr, sum.); Calif.'; season Apr-Sep"}
+    extra_cost_eur_t:  # costs that scale with yield, charged on the extra tonnes only
+      PL: {value: 60.0, source: wodr_2024, status: sourced, confidence: medium,
+           note: "grain drying 30% -> 14% moisture 2,222.75 PLN/ha on 8.5 t/ha (26.15 PLN/dt) + haulage 34.05 PLN/ha = 265.5 PLN/t at 4.4425 PLN/EUR; combine and sowing are per ha, not per tonne"}
+      ES: {value: 60.0, source: wodr_2024, status: verify, confidence: low,
+           note: "no Spanish source; Polish drying cost used (Spanish maize is often harvested drier, so this is conservative)"}
     default_ym_t_ha:   # unstressed (fully irrigated) yield used when the farmer gives none
       PL: {value: 11.0, source: coboru_maize, status: verify, confidence: medium,
            note: "Eurostat national mean 7.0-7.7 t/ha 2020-2025 (mostly rainfed); COBORU high-input trials 10.9-12.0 t/ha. Ym between the two, at the trial level"}
@@ -47,6 +53,10 @@ crops:
     seasons:
       PL: {planting: "04-20", stages: [30, 35, 50, 30], source: fao56_t11, note: "Row 'April, Europe'; season Apr-Sep"}
       ES: {planting: "02-20", stages: [30, 35, 50, 30], source: fao56_t11, note: "Row 'April, Europe' shifted to a February planting (early potatoes); season Feb-Jul"}
+    extra_cost_eur_t:
+      PL: {value: 20.0, source: wodr_2024, status: sourced, confidence: medium,
+           note: "harvest (contract combine) 2,230.98 + haulage 272.43 + sorting 158.82 PLN/ha on 30 t/ha = 88.7 PLN/t at 4.4425 PLN/EUR; storage and packing not included. Cross-check: Fricke 2013 Hamerstorf trial, 225 EUR/ha extra fertiliser and machinery for +17.2 t/ha (13 EUR/t)"}
+      ES: {value: 20.0, source: wodr_2024, status: verify, confidence: low, note: "no Spanish source; Polish value used"}
     default_ym_t_ha:
       PL: {value: 45.0, source: eurostat_yields, status: verify, confidence: low,
            note: "Eurostat national mean 29.6-34.8 t/ha 2020-2025 (mostly rainfed). Polish irrigation trials: Kruszyn 2001-03 sprinkler 37.7 vs 22.2 t/ha rainfed; IHAR Jadwisin drip about 50 t/ha (abstracts only). Ym between them"}
@@ -65,6 +75,10 @@ crops:
     seasons:
       PL: {planting: "04-10", stages: [50, 40, 50, 40], source: fao56_t11, note: "Row 'April, Idaho, USA' (continental); season Apr-Oct"}
       ES: {planting: "03-20", stages: [30, 45, 90, 15], source: fao56_t11, note: "Row 'March, Calif., USA'; northern Spain spring sowing, season Mar-Sep"}
+    extra_cost_eur_t:
+      PL: {value: 1.1, source: wodr_2024, status: sourced, confidence: medium,
+           note: "sugar factory service: transport, cleaning and loading 0.50 PLN/dt = 5 PLN/t at 4.4425 PLN/EUR; harvesting is charged per ha"}
+      ES: {value: 1.1, source: wodr_2024, status: verify, confidence: low, note: "no Spanish source; Polish value used"}
     default_ym_t_ha:
       PL: {value: 80.0, source: eurostat_yields, status: verify, confidence: low,
            note: "Eurostat national mean 60.8-71.9 t/ha 2020-2025, rising; no recent Polish irrigated trial found. Ym set above the 2025 national mean"}

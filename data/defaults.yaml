@@ -9,15 +9,15 @@
 # crop prices that triggers escalation (SPEC section 8, layer 4). Everything else is
 # `default_sourced`. PLN converted at the ECB reference rate 4.4425 PLN/EUR (2026-12-01).
 
-crop_prices_eur_t:
+crop_prices_eur_t:     # Olympic average 2020-2024 (drop highest and lowest of 5 years, mean of 3); fetched 2026-12-02
   PL:
-    maize:      {value: 154.5, source: "Eurostat apri_ap_crpouta, PL, 2024, code 01500000 (15.45 EUR/100 kg)", status: sourced}
-    potato:     {value: 276.3, source: "Eurostat apri_ap_crpouta, PL, 2024, code 05120000 (27.63 EUR/100 kg)", status: sourced}
-    sugar_beet: {value: 40.97, source: "Eurostat apri_ap_crpouta, PL, 2024, code 02400000", status: sourced}
+    maize:      {value: 165.6, status: sourced, confidence: high, source: "Eurostat apri_ap_crpouta, PL, code 01500000, 2020-2024: 134.8 / 175.8 / 249.6 / 166.4 / 154.5 EUR/t"}
+    potato:     {value: 196.8, status: sourced, confidence: high, source: "Eurostat apri_ap_crpouta, PL, code 05120000, 2020-2024: 145.4 / 132.8 / 192.8 / 252.1 / 276.3 EUR/t (2024 is the highest since 2010)"}
+    sugar_beet: {value: 36.5,  status: sourced, confidence: high, source: "Eurostat apri_ap_crpouta, PL, code 02400000, 2020-2024: 22.9 / 26.8 / 41.6 / 41.8 / 41.0 EUR/t"}
   ES:
-    maize:      {value: 226.4, source: "Eurostat apri_ap_crpouta, ES, 2024, code 01500000 (22.64 EUR/100 kg), fetched 2026-12-02", status: sourced}
-    potato:     {value: 453.0, source: "Eurostat apri_ap_crpouta, ES, 2024, code 05120000 (45.30 EUR/100 kg), fetched 2026-12-02", status: sourced}
-    sugar_beet: {value: 56.4,  source: "Eurostat apri_ap_crpouta, ES, 2024 (provisional), code 02400000, fetched 2026-12-02", status: sourced}
+    maize:      {value: 247.7, status: sourced, confidence: high, source: "Eurostat apri_ap_crpouta, ES, code 01500000, 2020-2024: 195.0 / 262.8 / 323.2 / 254.0 / 226.4 EUR/t"}
+    potato:     {value: 325.8, status: sourced, confidence: high, source: "Eurostat apri_ap_crpouta, ES, code 05120000, 2020-2024: 213.8 / 236.5 / 367.9 / 372.9 / 453.0 EUR/t"}
+    sugar_beet: {value: 37.7,  status: sourced, confidence: high, source: "Eurostat apri_ap_crpouta, ES, code 02400000, 2020-2024: 28.4 / 27.1 / 30.3 / 54.5 / 56.4 (2024 provisional) EUR/t"}
 
 electricity_eur_kwh:   # non-household, excl. VAT; live value from Eurostat nrg_pc_205 replaces this
   PL: {value: 0.265,  source: "Eurostat nrg_pc_205, PL, 2026-S1, band IB 20-499 MWh, excl. VAT, fetched 2026-12-02", status: sourced}
@@ -52,6 +52,7 @@ systems:
                          source: "Revista Campo 14.02.2020, drip on sugar beet (ES): tape 379.5 + laying 75 + removal 45 EUR/ha per season, https://www.revistacampo.es/remolacha/el-riego-por-goteo-puede-dar-un-impulso-a-la-remolacha-esta-primavera/; tape price check: DVS Beregnung 8 mil tape 0.055-0.073 EUR/m (6,667 m/ha at 1.5 m spacing)",
                          note: "single-season tape replaced every year; potato with one tape per 75 cm row costs more"}
     min_field_ha:       {value: 0.1, status: verify, source: "plan item 5 (team assumption)"}
+    labour_eur_m3:      {value: 0.0, status: verify, confidence: low, source: "team assumption: automated once laid; laying and removing tape is in annual_cost_eur_ha"}
     capex_eur_ha:
       PL: {value: 730, status: verify, confidence: low,
            source: "warzywa.pl 23.04.2025 (installer interview): 4,500-5,000 PLN/ha net in year 1 for potato incl. filters, fertigation, manifolds and first tape; minus the first tape (~1,500 PLN/ha, counted as annual cost) = 3,250 PLN/ha, https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"}
@@ -63,15 +64,17 @@ systems:
                          source: "USBR AgriMet irrigation guide: traveling gun 60-75% (https://www.usbr.gov/pn/agrimet/irrigation.html); FAO TM4 Table 8: sprinkler 75%. Point value within the range"}
     lifetime_years:     {value: 15, status: verify, confidence: low,
                          source: "SPEC section 7 team assumption; no published hose-reel life found 2026-12-02"}
-    kwh_per_m3:         {value: 0.55, status: verify, confidence: low,
-                         source: "Derived: H = 35 m lift + 80 m inlet (8 bar; traveling guns need 4-8 bar) + 10 m losses = 125 m; 125 / (367 x 0.65) = 0.52"}
+    kwh_per_m3:         {value: 0.60, status: sourced, confidence: medium,
+                         source: "Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 17: hose-reel with deep well and electric pump 0.60 kWh/m3 (shallow well 0.55); cross-check by formula 0.52"}
+    labour_eur_m3:      {value: 0.02, status: sourced, confidence: medium,
+                         source: "Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 17: 0.4 h/ha per 30 mm application at 15 EUR/h = 0.20 EUR/mm = 0.02 EUR/m3"}
     annual_cost_eur_ha: {value: 0,    status: verify, source: "no consumables beyond O&M (team assumption)"}
     min_field_ha:       {value: 1.0,  status: verify, source: "plan item 5 (team assumption)"}
     capex_eur_ha:
-      PL: {value: 850, status: verify, confidence: low,
-           source: "infraeco.pl 'Nakłady na nawadnianie': 115,400 PLN for a 30 ha system with one 100/400 machine (3,850 PLN/ha, price year unknown), http://www.infraeco.pl/pl/art/a_15605.htm?plik=637; dealer machine prices 29,000-38,000 PLN net (Bauer 100-110 series), https://www.empresa.agro.pl/kategoria-produktu/maszyny-rolnicze/nawadnianie/deszczownie-szpulowe/"}
-      ES: {value: 850, status: verify, confidence: low,
-           source: "No Spanish price found; Polish value used (same machines sold EU-wide)"}
+      PL: {value: 1340, status: verify, confidence: medium,
+           source: "Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16, 100 ha example: buried mains 6 km incl. trenching 60,000 + hydrants and fittings 14,000 + 2 machines 60,000 EUR = 1,340 EUR/ha (2013 prices). Machine price confirmed for 2025 by top agrar (13.09.2025): 30,000-35,000 EUR net with 400 m hose, 20-35 ha per week. Replaces 850 EUR/ha from used-machine listings"}
+      ES: {value: 1340, status: verify, confidence: medium,
+           source: "Same as PL (Fricke 2013 example; no Spanish price found; same machines sold EU-wide)"}
   center_pivot:
     label: "Center pivot"
     efficiency:         {value: 0.85, status: verify, confidence: medium,
@@ -82,17 +85,20 @@ systems:
                          source: "Derived: H = 35 m lift + 40 m inlet (4 bar, upper end of 2-4) + 5 m losses = 80 m; 80 / (367 x 0.65) = 0.34. Victoria Agriculture: pivot at 35 m head ~130 kWh/ML without well lift"}
     annual_cost_eur_ha: {value: 0,    status: verify, source: "no consumables beyond O&M (team assumption)"}
     min_field_ha:       {value: 10.0, status: verify, source: "plan item 5: pivots need large, regular fields (team assumption)"}
+    labour_eur_m3:      {value: 0.0, status: verify, confidence: low, source: "team assumption: pivots run automatically; no per-m3 labour"}
     capex_eur_ha:
       PL: {value: 2000, status: verify, confidence: low,
            source: "No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a ~130-acre pivot (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end"}
       ES: {value: 2000, status: verify, confidence: low,
            source: "Same range as PL: Kansas State survey 2017 (about EUR 1,200/ha) to Agroterra forum 2020 (2,500-3,000 EUR/ha)"}
 
-fixed_capex_eur:       # pump, well, filters, control head, permits: per farm, not per ha
-  value: 6750
-  status: verify
-  confidence: low
-  source: "Bottom-up for PL (about 30,000 PLN): 40 m well 11,200-14,000 PLN (Murator 27.04.2026, https://muratordom.pl/cenniki-budowlane/cena-studni-glebinowej-2026-ile-kosztuje-studnia-glebinowa-aa-PqTD-CSKT-5dwF.html) + irrigation pump up to 10,000 PLN + filter from 4,000 PLN + water-law permit and documentation about 2,000 PLN. Large-farm case: 110,000 PLN for a 185 ha farm (Tygodnik Rolniczy 2020). Used for ES too (no Spanish source)"
+fixed_capex_eur:       # per farm, not per ha; by water source (none/unknown use `well`)
+  well:        {value: 50000, status: verify, confidence: medium,
+                source: "Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: well 60 m 20,000 + pump 120 m3/h with grid connection, frequency control and switch cabinet 30,000 EUR (2013 prices, sized for 100 ha). Replaces 6,750 EUR (Polish well + small pump), which left out the pump unit and grid connection"}
+  canal_river: {value: 30000, status: verify, confidence: medium,
+                source: "Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: pump unit with grid connection and controls 30,000 EUR; no well needed"}
+  municipal:   {value: 30000, status: verify, confidence: low,
+                source: "Assumed equal to the pump unit in Fricke (2013): hose-reels need 6-10 bar, above mains pressure, so a booster pump is still needed"}
 
 economics:
   om_rate:          {value: 0.03, source: "SPEC section 7", status: sourced}
