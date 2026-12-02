@@ -109,6 +109,9 @@ economics:
   discount_rate:    {value: 0.06, source: "SPEC section 7", status: sourced}
   low_price_factor: {value: 0.80, source: "SPEC section 7 (low_price scenario: prices minus 20%)", status: sourced}
   s0_mm:            {value: 50,   source: "SPEC section 7 default (SoilGrids cut)", status: sourced}
+  soil_capacity_mm: {value: 90, status: verify, confidence: low,
+                     source: "FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+                     note: "Assumed 1 m effective soil depth for this screening model; actual capacity depends on soil and crop rooting depth. Separate from initial soil water S0; farmer/advisor should check both."}
 
 guardrails:
   price_band:        [0.3, 3.0]   # SPEC section 8 layer 2: outside 0.3x-3x of the default is "unusual"

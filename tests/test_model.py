@@ -82,6 +82,33 @@ def test_partial_month_scales_effective_rain():
     assert half.peff == pytest.approx(full.peff / 2)
 
 
+def test_monthly_balance_does_not_use_later_rain_to_erase_drought():
+    b = model.season_balance({6: (0, 75), 7: (250, 75)}, crop(), s0=0)
+    assert b.i_net == pytest.approx(75)
+    assert b.eta_rainfed == pytest.approx(75)
+    assert b.loss == pytest.approx(0.5)
+
+
+def test_monthly_balance_caps_carryover_and_conserves_water():
+    # 150 effective rain, 10 demand -> 40 stored and 100 drained; next month deficit 60.
+    b = model.season_balance({6: (250, 10), 7: (0, 100)}, crop(), s0=0, soil_capacity_mm=40)
+    assert b.i_net == pytest.approx(60)
+    assert b.eta_rainfed == pytest.approx(50)
+    assert b.drainage == pytest.approx(100)
+    assert b.soil_end == pytest.approx(0)
+    assert b.peff == pytest.approx(b.eta_rainfed + b.drainage + b.soil_end)
+
+
+def test_monthly_balance_uses_calendar_order_and_initial_store():
+    # Reverse insertion order cannot move July rain into June.
+    b = model.season_balance({7: (250, 75), 6: (0, 75)},
+                             crop(kc={7: 1.0, 6: 1.0}), s0=20, soil_capacity_mm=40)
+    assert b.i_net == pytest.approx(55)
+    assert b.eta_rainfed == pytest.approx(95)
+    assert b.soil_end == pytest.approx(40)
+    assert b.drainage == pytest.approx(35)
+
+
 def test_missing_month_raises():
     with pytest.raises(ValueError):
         model.season_balance({6: (10, 100)}, crop(), 50)
@@ -279,7 +306,7 @@ def test_calibration_caps_yield_at_sourced_crop_maximum():
     # Enough rainfed yield for calibration, but a large typical yield would inflate Ym.
     h = {y: {m: (0.0, 100.0) for m in range(1, 13)} for y in range(2000, 2020)}
     r = model.simulate(inputs(hist=h, fut=h, crops={"maize": cp}, rotation=["maize"],
-                              typical={"maize": 18.0}, eco=economics(s0=250)))
+                              typical={"maize": 18.0}, eco=economics(s0=250, soil_capacity_mm=300)))
     maximum = crop_data.load_crops()["maize"]["max_ym_t_ha"]["value"]
     assert r["ym_t_ha"]["maize"] == maximum
     assert r["yield_calibration"]["maize"]["status"] == "capped_at_crop_maximum"

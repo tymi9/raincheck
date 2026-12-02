@@ -147,6 +147,7 @@ def default_economics(country: str, water_source: str, **overrides: float) -> Ec
         discount_rate=d["economics"]["discount_rate"]["value"],
         low_price_factor=d["economics"]["low_price_factor"]["value"],
         s0=d["economics"]["s0_mm"]["value"],
+        soil_capacity_mm=d["economics"]["soil_capacity_mm"]["value"],
     )
     values.update(overrides)
     return Economics(**values)

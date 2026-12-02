@@ -109,10 +109,19 @@ ETc_y       = sum over season days of Kc_c(month) * ET0(day)                [mm]
 Peff_y      = monthly USDA-SCS effective rainfall (as in FAO CROPWAT):
               P <= 250 mm: P * (125 - 0.2 * P) / 125
               P >  250 mm: 125 + 0.1 * P
-S0          = soil water available at sowing: from SoilGrids texture if available, else 50 mm
-ETa_rainfed = min(ETc, Peff + S0)
+S0          = soil water available at sowing, default 50 mm
+Smax        = capped soil store, default 90 mm (FAO-56 loamy sand, assumed 1 m root zone)
+S           = S0, with 0 <= S0 <= Smax
+For each growing-season month in calendar order:
+  demand    = monthly Kc * monthly ET0
+  rain      = monthly effective rain * fraction of month in season
+  ETa_month = min(demand, S + rain)
+  surplus   = S + rain - ETa_month
+  drainage  = max(0, surplus - Smax)
+  S         = min(Smax, surplus)
+ETa_rainfed = sum(ETa_month)
 loss_y      = clamp(Ky_c * (1 - ETa_rainfed / ETc), 0, 1)                   FAO-33 yield response
-I_net       = max(0, ETc - Peff - S0)                                       [mm]
+I_net       = sum(demand - ETa_month)                                       [mm]
 I_gross     = I_net / efficiency(system)
 water_m3    = I_gross * 10 * ha
 
@@ -141,7 +150,7 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 **Verdict rule** (checked in code, chosen by the agent): YES needs NPV > 0 in `historical` and `future`; MARGINAL if NPV > 0 in only one of them; NO if NPV <= 0 in both.
 
 **Changes built 2026-12-02** (plan items 3, 5, 6; see `docs/agent-log.md`):
-- Weather is stored as monthly P and ET0 sums per year. Kc and Peff are monthly, so this gives the same ETc and Peff as daily data. Monthly Kc is derived from FAO-56 Table 11 stage lengths and Table 12 Kc ini / mid / end (daily piecewise-linear curve averaged per month, partial months scaled by days in season); planting dates and the Table 11 row used per crop and country are in `data/crops.yaml`. Peff in a partial month is scaled by the share of the month in season.
+- Weather is stored as monthly P and ET0 sums per year. This is a monthly approximation: it does not resolve rainfall timing or daily Kc–ET0 covariance. Monthly Kc is derived from FAO-56 Table 11 stage lengths and Table 12 Kc ini / mid / end (daily piecewise-linear curve averaged per month, partial months scaled by days in season); planting dates and the Table 11 row used per crop and country are in `data/crops.yaml`. Peff in a partial month is scaled by the share of the month in season.
 - Sugar beet Ky checked against FAO-33: 1.0 (FAO's crop page gives 1.1 for root yield; kept as an eval lever).
 - Pumping energy is per system (`kwh_per_m3` in `data/defaults.yaml`), and systems can carry an annual cost per ha (drip tape): `benefit_y` also subtracts `annual_cost_per_ha * ha`.
 - "Share of years where irrigation pays" = share of seasons with `benefit_y >= capex * CRF(discount rate, lifetime)`. Outputs also include `annualised_npv` (NPV x CRF) to compare systems with different lifetimes, and a `suitable_for_field` flag from `min_field_ha` (center pivot needs at least 10 ha).
@@ -153,6 +162,8 @@ benefit_y   = (Y_irrigated - Y_rainfed) * ha * crop_price
 - Yield output per scenario: rainfed and irrigated mean yield (t/ha) and the gain in t/ha; the gain in % of the rainfed yield is reported only when the rainfed yield is at least 20% of the irrigated one (otherwise it explodes, e.g. 3,500% for rainfed maize near Toledo). Added 2026-12-02, Block 2D.
 
 **Codex review fix #1 (2026-12-02)**: calibration ceilings are maize 18.89 t/ha (Red ARAX 2024, highest Biota trial variety at 14% grain moisture), potato 80 t/ha (FAO experimental range), sugar beet 120 t/ha (ACOR production range). Sources and qualifications are in `data/crops.yaml`; these are screening ceilings, not universal biological maxima. Calibration is skipped below a mean rainfed fraction of 0.10 (a numerical safeguard limiting inverse amplification to tenfold, not a crop constant). Calculator output includes `yield_calibration`, `warnings` and an accurate `ym_calibrated` flag; clipping is disclosed because the farmer yield is then not reproduced.
+
+**Codex review fix #2 (2026-12-02, approved change)**: replace seasonal pooling with the chronological monthly balance above. Later rain cannot erase earlier unmet demand; surplus beyond the soil capacity drains. Initial and maximum soil storage are separate assumptions. The 90 mm capacity uses FAO-56 Chapter 8 Example 36 (90 mm available water per metre in loamy sand) with an assumed 1 m effective rooting depth; it is a low-confidence screening default, not a measured soil/crop property. Monthly aggregation can still hide drought within a month.
 
 ### Other defaults (in `data/defaults.yaml`, each with a source column)
 

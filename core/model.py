@@ -3,9 +3,10 @@
 Pure functions only: no I/O, no network, no model calls. Every number the UI shows
 comes from `simulate()`.
 
-Weather is monthly: `{year: {month: (precip_mm, et0_mm)}}`. Kc and effective rain
-are monthly in the spec, so monthly sums give the same ETc and Peff as daily data
-(plan item 3). Partial months at the start and end of a season are handled by
+Weather is monthly: `{year: {month: (precip_mm, et0_mm)}}`. The water balance
+advances chronologically with a capped soil store (SPEC section 7). Monthly Kc
+and rainfall are approximations that do not resolve within-month dry spells.
+Partial months at the start and end of a season are handled by
 `CropParams.kc_month` (already scaled by the share of the month in season) and
 `CropParams.season_frac`.
 """
@@ -55,6 +56,7 @@ class Economics:
     discount_rate: float = 0.06
     low_price_factor: float = 0.8
     s0: float = 50.0          # soil water available at sowing, mm
+    soil_capacity_mm: float = 90.0  # FAO-56 Example 36 loamy sand at an assumed 1 m depth
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,8 @@ class SeasonBalance:
     eta_rainfed: float
     i_net: float
     loss: float
+    drainage: float
+    soil_end: float
 
 
 # --- water balance and yield response ----------------------------------------
@@ -99,20 +103,41 @@ def yield_loss(ky: float, eta: float, etc: float) -> float:
     return min(1.0, max(0.0, ky * (1.0 - eta / etc)))
 
 
-def season_balance(months: Mapping[int, tuple[float, float]], crop: CropParams, s0: float) -> SeasonBalance:
-    """ETc, effective rain, rainfed ETa, net irrigation need and yield loss for one season."""
+def season_balance(months: Mapping[int, tuple[float, float]], crop: CropParams, s0: float,
+                   soil_capacity_mm: float = 90.0) -> SeasonBalance:
+    """Monthly bucket balance; excess rain drains and cannot cancel earlier deficits.
+
+    Irrigation supplies only each month's unmet ETc. This leaves the same end-month
+    store as the rainfed balance, so total net irrigation is sum(ETc_month - ETa_month).
+    Effective rainfall is assumed available during its month; intramonth timing is unresolved.
+    """
+    if not (math.isfinite(s0) and math.isfinite(soil_capacity_mm) and 0 <= s0 <= soil_capacity_mm):
+        raise ValueError("initial soil water must be between zero and the finite soil capacity")
     missing = [m for m in crop.kc_month if m not in months]
     if missing:
         raise ValueError(f"weather is missing months {missing} for {crop.key}")
-    etc = sum(crop.kc_month[m] * months[m][1] for m in crop.kc_month)
-    peff = sum(crop.season_frac[m] * effective_rain(months[m][0]) for m in crop.season_frac)
-    eta = min(etc, peff + s0)
+    etc = peff = eta = deficit = drainage = 0.0
+    store = s0
+    for m in sorted(crop.kc_month):
+        demand = crop.kc_month[m] * months[m][1]
+        rain = crop.season_frac[m] * effective_rain(months[m][0])
+        available = store + rain
+        actual = min(demand, available)
+        surplus = available - actual
+        drainage += max(0.0, surplus - soil_capacity_mm)
+        store = min(soil_capacity_mm, surplus)
+        etc += demand
+        peff += rain
+        eta += actual
+        deficit += demand - actual
     return SeasonBalance(
         etc=etc,
         peff=peff,
         eta_rainfed=eta,
-        i_net=max(0.0, etc - peff - s0),
+        i_net=deficit,
         loss=yield_loss(crop.ky, eta, etc),
+        drainage=drainage,
+        soil_end=store,
     )
 
 
@@ -203,7 +228,7 @@ def simulate(inp: CalcInputs) -> dict:
         ym[c] = crop.ym
         calibration[c] = {"status": "default", "mean_rainfed_fraction": None, "max_ym_t_ha": maximum}
         if c in inp.typical_yields:
-            losses = [season_balance(inp.historical[y], crop, eco.s0).loss for y in sorted(inp.historical)]
+            losses = [season_balance(inp.historical[y], crop, eco.s0, eco.soil_capacity_mm).loss for y in sorted(inp.historical)]
             fraction = sum(1.0 - loss for loss in losses) / len(losses) if losses else 0.0
             calibrated = calibrate_ym(inp.typical_yields[c], losses, max_ym=maximum)
             calibration[c]["mean_rainfed_fraction"] = round(fraction, 4)
@@ -226,7 +251,7 @@ def simulate(inp: CalcInputs) -> dict:
         rows = []
         for i, year in enumerate(sorted(weather)):
             c = crop_for_season(inp.rotation, i)
-            rows.append((year, c, season_balance(weather[year], inp.crops[c], eco.s0)))
+            rows.append((year, c, season_balance(weather[year], inp.crops[c], eco.s0, eco.soil_capacity_mm)))
         seasons[scen] = rows
 
     systems_out: dict[str, dict] = {}
@@ -325,6 +350,7 @@ def simulate(inp: CalcInputs) -> dict:
             "ha": inp.ha,
             "rotation": list(inp.rotation),
             "s0_mm": eco.s0,
+            "soil_capacity_mm": eco.soil_capacity_mm,
             "discount_rate": eco.discount_rate,
             "om_rate": eco.om_rate,
             "low_price_factor": eco.low_price_factor,
