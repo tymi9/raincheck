@@ -90,6 +90,8 @@ All HTTP tools: 10-second timeout, one retry, disk cache keyed by request, and a
 - Geocoding is queried per country (`countryCode=PL`, `ES`). "Valencia" has two exact matches in Spain (the city and a village in Galicia), and "Poznań" two in Poland (the city and a village in Lublin voivodeship). Eval cases other than case 9 should therefore pass map coordinates.
 - Country check for map pins uses coarse PL / ES border polygons (plus a Balearics box) instead of bounding boxes: a Spain bounding box would include all of Portugal.
 
+**Codex data fixes (2026-12-02, #3/#5/#4/#7)**: history explicitly requests `models=era5`; daily coverage counts actual calendar dates, requiring paired valid P/ET0 on at least 90% of a month. CMIP6 monthly ratios compare 2035–2050 against exactly the 16 observed years being scaled (currently 2010–2025), not the earlier 1995–2014 baseline. Each contributing model must cover all reference years and at least 15/16 future years in every month; otherwise it is excluded, and no usable model means a structured failure. Missing comparisons never become neutral change factors. Output reports the exact reference years and contributing/excluded models.
+
 ### Defaults already found (Eurostat `apri_ap_crpouta`, Poland, 2024, EUR, ex-farm)
 
 | Crop | Price |
