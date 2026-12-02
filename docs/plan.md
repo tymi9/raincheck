@@ -94,7 +94,7 @@ Detailed plan approved by the user on 2026-12-02 (plan mode; reviewed against th
 - [x] Tests: `test_ui_view`, `test_ui_charts`, `test_demo_runs`, `test_app` (passcode and limits tested in `test_ui_view`) (Streamlit AppTest, scripted client, no API, no network), `on_step` in `test_loop`
 - [x] Deploy prep (`.streamlit/config.toml`, `.streamlit/secrets.toml.example`, gitignore, `.env.example` passcode line); **you** add the passcode to `.env` and connect the repo on Streamlit Community Cloud
 - [x] Local click-through in Replay mode with the Playwright MCP + screenshots (free)
-- [ ] Live click-through of cases 1 and 2 (paid ~$0.02–0.05: ask first)
+- [x] Live click-through of cases 1 and 2 (paid, user go-ahead; $0.004 in total; runs in `evals/results/live-ui/`, screenshots 04–07)
 - [x] `.claude/skills/run-evals/SKILL.md` (thin wrapper; logic stays in the script, which adds judge means and failure categories to its summary)
 - [x] **Eval v1** (16 cases, Haiku agent + Sonnet judge, after go-ahead); `evals/ITERATIONS.md` row (done in Block 3, then v2 and v1-rejudged)
 - Done when: deployed link runs cases 1 and 2, tests green, v1 results saved.

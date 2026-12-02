@@ -1,10 +1,13 @@
 # Handoff
 
-Updated by: Claude Code at 2026-12-02, Block 4 built and tested offline (Streamlit UI, replay of saved runs, deploy prep, run-evals skill). No API spend in this block; total API spend still $0.97.
+Updated by: Claude Code at 2026-12-02, live click-through of cases 1 and 2 in the local app (user go-ahead, $0.004). Total API spend $0.97.
 
 Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
 
 ## Done
+- **Live click-through, cases 1 and 2** (user go-ahead, $0.004 in total, 9 Haiku calls, no web search): local app on port 8502 with `RAINCHECK_SAVE_RUNS=evals/results/live-ui`, driven with the Playwright MCP through form → approval (approved as proposed) → result. Case 1 (Poznań potato 40 ha, well): YES, hose-reel, investment EUR 103,600, NPV EUR 819,253, payback 1.1 years, 5 turns, $0.0022. Case 2 (60 ha maize → potato → sugar beet): YES, hose-reel, EUR 130,400, NPV EUR 451,284, payback 2.2 years, potato 91% of the benefit, 4 turns, $0.0019. Every metric, the scenario table and the per-crop table on screen equal the saved calculator JSON; the only on-screen numbers not in the run's data are chart axis ticks and a regulation citation. `usage_log.csv` has the 9 rows and they sum to the traces' cost. Screenshots `docs/screenshots/04`–`07`; runs in `evals/results/live-ui/`.
+  - New: `RAINCHECK_SAVE_RUNS` (optional, local only) makes the app write each live run's trace and series to that folder; off by default, in tests and on the deployed app.
+  - Claude cannot read `.env`, so the check ran with a one-off passcode set only for that process (deleted afterwards). **The passcode in your `.env` has not been tried in the app yet**: unlock Live mode once yourself to confirm it.
 - **Block 4, offline** (plan approved in plan mode after a Plan-agent review; checklist in `docs/plan.md`, as-built note in SPEC §5):
   - `app.py`: Replay mode (free, default: five saved v2 runs in `data/demo_runs/`, cases 1, 2, 7, 12, 16) and Live mode (paid, behind `RAINCHECK_DEMO_PASSCODE`, fails closed; one live run per process, three per session). Form (map pin or place name, rotation, water, yields, notes, or just a question), live step log in `st.status`, approval editor, question / ambiguous place / yield-confirm screens, result screen (verdict, six metrics, chart with scenario switch, scenario and per-crop tables, caveats, sources), escalation card with handoff download, error screens, sidebar spend/cap. Widgets disabled while a run is busy.
   - `ui/view.py` (display data from the trace; `md_escape`; unchecked-number labels; links only for URLs seen in data), `ui/charts.py` (net benefit per season by crop, dashed yearly capital charge, palette validated), `ui/access.py`, `ui/runtime.py`, `ui/demo_runs.py` (series recomputed offline, written only if the calculator result equals the saved one).
@@ -27,16 +30,17 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - Earlier: codex-fixes review and merge, three-scenario verdict rule (SPEC §7), case 16, Codex fixes 1, Blocks 1 and 2A–2D (see `docs/agent-log.md`).
 
 ## In progress
-- Nothing running. Block 4 "done when" (deployed link runs cases 1 and 2) still needs the two steps below that wait on the user.
+- Nothing running. Block 4 "done when" (deployed link runs cases 1 and 2) now needs only the deploy.
 
 ## Next 3 steps
-1. **Live click-through of cases 1 and 2** (paid, ~$0.02–0.05, ask first). The user adds `RAINCHECK_DEMO_PASSCODE=...` to `.env` first (Claude never reads `.env`). Run `.venv/bin/python -m streamlit run app.py` with the passcode set, go through form → approval → result for case 1 (Poznań potato 20 ha, well) and case 2 (rotation); check the approval pause, that the numbers on screen equal the calculator JSON and that `usage_log.csv` has the rows.
-2. **Deploy** (the user): connect the repo on Streamlit Community Cloud (main file `app.py`), paste the secrets from `.streamlit/secrets.toml.example`. Then click through the deployed link: replay free, live paid with a go-ahead. Merge to `main` only when the user says.
-3. **v3 levers** (Day 2, branch `day2`, run with the run-evals skill): give the judge compact tool results so claims from the price tool are traceable; tell the farmer when a search result was ignored as an injection; drop or explain "annualised NPV"; look at the ES canal water charge (CH Duero tariff applied everywhere). Optional: re-judge v2 once (~$0.29) to measure judge noise.
+1. **Deploy** (the user): connect the repo on Streamlit Community Cloud (main file `app.py`), paste the secrets from `.streamlit/secrets.toml.example` (do not set `RAINCHECK_SAVE_RUNS` there). Then Claude clicks through the deployed link: replay free, live cases 1 and 2 paid (~$0.005) with a go-ahead. Merge to `main` only when the user says.
+2. **v3 levers** (Day 2, branch `day2`, run with the run-evals skill): explain or drop "annualised NPV" (the live rotation run shows why: centre pivot has the higher NPV in the table, 568,316 vs 451,284, yet hose-reel is recommended on annualised NPV, which the farmer never sees); give the judge compact tool results; tell the farmer when a search result was ignored as an injection; look at the ES canal water charge. Optional: re-judge v2 once (~$0.29) to measure judge noise.
+3. **Report and deck**: screenshots 01–07 in `docs/screenshots/`, the troubleshooting examples in `docs/agent-log.md`, `evals/ITERATIONS.md` table.
 
 ## Known bugs and gotchas
 - **`.venv/bin/streamlit` has a stale shebang** (points to the old `Farmers app` folder): start the app with `.venv/bin/python -m streamlit run app.py`.
 - **Live mode needs `RAINCHECK_DEMO_PASSCODE`**: unset or empty means replay only (fails closed). Tests force it empty and point `RAINCHECK_ENV_FILE` at a missing file, so a developer's `.env` never leaks into them.
+- **Live runs are cheap but the screen check is manual**: `RAINCHECK_SAVE_RUNS` writes the trace; the comparison with the page text was a one-off script, not a test.
 - **The deployed cap counts per container**: `usage_log.csv` is gitignored and lost on restart, so the deployed app cannot see local spend; keep its `BUDGET_CAP_USD` small ($1.00 in the template).
 - **No seeded weather cache on Streamlit Cloud**: `data/cache/` is gitignored, so a deployed live run fetches Open-Meteo directly (a 429 costs a 61 s wait and one retry). Replay needs no cache. Seeding a few pins is an option if live runs on the deployed app hit the rate limit.
 - **Replay files are frozen copies**: rebuild with `.venv/bin/python -m ui.demo_runs build --from v2 --cases 1,2,7,12,16` (free, needs the local cache) only after a deliberate change; it refuses when the recomputed calculator result differs from the saved run.

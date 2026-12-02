@@ -349,3 +349,31 @@ Results: `evals/results/smoke/01_poznan_potato.json` (second run). `pytest` 380 
 **Run-evals skill**: `run_evals.py` now writes `totals` (judge means per criterion, failed checks by category, judge failures, agent and judge cost) into `summary.json` and `summary.md`, and `--append-iterations vN --changed ... --failures ...` writes the ITERATIONS.md row from them (refuses duplicates, the dry run and summaries from before `totals`). The skill only orders the steps (dry run, ask with the cost, run, triage by category, record, wrap up), so Codex can run the same commands.
 
 **Result**: 428 offline tests pass (7 live deselected); dry run 16/16. Not done yet: the paid live click-through of cases 1 and 2 and the deploy, both waiting for the user.
+
+## Day 1, Block 4: live click-through of cases 1 and 2 (Claude Code, 2026-12-02)
+
+**Asked**: "Go ahead with the live click-through of cases 1 and 2 as in HANDOFF.md": start the app, run both through form, approval and result, check that the numbers on screen equal the calculator JSON and that `usage_log.csv` has the rows, take screenshots, log, commit, push.
+
+**Agent**: Claude Code (Opus 5.5); Playwright MCP drove the page, the preview server ran the app.
+
+**Two things the request needed that the app did not have**:
+- **The calculator JSON of a live run** lives only in the Streamlit session. Added `RAINCHECK_SAVE_RUNS` (optional, local only): after every live step the app writes the trace and the year-by-year series to that folder. Off by default, forced off in tests, one AppTest and one unit test.
+- **The passcode**: Claude Code never reads `.env`, so it could not type the user's passcode. The app was started with a one-off passcode generated for that process only (`load_dotenv` does not override an existing variable, so the key still came from `.env` through the normal loader). The passcode file and the one Playwright snapshot that held it were deleted afterwards; the temporary launch config was not committed. The user's own `.env` passcode is still untested in the app.
+
+**Result** ($0.004 in total, 9 Haiku calls, no web search):
+
+| Case | Form | Verdict | Investment | NPV (historical) | Payback | Turns | Cost |
+|---|---|---|---|---|---|---|---|
+| 1 | Poznań pin, 40 ha potato, well | YES, hose-reel | EUR 103,600 | EUR 819,253 | 1.1 years | 5 | $0.0022 |
+| 2 | Poznań pin, 60 ha maize → potato → sugar beet, well | YES, hose-reel | EUR 130,400 | EUR 451,284 | 2.2 years | 4 | $0.0019 |
+
+- The approval pause worked in both runs. The tables on screen showed the proposed rows (Eurostat prices 196.77 EUR/t potato, 165.57 maize, 36.46 sugar beet, electricity 0.265 EUR/kWh, sourced defaults) and nothing was calculated before "Approve and calculate".
+- **Numbers on screen = calculator JSON**: a script compared the page text (Playwright `innerText`) with the saved trace. All six metrics, the yearly capital charge in the chart legend and the agent's narrative numbers match. The scenario and per-crop tables are canvas grids, so they were read from the screenshots and compared by eye with `view.scenario_table` / `view.per_crop_table` on the same JSON: equal in every cell. The only on-screen numbers found nowhere in the run's data are the chart's y-axis ticks (200,000, 250,000) and a regulation citation in the sources (26.10.2023, poz. 2471).
+- **`usage_log.csv`**: 9 new rows, all `claude-haiku-5-5`, one per model turn (5 + 4), summing to $0.004047, exactly the two traces' `cost_usd`.
+- Same verdicts and headline numbers as the v2 eval runs of these cases.
+
+**What broke / fixes**:
+- Clicking a Streamlit radio's input timed out (the label covers it); clicking the label text works. Typing into the Year 2 selectbox did not stick once; picking the option from the list did. Test-driver issues, not app bugs.
+- `fullPage` screenshots only capture the viewport because Streamlit scrolls inside its own container; the result screenshots were taken with a viewport as tall as the page.
+
+**Observation for v3**: in the rotation run the scenario table shows centre pivot with the higher NPV (568,316 vs 451,284 EUR), while hose-reel is recommended on annualised NPV, which the page does not show. A farmer reading the table will ask why. Added to the v3 levers in HANDOFF.
