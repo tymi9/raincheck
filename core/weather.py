@@ -5,7 +5,7 @@ Output weather format (consumed by core.model): `{year: {month: (precip_mm, et0_
 - History: daily ERA5 `precipitation_sum` and `et0_fao_evapotranspiration` for the
   last 30 full years, summed per month (plan item 3).
 - Future (plan item 4, delta method): monthly change factors from three CMIP6 models
-  (mean 2035-2050 vs mean 1995-2014, ensemble mean, clamped to [0.5, 2.0]) are applied
+  (mean 2035-2050 vs the same years as the ERA5 reference, clamped to [0.5, 2.0]) are applied
   to the most recent 16 ERA5 years, which are relabelled 2035-2050. This keeps real
   year-to-year variability and removes model bias. ET0 comes from the climate API's
   `et0_fao_evapotranspiration_sum`; missing days fall back to Hargreaves (FAO-56 eq. 52).
@@ -278,21 +278,22 @@ def _climate_request(lat: float, lon: float, models: list[str], daily_vars: str,
     )
 
 
-def _period_means(monthly: Monthly, years: tuple[int, int]) -> dict[int, tuple[float, float]]:
+def _period_means(monthly: Monthly, years: list[int]) -> dict[int, tuple[float, float]]:
     out = {}
     for m in range(1, 13):
-        vals = [monthly[y][m] for y in range(years[0], years[1] + 1) if y in monthly and m in monthly[y]]
-        if len(vals) >= (years[1] - years[0] + 1) // 2:
+        vals = [monthly[y][m] for y in years if y in monthly and m in monthly[y]]
+        if len(vals) >= math.ceil(len(years) / 2):
             out[m] = (sum(v[0] for v in vals) / len(vals), sum(v[1] for v in vals) / len(vals))
     return out
 
 
-def change_factors(per_model: dict[str, Monthly]) -> dict[str, dict[int, float]]:
+def change_factors(per_model: dict[str, Monthly], *, reference_years: list[int] | None = None) -> dict[str, dict[int, float]]:
     """Ensemble-mean monthly ratios future/baseline for precipitation and ET0."""
+    reference_years = reference_years if reference_years is not None else list(range(BASELINE[0], BASELINE[1] + 1))
     lo, hi = FACTOR_BOUNDS
     out = {"precip": {}, "et0": {}}
-    base = {k: _period_means(v, BASELINE) for k, v in per_model.items()}
-    fut = {k: _period_means(v, FUTURE) for k, v in per_model.items()}
+    base = {k: _period_means(v, reference_years) for k, v in per_model.items()}
+    fut = {k: _period_means(v, list(range(FUTURE[0], FUTURE[1] + 1))) for k, v in per_model.items()}
     for m in range(1, 13):
         models = [k for k in per_model if m in base[k] and m in fut[k]]
         if not models:
@@ -347,17 +348,22 @@ def get_projection(lat: float, lon: float, historical: Monthly, *, fetch: Fetch 
         return {"ok": False, "error": "no CMIP6 model returned usable data"}
     if len(historical) < FUTURE[1] - FUTURE[0] + 1:
         return {"ok": False, "error": "not enough historical years to build the future scenario"}
-    factors = change_factors(per_model)
+    reference_years = sorted(historical)[-(FUTURE[1] - FUTURE[0] + 1):]
+    if reference_years[0] < BASELINE[0] or reference_years[-1] >= FUTURE[0]:
+        return {"ok": False, "error": "historical reference years outside the climate reference window"}
+    factors = change_factors(per_model, reference_years=reference_years)
     return {
         "ok": True,
         "monthly": apply_delta(historical, factors),
         "change_factors": factors,
+        "reference_years": reference_years,
         "models": sorted(per_model),
         "hargreaves_days": hargreaves_days,
         "method": (
             f"Delta method: mean of {len(per_model)} CMIP6 models, monthly change "
-            f"{FUTURE[0]}-{FUTURE[1]} vs {BASELINE[0]}-{BASELINE[1]}, applied to the last "
-            f"{FUTURE[1] - FUTURE[0] + 1} ERA5 years"
+            f"{FUTURE[0]}-{FUTURE[1]} vs matching reference years "
+            f"{reference_years[0]}-{reference_years[-1]} (exact years in reference_years), "
+            f"applied to those {len(reference_years)} ERA5 years"
         ),
         "source": f"Open-Meteo Climate API (CMIP6 HighResMIP: {', '.join(sorted(per_model))}). {CLIMATE_PAGE}",
     }

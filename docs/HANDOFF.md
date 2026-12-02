@@ -1,10 +1,11 @@
 # Handoff
 
-Updated by: Codex at 2026-12-02, during Codex fixes 1 (review fixes #1–#2 complete)
+Updated by: Codex at 2026-12-02, during Codex fixes 1 (review fixes #1–#3 complete)
 
 Branch: `codex-fixes`, created from `day1` at `4d404f1`; day1 remains unchanged.
 
 ## Done
+- Codex review #3: climate factors use the same observed reference years; provenance includes exact years. 243 offline tests pass.
 - Codex review #2: monthly balance with capped soil store, drainage and chronological deficits; approved SPEC §7 change. 241 offline tests pass.
 - Codex review #1: sourced yield calibration ceilings, near-zero fraction skip, status and warnings. Regression tests failed before the fix; 238 offline tests pass.
 - Block 1: plan (`docs/plan.md`), `AGENTS.md`, `CLAUDE.md`, venv, `core/budget.py` + tests; SoilGrids cut
@@ -17,7 +18,7 @@ Branch: `codex-fixes`, created from `day1` at `4d404f1`; day1 remains unchanged.
 - **Eval cases frozen** (`frozen: true` in `evals/cases.yaml`). Hypotheses hold on real weather: case 1 YES with hose-reel first, case 2 potato-dominated, case 4 NO, case 5 NO, case 7 NO. 236 offline tests pass. No API spend so far.
 
 ## In progress
-- Codex fixes 1: remaining order #3, #5, #4 (fresh ERA5 cache), #9, #6, #7; full offline tests and a commit after each. No Anthropic calls. Findings #8/#10/#11 are deferred to the agent build.
+- Codex fixes 1: remaining order #5, #4 (fresh ERA5 cache), #9, #6, #7; full offline tests and a commit after each. No Anthropic calls. Findings #8/#10/#11 are deferred to the agent build.
 
 ## Next 3 steps
 1. **Block 3: agent** (`docs/plan.md` Block 3): `agent/prompts.py`, `agent/tools.py` (`RunContext`, `dispatch()`, calculator gated on an approved `assumptions_id`), `agent/search.py` (quarantined search, 3-per-run cap, poison hook), rest of `core/guardrails.py` (`validate_inputs`, `screen_notes`, `wrap_untrusted`, `flag_unusual_prices`, `check_consistency`, `escalation_reasons` with the 250k trigger from `data/defaults.yaml`), `agent/loop.py` producing the trace contract in `evals/checks.py`, `evals/run_evals.py`, fake-client loop tests. The approval table should show each assumption's confidence and expose `coverage` and `extra_cost_eur_t`. Use the `claude-api` skill before writing SDK code.

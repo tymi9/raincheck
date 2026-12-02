@@ -244,3 +244,30 @@ def test_season_summary():
     assert s["n_years"] == 2 and s["mean_precip_mm"] == 70 and s["mean_et0_mm"] == 205
     assert s["driest_year"] == {"year": 2000, "precip_mm": 30}
     assert s["wettest_year"] == {"year": 2001, "precip_mm": 110}
+
+
+def test_projection_delta_uses_same_years_as_observed_reference(monkeypatch):
+    # Model and observations agree exactly, including warming already experienced.
+    climate = {y: {m: (50.0, float(y - 1900)) for m in range(1, 13)}
+               for y in range(1995, 2051)}
+    hist = {y: climate[y] for y in range(1996, 2026)}
+    monkeypatch.setattr(weather, '_model_monthly', lambda *args: (climate, 0))
+    r = weather.get_projection(52.4, 16.9, hist,
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    observed_future_mean = sum(ms[7][1] for ms in r['monthly'].values()) / 16
+    true_future_mean = sum(climate[y][7][1] for y in range(2035, 2051)) / 16
+    assert observed_future_mean == pytest.approx(true_future_mean, abs=0.1)
+    assert r['reference_years'] == list(range(2010, 2026))
+    assert '2010-2025' in r['method']
+
+
+def test_projection_reference_preserves_gaps_in_observed_years(monkeypatch):
+    climate = {y: {m: (50.0, float(y - 1900)) for m in range(1, 13)}
+               for y in range(1995, 2051)}
+    selected = list(range(2000, 2015)) + [2025]
+    hist = {y: climate[y] for y in selected}
+    monkeypatch.setattr(weather, '_model_monthly', lambda *args: (climate, 0))
+    r = weather.get_projection(52.4, 16.9, hist,
+                              fetch=lambda *a, **k: {'ok': True, 'data': {}})
+    assert r['reference_years'] == selected
+    assert sum(ms[7][1] for ms in r['monthly'].values()) / 16 == pytest.approx(142.5, abs=0.1)
