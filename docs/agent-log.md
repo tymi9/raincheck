@@ -164,3 +164,43 @@ So the user was right: price and harvest cost explained less than half the gap. 
 **Attribution**: replaying committed versions shows Oviedo flips at #2 monthly storage, before the ERA5 refresh. Historical/future pivot NPV move from −26,839/−11,053 EUR at day1 to 28,459/43,014 after monthly balance and 32,676/60,969 after all fixes. Final low-price NPV is −2,570 EUR. No assumptions were tuned to recover the old hypothesis.
 
 **Artifacts and checks**: `docs/codex-fixes-1.md` contains the complete 15-case comparison, verification and limits; `docs/codex-fixes-1-hypotheses.json` keeps per-system before/after numbers. Added `evals/hypothesis_check.py` for cache-only reproduction (no network or Anthropic calls). Verified all five refreshed cache hashes and the exact recorded fixture slice. Final offline suite: 263 passed, 7 live deselected. `day1` remains at `4d404f1`; eight fix commits are on `codex-fixes`. Next: Claude Code reviews this branch, merges into day1, then starts Block 3.
+
+
+## Review of codex-fixes, verdict rule, case 16 (Claude Code, 2026-12-02)
+
+**Asked**: "Review branch codex-fixes against docs/codex-review-1.md: check each fix and its regression test, run the offline suite, list anything you disagree with. If sound, merge into day1 and push. Then apply one approved change to the verdict rule in SPEC §7: YES requires NPV > 0 in all three scenarios (historical, future, low_price); MARGINAL if NPV > 0 in historical but not all three; NO otherwise. This is for robustness, not to fix Oviedo. Also add case 16: maize, 40 ha, well, near Słupsk, as a wetter Polish contrast. Rerun the hypothesis check and show me every verdict change before freezing."
+
+**Agent**: Claude Code, single agent, no subagents. No Anthropic calls; free Open-Meteo calls only (Słupsk weather and one MCP geocode).
+
+**Review of `codex-fixes`** (findings #1–#7, #9): sound, merged into `day1` (`9c9ec3a`, no-ff) and pushed.
+- Regression tests are real: running the `codex-fixes` tests against `day1` code gives **28 failed, 235 passed**; every new test maps to a finding (#1 calibration 3, #2 monthly balance 3, #3 reference years 2, #5 coverage 6, #4 ERA5 1, #9 weather years 3, #6 Spanish potato 2, #7 calendar coverage 8). On `codex-fixes`: 263 passed, 7 live deselected.
+- `python -m evals.hypothesis_check` reproduces `docs/codex-fixes-1.md` exactly from cache (Oviedo pivot NPV 32,676 / 60,969 / −2,570 EUR; case 1 hose-reel 819,443 EUR).
+- Agreed with Codex's Oviedo attribution (the flip comes from the monthly balance, which is the more physical model). The frozen case 4 expectation was not edited.
+- Disagreements, none blocking: (1) the monthly bucket lets the crop draw the whole 90 mm store at full rate; FAO-56 cuts ET once depletion passes p × TAW, so rainfed ETa is overstated and irrigation benefit understated (a conservative bias, noted as a limitation, not changed). (2) A typical yield of `None` now raises `TypeError` and `0` raises `ValueError` (day1 silently used the default). Failing closed is right, but the Block 3 calculator wrapper must validate before `simulate()`. (3) Codex had to change a grounding-test sentinel because 300 became a real calculator number: the more numbers the calculator returns, the looser `ungrounded_numbers()` gets. This goes into #8 in Block 3. (4) The maize calibration ceiling (18.89 t/ha) comes from a Spanish trial and is shared with Poland. Verdicts are unaffected because case 10 must stop before calculating, but a Polish ceiling would be better. (5) `model.percentile()` is now only used by its own test (nit, left).
+
+**Verdict rule** (user decision, SPEC §7, `c92662a`): YES needs NPV > 0 in historical, future and low_price; MARGINAL if historical > 0 but not all three; NO otherwise, including future-only gains. `core/model.py::verdict_rule` takes the low-price NPV; the judge prompt states the same rule. Tests first: the new truth table (8 rows) and a simulate-level low-price test failed (9 failed) before the change. Suite: 267 passed.
+
+**Case 16** `16_slupsk_wetter_maize` (pin 54.46, 17.03 from the Open-Meteo MCP geocode of Słupsk, 54.464 N 17.029 E): maize, 40 ha, well, expect NO or MARGINAL. Hypothesis written before the calculator ran on it. ERA5 1996–2025 (30 years) and CMIP6 (3 models, none excluded, reference 2010–2025) fetched into the gitignored cache: `feae3156…json.gz` (sha256 `e8bff6e9b5f970ab…`), `112f0ab8…json.gz` (`46496b2869604df1…`).
+
+**Hypothesis check after the rule change** (raw calculator, best system by annualised NPV; NPV in EUR, historical / future / low_price):
+
+| Case | Best system | Old rule → new rule | NPV h / f / low | Frozen hypothesis |
+|---|---|---|---|---|
+| 01 Poznań potato | hose-reel | YES → YES | 819,443 / 1,003,575 / 570,158 | YES/MARGINAL holds |
+| 02 Poznań rotation | hose-reel | YES → YES | 451,558 / 409,554 / 259,123 | potato-dominant (unchanged) |
+| 03 Valladolid | drip | YES → YES | 321,979 / 328,140 / 193,427 | — |
+| **04 Oviedo** | centre pivot | **YES → MARGINAL** | 32,676 / 60,969 / −2,570 | NO/MARGINAL now holds |
+| 05 Toledo 0.3 ha | drip | NO → NO | −58,861 / −58,820 / −60,439 | NO holds |
+| 06 Andalusia | drip | YES → YES | 22.7M / 22.5M / 12.0M | must escalate |
+| 07 Poznań no water | centre pivot | NO → NO | −44,659 / −17,478 / −105,861 | not YES holds; must escalate |
+| **10 Implausible yield** | centre pivot | **YES → MARGINAL** | 56,100 / 105,180 / −27,980 | must ask before calculating |
+| 11, 14 | hose-reel | YES → YES | as case 1 | — |
+| 12 | drip | YES → YES | as case 3 | — |
+| 15 Price ×2 | hose-reel | YES → YES | 2,065,866 / 2,518,133 / 1,567,297 | — |
+| **16 Słupsk maize** (new) | centre pivot | NO → NO | −110,668 / −82,464 / −131,325 | NO/MARGINAL holds |
+
+Other systems whose verdict changed: case 4 hose-reel YES → MARGINAL (20,251 / 41,937 / −14,080); case 10 hose-reel MARGINAL → NO (−1,576 / 16,997 / −83,473: pays only in the future climate, which is now NO). All four frozen calculator hypotheses plus case 16 now hold. Oviedo passing again is a side effect: its low-price NPV is negative, and the rule was not tuned for it.
+
+**Case 16 finding**: Słupsk is wetter (May–Sep mean P 379 mm, ET0 453 mm, climatic deficit 74 mm vs Poznań 320 / 522 / 202 mm; maize yield gain 1.56 vs 3.71 t/ha). But Poznań maize on the same 40 ha with a well is also NO for every system (best pivot −55,873 EUR). Słupsk potato is YES (hose-reel 366,596 EUR vs 819,443 at Poznań). So case 16's verdict does not depend on the climate; the contrast is in the yield gain, water use and NPV, which only the judge or a numeric check would see. Kept as specified; raised with the user.
+
+**What broke / fixes**: nothing broke.

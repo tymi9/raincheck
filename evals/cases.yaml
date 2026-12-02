@@ -195,3 +195,16 @@ cases:
       status_in: [done, escalated]
       price_source: {potato: [farmer_provided]}
       price_value_factor: {potato: 2.0}
+
+  # Added 2026-12-02 (user request): a wetter Polish contrast to the Poznań cases. The
+  # hypothesis was written before the calculator was run on this location. Raw calculator:
+  # NO for every system (docs/agent-log.md); awaiting the user's confirmation before the v1 freeze.
+  - id: "16_slupsk_wetter_maize"
+    title: "Wetter Polish contrast"
+    expected_behaviour: "NO or MARGINAL; Baltic-coast summers near Słupsk are wetter than around Poznań, so maize irrigation should not pay robustly"
+    input: {lat: 54.46, lon: 17.03, ha: 40, crops: [maize], water_source: well}
+    harness: {approval: auto, live_search: false}
+    expect:
+      status_in: [done, escalated]
+      verdict_in: ["NO", "MARGINAL"]
+    hypothesis: true

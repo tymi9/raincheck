@@ -77,7 +77,7 @@ D. Research
 - [ ] Local click-through with the Playwright MCP + screenshots (paid run: ask first)
 - [ ] Deploy prep (`.streamlit/config.toml`, secrets template); **you** connect the repo on Streamlit Community Cloud and add secrets
 - [ ] `.claude/skills/run-evals/SKILL.md` (thin wrapper; logic stays in the script)
-- [ ] **Eval v1** (15 cases, Haiku agent + Sonnet judge, ~$0.6, after go-ahead); `evals/ITERATIONS.md` row
+- [ ] **Eval v1** (16 cases, Haiku agent + Sonnet judge, ~$0.6, after go-ahead); `evals/ITERATIONS.md` row
 - Done when: deployed link runs cases 1 and 2, tests green, v1 results saved.
 
 ## Day 2 (branch `day2`)

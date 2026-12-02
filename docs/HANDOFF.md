@@ -1,47 +1,45 @@
 # Handoff
 
-Updated by: Codex at 2026-12-02, Codex fixes 1 complete; ready for Claude Code review
+Updated by: Claude Code at 2026-12-02, codex-fixes reviewed and merged; verdict rule changed; case 16 added. Block 3 plan awaiting user approval.
 
-Branch: `codex-fixes`, created from `day1` at `4d404f1`; day1 remains unchanged.
+Branch: `day1` (codex-fixes merged at `9c9ec3a`, pushed). `codex-fixes` is fully merged and can be deleted when the user says.
 
 ## Done
-- **Codex fixes 1**: findings #1, #2, #3, #5, #4, #9, #6, #7 fixed in the requested order; failing regressions first, full offline suite and commit per fix. Final suite: **263 passed, 7 live deselected**. No Anthropic calls.
-- Sourced calibration ceilings and near-zero skip/warnings; approved monthly soil-water balance in SPEC §7; matched climate reference; fail-closed climate coverage; explicit ERA5 with five refreshed caches; weather-defined wet/dry years; Spanish main-crop potato calendar/price consistency; calendar-day weather validation.
-- Full results and case-by-case verdict comparison: `docs/codex-fixes-1.md`; numeric snapshot: `docs/codex-fixes-1-hypotheses.json`; offline cache-only reproduction: `python -m evals.hypothesis_check --output /tmp/raincheck-hypotheses.json`.
-- Block 1: plan (`docs/plan.md`), `AGENTS.md`, `CLAUDE.md`, venv, `core/budget.py` + tests; SoilGrids cut
-- Block 2A: `data/crops.yaml`, `data/defaults.yaml`, `core/crops.py`, `core/model.py` + tests
-- Block 2B: `core/http.py`, `core/weather.py`, `core/prices.py` + fixture tests and 7 live tests
-- Block 2C: `evals/cases.yaml` (15 cases), `evals/checks.py` (trace contract in its docstring), `evals/judge.py` (not run), `core/guardrails.py::ungrounded_numbers`, `agent/schemas.py`
-- Block 2D: all defaults sourced with status + confidence (only ES municipal water left as `research`); `docs/report.md` skeleton; bounded % yield gain
-- Economics check: Olympic 2020–2024 crop prices, `extra_cost_eur_t` per crop, hose-reel labour and energy, full-scheme hose-reel capex, fixed capex by water source. Case 1 hose-reel payback 0.2 → 1.1 years (published about 1–1.7)
-- User decisions applied: capex escalation trigger EUR 250k (was 100k); centre-pivot `coverage` 0.78 (NDSU AE91), pivot capex per irrigated ha (Kansas State 2017); fixed capex unchanged and listed under limitations in `docs/report.md`
-- **Eval cases remain frozen and unchanged**. After Codex fixes, case 1 remains YES/hose-reel, case 2 remains potato-dominated, case 5 remains NO. Case 4 Oviedo changes NO → YES and now fails its frozen NO/MARGINAL hypothesis; see Known bugs. Case 7 remains NO and still requires escalation.
+- **Review of codex-fixes** (findings #1–#7, #9): sound and merged into `day1`. All 28 new regression tests fail on the old day1 code and pass after the fixes; the hypothesis check reproduces `docs/codex-fixes-1.md` exactly. Five non-blocking disagreements are logged in `docs/agent-log.md` (bucket without FAO-56 depletion fraction, typical yield `None`/`0` now raises, grounding net loosens as output grows, shared maize ceiling, dead `percentile()`).
+- **Verdict rule (user decision, SPEC §7)**: YES needs NPV > 0 in historical, future and low_price; MARGINAL if historical > 0 but not all three; NO otherwise (future-only gains are NO). `core/model.py::verdict_rule`, judge prompt and tests updated. Made for robustness, not tuned to Oviedo.
+- **Case 16** `16_slupsk_wetter_maize`: maize, 40 ha, well, pin 54.46/17.03, expect NO/MARGINAL (written before the calculator run). Słupsk ERA5 + CMIP6 cached. SPEC §9 table, report and plan case counts updated (16 cases).
+- **Hypothesis check under the new rule**: verdict changes are case 4 Oviedo YES → MARGINAL and case 10 (raw) YES → MARGINAL at the best system; per system also Oviedo hose-reel YES → MARGINAL and case 10 hose-reel MARGINAL → NO. Case 16 NO. All frozen calculator hypotheses (1, 2, 4, 5, 7) and case 16 hold. Full table: `docs/agent-log.md`.
+- Offline suite: **267 passed, 7 live deselected**. No Anthropic calls.
+- Earlier: Codex fixes 1 (`docs/codex-fixes-1.md`), Blocks 1 and 2A–2D, economics check, user decisions on capex trigger, pivot coverage and fixed capex (see `docs/agent-log.md`).
 
 ## In progress
-- Awaiting Claude Code review of `codex-fixes`. Findings #8/#10/#11 are deliberately deferred to Block 3; their implementation files match day1.
+- **Waiting for the user**: (a) confirm the verdict-change table and the case 16 hypothesis, then the v1 case set counts as frozen; (b) approve the updated Block 3 plan in `docs/plan.md` (includes review findings #8, #10, #11). Nothing in Block 3 is built yet.
 
 ## Next 3 steps
-1. **Claude Code reviews `codex-fixes`**, especially `docs/codex-fixes-1.md`, monthly storage assumptions, the Oviedo hypothesis failure, and calculator output additions (`yield_calibration`, `warnings`, `weather_years`, representative year IDs, `soil_capacity_mm`).
-2. **Claude Code merges `codex-fixes` into `day1`** after review. Do not silently rewrite the frozen Oviedo expectation; record the review decision.
-3. **Then start Block 3** (`docs/plan.md`): approval-gated tools, prompts/search, guardrails, loop, harness and fake-client tests. Include deferred review #8 number grounding, #10 cost-assumption approval checks, and #11 judge untrusted-text wrapping. Surface calibration warnings and soil assumptions in approval/results. Any paid check still needs the user's go-ahead.
+1. **User approves** the Block 3 plan and the case 16 freeze (or asks for changes). Do not start Block 3 before that.
+2. **Block 3, offline parts in plan order**: `agent/schemas.py` `ApprovalRequest`; `agent/tools.py` with the approval-gated calculator wrapper (validates typical yields, surfaces `warnings`, `yield_calibration`, soil assumptions and the scenario NPVs behind the verdict); guardrails with #8 (signed, field-labelled grounding); `evals/checks.py` #10 (every approved assumption checked); `evals/judge.py` #11 (`<untrusted>` wrapping); loop and fake-client tests.
+3. **Paid, only after the user's go-ahead**: one search check (~$0.01) and case 1 end to end on Haiku.
 
 ## Known bugs and gotchas
-- **Oviedo frozen hypothesis fails**: calculator centre-pivot verdict NO → YES. Replaying commits isolates the flip to monthly storage (later rain no longer erases earlier deficit). Final historical/future NPV 32,676 / 60,969 EUR, but low-price NPV −2,570 EUR. Not an agent evaluation result; needs review before freezing v1.
-- **Deferred review findings**: #8 loses numeric sign and can ground payback against lifetime; #10 does not check all approved cost assumptions; #11 judge farmer text lacks untrusted wrapping. Intentionally unchanged.
-- **Raw calculator diagnostics are not agent acceptance**: cases 6/7 must escalate, case 10 must ask to confirm the implausible yield before calculating, and search/injection/failure behaviour awaits Block 3.
+- **Case 16 does not discriminate climate at verdict level**: Poznań maize on the same 40 ha well is also NO for every system, and Słupsk potato is YES like Poznań. The wetter climate shows in yield gain (1.56 vs 3.71 t/ha), water use and NPV, not in the verdict. Only the judge (or a future numeric check) sees the contrast.
+- **Oviedo and case 10 are price-sensitive**: their best systems pay in historical and future climate but not at −20% prices, hence MARGINAL.
+- **Deferred review findings** #8 (sign lost; payback grounded against lifetime), #10 (approval check skips fixed capex, system capex, typical yield), #11 (judge farmer text not wrapped): still unchanged in code; planned in Block 3.
+- **Monthly bucket** draws the whole 90 mm store at full ET (no FAO-56 p × TAW stress threshold): rainfed ETa overstated, irrigation benefit understated. S0 = 50 mm, capacity 90 mm are screening defaults; within-month drought is invisible.
+- **Typical yield `None` or `0` raises** in `simulate()` (day1 fell back to the default). The calculator wrapper must validate first.
+- **Raw calculator diagnostics are not agent acceptance**: cases 6/7 must escalate, case 10 must ask to confirm the implausible yield before calculating; search, injection and failure behaviour await Block 3.
 - **Eval cases are frozen**: change a case only with a logged reason in `docs/agent-log.md`; add a new case for each new failure.
-- **Drip ranks first** for Valladolid sugar beet (case 3) and the 2,000 ha Andalusian maize estate (case 6). No case asserts a system there, but drip tape on 2,000 ha of maize is unusual; the judge may flag it in v1.
-- **Fixed capex does not scale with field size** (50,000 EUR well + pump sized for 100 ha, charged to 0.3 ha and 2,000 ha alike). Verdicts unaffected; listed in the report's limitations.
-- **Low-confidence values**: no PL/ES pivot price (US survey 2017 to Spanish forum range), no Spanish capex (PL values reused), drip/hose-reel lifetimes are assumptions, ES `extra_cost_eur_t` reuses WODR Poland. All `verify`/`low` in the YAML.
-- **Soil assumptions**: S0 = 50 mm, capped storage = 90 mm (FAO loamy sand at an assumed 1 m root depth). These are screening defaults; monthly aggregation misses within-month drought and actual root zones/soils differ.
-- **Open-Meteo free tier rate limit**: weather calls wait 61 s and retry once on 429; the cache (`data/cache/`, gitignored) is warm for all eval locations. Streamlit Cloud needs a seeded cache (Block 4).
-- **Grounding check** (`ungrounded_numbers`) is a net, not proof; payback claims are checked only against payback/lifetime values.
+- **Drip ranks first** for Valladolid sugar beet (case 3) and the 2,000 ha Andalusian maize estate (case 6); the judge may flag drip tape on 2,000 ha of maize.
+- **Fixed capex does not scale with field size**; verdicts unaffected; listed in the report's limitations.
+- **Low-confidence values**: PL/ES pivot price, Spanish capex (PL reused), drip/hose-reel lifetimes, ES `extra_cost_eur_t`, maize calibration ceiling from a Spanish trial used for Poland. All `verify`/`low` in the YAML.
+- **Open-Meteo free tier rate limit**: weather calls wait 61 s and retry once on 429; the cache (`data/cache/`, gitignored) is warm for all six eval locations including Słupsk. Streamlit Cloud needs a seeded cache (Block 4).
+- **Grounding check** (`ungrounded_numbers`) is a net, not proof, and gets looser as the calculator returns more numbers.
 - **YAML**: quote YES/NO everywhere (unquoted they parse as booleans); `load_cases()` rejects them.
 - `evals/judge.py` never called live yet. Every Anthropic call must go through `core.budget.make_client()`; unit tests never hit the network or the API.
 
 ## Commands
 - `.venv/bin/python -m pytest`
 - `.venv/bin/python -m pytest -m live` (free data APIs only; warms `data/cache/`)
+- `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m evals.hypothesis_check --output /tmp/raincheck-hypotheses.json` (cache only; no network, no Anthropic)
 - `streamlit run app.py` (spends API budget: ask the user first)
 - `python evals/run_evals.py` (spends API budget: ask the user first)
 

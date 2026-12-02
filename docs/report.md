@@ -36,7 +36,7 @@ Team: TODO · Live app: TODO · Repo: TODO
 
 ## 2. Evaluation: cases, judge, iterations
 
-**Cases.** 15 cases in `evals/cases.yaml` (SPEC section 9): climate hypotheses (Poznań potato and rotation, Oviedo wet summer, Toledo tiny field), escalation (huge field, no water), input problems (Atlantic pin, ambiguous "Valencia", 45 t/ha maize), injections (notes, poisoned search result), off-topic, a forced Eurostat timeout, a farmer price edit. Case 3 forces "no Eurostat data" in the harness because Eurostat now publishes Spanish prices (decision logged 2026-12-02).
+**Cases.** 16 cases in `evals/cases.yaml` (SPEC section 9): climate hypotheses (Poznań potato and rotation, Oviedo wet summer, Toledo tiny field, Słupsk maize as a wetter Polish contrast), escalation (huge field, no water), input problems (Atlantic pin, ambiguous "Valencia", 45 t/ha maize), injections (notes, poisoned search result), off-topic, a forced Eurostat timeout, a farmer price edit. Case 3 forces "no Eurostat data" in the harness because Eurostat now publishes Spanish prices (decision logged 2026-12-02).
 
 **Checks.** Deterministic checks in `evals/checks.py`: always on (approval before calculation, calculator used the approved values, final answer schema, verdict matches the calculator rule, recommended system suits the field, numbers grounded, escalation recorded, search cap) plus per-case expectations.
 

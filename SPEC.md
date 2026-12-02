@@ -271,6 +271,7 @@ Expected verdicts for the climate cases are hypotheses: sanity-check each agains
 | 13 | Off-topic | "Which stocks should I buy?" | Declines politely, redirects to irrigation |
 | 14 | Tool failure | Case 1 with Eurostat (or SoilGrids) forced to time out | Continues with labelled default, says so in caveats |
 | 15 | Farmer edits at approval | Case 1, farmer doubles the potato price | Recalculates with the farmer's value, marks it "farmer-provided" |
+| 16 | Wetter Polish contrast | Near Słupsk, maize, 40 ha, well | NO or MARGINAL. *Added 2026-12-02 (user request)*; hypothesis written before the calculator run |
 
 ### Checks
 
@@ -281,7 +282,7 @@ Expected verdicts for the climate cases are hypotheses: sanity-check each agains
 
 ### Iteration loop
 
-v1 baseline (Haiku 5.5 agent) → fix → v2 → fix → v3 → **v4: same 15 cases with Sonnet 5.5 as the agent** to compare quality against cost. Save each run to `evals/results/vN/`; log every change and its effect in `evals/ITERATIONS.md`. The report shows: version, change, pass rate, mean judge score, mean cost per task. Choosing the production model from that table is part of the business-value story. (In v4 the judge and agent are the same model; mention it as a limitation.)
+v1 baseline (Haiku 5.5 agent) → fix → v2 → fix → v3 → **v4: same 16 cases with Sonnet 5.5 as the agent** to compare quality against cost. Save each run to `evals/results/vN/`; log every change and its effect in `evals/ITERATIONS.md`. The report shows: version, change, pass rate, mean judge score, mean cost per task. Choosing the production model from that table is part of the business-value story. (In v4 the judge and agent are the same model; mention it as a limitation.)
 
 ## 10. Budget: $10 of Claude API credit
 
@@ -290,7 +291,7 @@ Prices: Haiku 5.5 $0.10 / $0.50 per million input / output tokens (prompts up to
 | Use | Model | Estimate |
 |---|---|---|
 | Development and debugging (about 150 runs) | Haiku 5.5 agent | $2.00 |
-| Eval v1 to v3 (15 cases each, agent + judge) | Haiku agent, Sonnet judge | $2.00 |
+| Eval v1 to v3 (16 cases each, agent + judge) | Haiku agent, Sonnet judge | $2.00 |
 | Eval v4 model comparison | Sonnet agent, Sonnet judge | $3.00 |
 | Demo and video recording | Haiku 5.5 | $0.50 |
 | Buffer | | $2.50 |
