@@ -67,7 +67,7 @@ class RunState:
 
 def new_trace(form: dict, *, case_id: str | None = None, model: str = DEFAULT_MODEL) -> dict:
     return {"case_id": case_id, "status": "running", "input": dict(form or {}), "tool_calls": [],
-            "approval": None, "search_findings": [], "calculator": None, "final": None, "escalation": None,
+            "approval": None, "approval_history": [], "search_findings": [], "calculator": None, "final": None, "escalation": None,
             "warnings": [], "messages_to_user": [], "agent_notes": [], "rejected_answers": [],
             "rejected_messages": [], "code_facts": {},
             "error": None, "cost_usd": 0.0, "turns": 0, "model": model}

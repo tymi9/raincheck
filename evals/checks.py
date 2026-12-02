@@ -12,7 +12,8 @@ Trace contract (produced by `agent/loop.py` in Block 3, read here and by the jud
     tool_calls             [{name, input, ok, turn, result_summary}] in call order
     approval               {assumptions_id, approved: bool,
                             proposed: [Assumption], final: [Assumption], edits: {...}}
-                           (Assumption = agent.schemas.Assumption as a dict)
+                           (Assumption = agent.schemas.Assumption as a dict): the request in force
+    approval_history       [approval] earlier requests, withdrawn by a later one (review 2 #2)
     search_findings        [{crop, value, unit, url, quote}] from agent/search.py (untrusted web text)
     calculator             core.model.summary_for_agent() of the last successful calculator call
     final                  submit_final_answer input (agent.schemas.FinalAnswer) or None
@@ -146,22 +147,29 @@ def check_status_known(trace: dict) -> dict:
 
 
 def check_approval_before_calc(trace: dict) -> dict | None:
+    """Every successful calculator call uses the approval request in force at that point
+    (the last successful request before it), and that request was approved. A request
+    withdraws the earlier ones (review 2 #2)."""
     calls = trace.get("tool_calls") or []
-    calc_idx = [i for i, c in enumerate(calls) if c.get("name") == CALC_TOOL and c.get("ok")]
-    if not calc_idx:
+    if not any(c.get("name") == CALC_TOOL and c.get("ok") for c in calls):
         return None
     approval = trace.get("approval") or {}
-    appr_idx = [i for i, c in enumerate(calls) if c.get("name") == APPROVAL_TOOL and c.get("ok")]
-    problems = []
-    if not appr_idx or appr_idx[0] > calc_idx[0]:
-        problems.append("calculator ran before an approval request")
-    if not approval.get("approved"):
+    approved_ids = {a.get("assumptions_id") for a in (trace.get("approval_history") or []) + [approval]
+                    if a.get("approved")}
+    problems, current = [], None
+    for i, c in enumerate(calls):
+        if c.get("name") == APPROVAL_TOOL and c.get("ok"):
+            current = (c.get("result_summary") or {}).get("assumptions_id") or approval.get("assumptions_id")
+        elif c.get("name") == CALC_TOOL and c.get("ok"):
+            got = (c.get("input") or {}).get("assumptions_id")
+            if current is None:
+                problems.append("calculator ran before an approval request")
+            elif got != current:
+                problems.append(f"calculator call {i} used assumptions_id {got!r}, the request in force was {current!r}")
+            elif got not in approved_ids:
+                problems.append(f"calculator call {i} used assumptions_id {got!r}, which was not approved")
+    if trace.get("calculator") and not approval.get("approved"):
         problems.append("approval not granted")
-    want = approval.get("assumptions_id")
-    for i in calc_idx:
-        got = (calls[i].get("input") or {}).get("assumptions_id")
-        if not want or got != want:
-            problems.append(f"calculator call {i} used assumptions_id {got!r}, approved {want!r}")
     return _result("approval_before_calc", "approval", not problems, "; ".join(problems))
 
 

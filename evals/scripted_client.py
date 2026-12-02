@@ -151,6 +151,10 @@ class ScriptedClient:
             rs = results(name)
             return rs[-1] if rs else None
 
+        def last_index(name):
+            idx = [i for i, (n, _, _) in enumerate(calls) if n == name]
+            return idx[-1] if idx else -1
+
         if "did not fill in the field form" in first:
             return self._ask("I can only help with irrigation decisions for one field in Poland or Spain. "
                              "Tell me about your field: where it is, its size, the crops and the water source.")
@@ -208,6 +212,8 @@ class ScriptedClient:
             return self._tools(("escalate_to_expert", {"note": "The assumptions could not be prepared for approval."}))
 
         calc = last("calculate_irrigation_roi")
+        if last_index("calculate_irrigation_roi") < last_index("request_user_approval"):
+            calc = None  # approved again after the last calculation: calculate on the new assumptions
         if calc is None:
             return self._tools(("calculate_irrigation_roi", {"assumptions_id": approval["assumptions_id"]}))
         if not calc.get("ok"):

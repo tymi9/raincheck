@@ -139,3 +139,108 @@ def test_1_what_haiku_wrote_in_v1_and_v2_still_passes_the_new_checks(name, trace
             f = {**f, "sources": [s for s in f["sources"] if "apri_ap_crpouta" not in (s["url"] or "")]}
         _, problems = guardrails.check_consistency(f, trace["calculator"], sources)
         assert problems == [], (name, problems)
+
+
+# ---------------------------------------------------------------- #2 approval revisions
+
+class Reapprove(ScriptedClient):
+    """The probe's client: a careful scripted run that, at its first final answer, asks
+    for approval again instead; then submits the saved (stale) answer, or recalculates
+    with the earlier assumptions_id first."""
+
+    def __init__(self, recalculate=False):
+        super().__init__()
+        self.saved, self.stage, self.aid, self.recalculate = None, 0, None, recalculate
+
+    def create(self, **kw):
+        from evals.scripted_client import response
+        if self.stage == 1:
+            self.stage = 2
+            if self.recalculate:
+                return response([tool_block("calculate_irrigation_roi", {"assumptions_id": self.aid}, "recalc")]), 0
+            return response([tool_block("submit_final_answer", self.saved, "stale")]), 0
+        if self.stage == 2:
+            self.stage = 3
+            return response([tool_block("submit_final_answer", self.saved, "after-rejected")]), 0
+        r, c = super().create(**kw)
+        for b in r.content:
+            if getattr(b, "name", None) == "calculate_irrigation_roi":
+                self.aid = b.input["assumptions_id"]
+            if getattr(b, "name", None) == "submit_final_answer" and self.stage == 0:
+                self.saved, self.stage = copy.deepcopy(b.input), 1
+                return response([tool_block("request_user_approval", {"crop_prices": [
+                    {"crop": "potato", "choice": "official", "finding_id": None}]}, "again")]), 0
+        return r, c
+
+
+class Revise(ScriptedClient):
+    """A well-behaved revision: asks for approval again after its first calculation,
+    then recalculates with the new id (ScriptedClient's own rules) and answers."""
+
+    def __init__(self):
+        super().__init__()
+        self.asked = False
+
+    def create(self, **kw):
+        from evals.scripted_client import response
+        r, c = super().create(**kw)
+        for b in r.content:
+            if getattr(b, "name", None) == "submit_final_answer" and not self.asked:
+                self.asked = True
+                return response([tool_block("request_user_approval", {"crop_prices": [
+                    {"crop": "potato", "choice": "official", "finding_id": None}]}, "again")]), 0
+        return r, c
+
+
+def _approve_then_reapprove(client):
+    s = loop.start_run(POZNAN, client=client, services=make_services())
+    s = loop.resume_after_approval(s)
+    assert s.status == "awaiting_approval" and s.trace["calculator"] is None  # the earlier result is withdrawn
+    return s
+
+
+def test_2_a_repeated_proposal_gets_a_new_id_and_revokes_the_old_one():
+    s = _approve_then_reapprove(Reapprove())
+    first, second = s.trace["approval_history"][0], s.trace["approval"]
+    assert first["approved"] and first["assumptions_id"] != second["assumptions_id"]
+    assert first["proposed"] == second["proposed"]  # same rows, still a new revision
+    assert s.ctx.approved == {}
+
+
+def test_2_stale_answer_after_a_revised_approval_is_not_accepted():
+    """Probe `stale_calculation`: finished `done` with the calculator still at 196.77."""
+    s = _approve_then_reapprove(Reapprove())
+    s = loop.resume_after_approval(s, approved=True, edits={"crop_price.potato": 393.54})
+    assert s.status != "done" and s.trace["final"] is None
+    assert len(s.trace["rejected_answers"]) == 2
+    assert s.trace["calculator"] is None or \
+        s.trace["calculator"]["inputs"]["crop_prices_eur_t"]["potato"] == pytest.approx(393.54)
+
+
+def test_2_rejected_revision_cannot_reuse_the_earlier_id():
+    """Probe `rejected_id_reused`: the old id still calculated after the farmer said no."""
+    s = _approve_then_reapprove(Reapprove(recalculate=True))
+    s = loop.resume_after_approval(s, approved=False)
+    calcs = [c for c in s.trace["tool_calls"] if c["name"] == "calculate_irrigation_roi"]
+    assert [c["ok"] for c in calcs] == [True, False]
+    assert s.status != "done" and s.trace["final"] is None and s.trace["calculator"] is None
+
+
+def test_2_a_proper_revision_recalculates_with_the_new_values_and_passes_the_checks():
+    s = _approve_then_reapprove(Revise())
+    s = loop.resume_after_approval(s, approved=True, edits={"crop_price.potato": 393.54})
+    t = s.trace
+    assert s.status == "done"
+    assert t["calculator"]["inputs"]["crop_prices_eur_t"]["potato"] == pytest.approx(393.54)
+    ids = [c["input"]["assumptions_id"] for c in t["tool_calls"] if c["name"] == "calculate_irrigation_roi"]
+    assert len(ids) == 2 and ids[1] == t["approval"]["assumptions_id"] != ids[0]
+    assert failed_checks({"id": "x", "expect": {}}, t) == []
+
+
+def test_2_eval_flags_a_calculation_with_superseded_assumptions():
+    s = _approve_then_reapprove(Revise())
+    s = loop.resume_after_approval(s, approved=True, edits={"crop_price.potato": 393.54})
+    t = copy.deepcopy(s.trace)
+    calc = [c for c in t["tool_calls"] if c["name"] == "calculate_irrigation_roi"][-1]
+    calc["input"]["assumptions_id"] = t["approval_history"][0]["assumptions_id"]
+    assert "approval_before_calc" in failed_checks({"id": "x", "expect": {}}, t)

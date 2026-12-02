@@ -8,7 +8,10 @@ runs the calculator and keeps the trace the evals read (`evals/checks.py`).
   pin, or a geocoding candidate the model picks by id.
 - `request_user_approval` pauses the run; `calculate_irrigation_roi` refuses any
   `assumptions_id` the farmer has not approved, and stays locked while a typical
-  yield outside the plausible band is unconfirmed (eval case 10).
+  yield outside the plausible band is unconfirmed (eval case 10). Each request is a
+  new revision with its own id: it withdraws every earlier approval and calculator
+  result, and a final answer is accepted only on the result of the approval in force
+  (review 2 #2).
 - `submit_final_answer` goes through `core.guardrails.check_consistency`; one retry,
   then the case escalates. Code escalation triggers override a final answer.
 - Every external service is injected (`Services`), so tests and the eval dry run
@@ -197,6 +200,8 @@ class RunContext:
     approvals: dict = field(default_factory=dict)     # id -> ApprovalRequest
     approved: dict = field(default_factory=dict)      # id -> [row dict]
     calc_full: dict | None = None
+    calc_assumptions_id: str | None = None             # the approval the calculator result belongs to
+    superseded_result: bool = False                    # the last request withdrew a calculator result
     consistency_failures: int = 0
     message_failures: int = 0
 
@@ -515,12 +520,25 @@ def _request_approval(ctx: RunContext, crop_prices: Any = None) -> ToolOutcome:
     except ValueError as e:
         return _error(str(e))
     flags = guardrails.flag_unusual_prices(rows, ctx.country)
-    aid = "A-" + hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:10]
+    revision = len(ctx.approvals) + 1  # same rows, new request: still a new id (review 2 #2)
+    aid = f"A{revision}-" + hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:10]
     request = ApprovalRequest(assumptions_id=aid, rows=[Assumption(**r) for r in rows], flags=flags, notes=notes)
+    _supersede(ctx)
     ctx.approvals[aid] = request
     ctx.trace["approval"] = {"assumptions_id": aid, "approved": False, "proposed": rows, "final": None,
                              "edits": {}, "flags": flags, "notes": notes}
     return ToolOutcome({"assumptions_id": aid, "status": "waiting for the farmer"}, control="pause")
+
+
+def _supersede(ctx: RunContext) -> None:
+    """A new approval request withdraws every earlier approval and the calculator result
+    built on it. The earlier approval stays in `trace["approval_history"]` for the evals."""
+    if ctx.trace.get("approval"):
+        ctx.trace.setdefault("approval_history", []).append(ctx.trace["approval"])
+    ctx.superseded_result = ctx.trace.get("calculator") is not None
+    ctx.approved.clear()
+    ctx.calc_full = ctx.calc_assumptions_id = None
+    ctx.trace["calculator"] = None
 
 
 def apply_approval(ctx: RunContext, assumptions_id: str, approved: bool, edits: dict | None = None) -> dict:
@@ -546,8 +564,11 @@ def apply_approval(ctx: RunContext, assumptions_id: str, approved: bool, edits: 
         r.update(value=v, status="farmer_provided", url=None,
                  source=f"Changed by the farmer at approval (proposed {r['value']:g} {r['unit']})")
     trace_approval = ctx.trace["approval"]
+    if trace_approval.get("assumptions_id") != assumptions_id:
+        raise ValueError(f"{assumptions_id} is not the approval request in force")
     trace_approval.update(approved=bool(approved), edits=edits, final=rows if approved else None)
     if not approved:
+        ctx.approved.pop(assumptions_id, None)
         return {"approved": False, "assumptions_id": assumptions_id,
                 "message": "The farmer did not approve the assumptions. Ask what they want to change."}
     ctx.approved[assumptions_id] = rows
@@ -555,6 +576,9 @@ def apply_approval(ctx: RunContext, assumptions_id: str, approved: bool, edits: 
            "assumptions": [{k: r[k] for k in ("id", "label", "value", "unit", "status", "url")} | {"source": r["source"][:160]}
                            for r in rows],
            "next": "call calculate_irrigation_roi with this assumptions_id"}
+    if ctx.superseded_result:
+        out["earlier_result"] = ("withdrawn: it was calculated on earlier assumptions; calculate again before "
+                                 "you answer")
     reasons = escalation_now(ctx)
     if reasons:
         out["escalation_required"] = reasons
@@ -621,7 +645,7 @@ def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
             historical=ctx.history["monthly"], future=ctx.projection["monthly"], typical_yields=typical))
     except (ValueError, KeyError, ZeroDivisionError) as e:
         return _error(f"calculator failed: {e}")
-    ctx.calc_full = result
+    ctx.calc_full, ctx.calc_assumptions_id = result, assumptions_id
     summary = calc_model.summary_for_agent(result)
     ctx.trace["calculator"] = summary
     view = calc_view(summary)
@@ -644,6 +668,11 @@ def _escalate_tool(ctx: RunContext, note: str = "") -> ToolOutcome:
 def _submit(ctx: RunContext, **final: Any) -> ToolOutcome:
     answer, problems = guardrails.check_consistency(final, ctx.trace.get("calculator"),
                                                     guardrails.grounding_sources(ctx.trace))
+    approval = ctx.trace.get("approval") or {}
+    if ctx.trace.get("calculator") and not (approval.get("approved")
+                                            and ctx.calc_assumptions_id == approval.get("assumptions_id")):
+        problems.append("the calculator result is not from the assumptions the farmer approved last: call "
+                        "calculate_irrigation_roi with the approved assumptions_id")
     if problems:
         ctx.consistency_failures += 1
         ctx.trace["rejected_answers"].append({"answer": copy.deepcopy(final), "problems": problems})
