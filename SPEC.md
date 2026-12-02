@@ -65,6 +65,13 @@ Kc per month: derive from FAO-56 Tables 11 and 12, store in `data/crops.yaml` wi
 4. **Calculation**: 3 systems x 3 scenarios (historical, future climate, low price).
 5. **Result**: verdict, recommended system, key metrics, a 30-year chart of simulated net benefit per year, scenario comparison, sources and caveats. If escalation triggers fire, an "Expert review needed" card with a handoff summary instead.
 
+**As built (Block 4, 2026-12-02; UI is Flexible).** `app.py` on `ui/` (pure helpers, unit-tested) and the agent loop, which gained an optional `on_step` callback (per call, errors swallowed) so the step log fills live inside `st.status`.
+- **Two modes, one renderer.** *Replay* (free, default) shows saved real Haiku runs from `data/demo_runs/` (v2 cases 1, 2, 7, 12, 16; case 12, the poisoned search page, added to show the injection defence); the year-by-year series is recomputed offline and kept only if the calculator result equals the saved one. *Live* (paid) needs `RAINCHECK_DEMO_PASSCODE` (fails closed when unset), runs one at a time per process and three per session.
+- **Form**: map pin or place name (one or the other), ha, up to three crops in rotation order, water source, optional yields, notes; or "just ask a question" (chat-only path). While a run is busy every widget is disabled (Streamlit fast reruns would otherwise start a second run).
+- **Approval**: editable value column only; edits go to `resume_after_approval`. **Questions**: reply box, candidate buttons for an ambiguous place, "my yield is right" / "correct it in the form".
+- **Result**: verdict box, six metrics (investment, NPV, payback; water in an average and a dry year, yield gain), the agent's reasons, a chart of the net benefit per simulated season by crop with the yearly capital charge as a dashed line (scenario switch, caption, table view), the scenario and per-crop tables, caveats and sources. The "30-year chart" is one bar per season of the weather record (1996–2025 for the history; 16 scaled seasons for the future scenario, captioned as not a forecast).
+- **Safety in the UI**: all agent, farmer and web text is markdown-escaped; numbers in the agent's questions and escalation note that no tool result grounds are labelled "not checked by code"; source links only for URLs seen in tool results or approval rows.
+
 ## 6. Agent tools (the "advanced API" layer)
 
 | Tool | Source | What it does |

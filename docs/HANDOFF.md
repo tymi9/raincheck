@@ -1,10 +1,18 @@
 # Handoff
 
-Updated by: Claude Code at 2026-12-02, v1 re-judged with the v2 judge ($0.29) to separate the judge effect from the agent effect in v2. Total API spend $0.97.
+Updated by: Claude Code at 2026-12-02, Block 4 built and tested offline (Streamlit UI, replay of saved runs, deploy prep, run-evals skill). No API spend in this block; total API spend still $0.97.
 
 Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
 
 ## Done
+- **Block 4, offline** (plan approved in plan mode after a Plan-agent review; checklist in `docs/plan.md`, as-built note in SPEC §5):
+  - `app.py`: Replay mode (free, default: five saved v2 runs in `data/demo_runs/`, cases 1, 2, 7, 12, 16) and Live mode (paid, behind `RAINCHECK_DEMO_PASSCODE`, fails closed; one live run per process, three per session). Form (map pin or place name, rotation, water, yields, notes, or just a question), live step log in `st.status`, approval editor, question / ambiguous place / yield-confirm screens, result screen (verdict, six metrics, chart with scenario switch, scenario and per-crop tables, caveats, sources), escalation card with handoff download, error screens, sidebar spend/cap. Widgets disabled while a run is busy.
+  - `ui/view.py` (display data from the trace; `md_escape`; unchecked-number labels; links only for URLs seen in data), `ui/charts.py` (net benefit per season by crop, dashed yearly capital charge, palette validated), `ui/access.py`, `ui/runtime.py`, `ui/demo_runs.py` (series recomputed offline, written only if the calculator result equals the saved one).
+  - `agent/loop.py`: optional `on_step` callback. `core/budget.py`: `setting()` / `load_settings()` (env, then Streamlit secrets; `RAINCHECK_ENV_FILE` for tests). `tests/fakes.py` shared fakes.
+  - Deploy prep: `.streamlit/config.toml`, `.streamlit/secrets.toml.example` (cap $1.00, passcode), `secrets.toml` gitignored, `RAINCHECK_DEMO_PASSCODE=` in `.env.example`, `.claude/launch.json` (replay only, passcode forced empty).
+  - Replay click-through with the Playwright MCP; screenshots in `docs/screenshots/` (potato YES, rotation, escalation).
+  - `evals/run_evals.py`: `summary.json` now has `totals` (judge means per criterion, failed checks by category, agent and judge cost) and `date`; `--append-iterations vN --changed ... --failures ...` writes the `evals/ITERATIONS.md` row (free; refuses duplicates, the dry run and pre-totals summaries). `.claude/skills/run-evals/SKILL.md` orders the steps and keeps the ask-before-spending rule.
+  - Offline suite: **428 passed, 7 live deselected**; dry run 16/16.
 - **Block 3, offline** (approved by the user, "Approve both"; case 16 confirmed and frozen with v1):
   - Review fixes #11 (judge wraps farmer and web text in `<untrusted>`), #10 (every approved assumption checked against calculator inputs, unmapped ids fail), #8 (signed, field-aware number grounding).
   - Agent: `agent/loop.py` (`start_run`, `resume_after_approval`, `resume_with_reply`, `auto_approve`), `agent/tools.py` (10 tools, injected `Services`, approval-gated calculator, yield lock, consistency retry then escalation, code triggers override a final answer), `agent/search.py` (quarantined Haiku web search; URL, unit and injection checks; poison hook), `agent/prompts.py` (frozen system prompt; per-run facts in the first message), `ApprovalRequest` in `agent/schemas.py`.
@@ -19,14 +27,20 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - Earlier: codex-fixes review and merge, three-scenario verdict rule (SPEC §7), case 16, Codex fixes 1, Blocks 1 and 2A–2D (see `docs/agent-log.md`).
 
 ## In progress
-- Nothing running.
+- Nothing running. Block 4 "done when" (deployed link runs cases 1 and 2) still needs the two steps below that wait on the user.
 
 ## Next 3 steps
-1. **Block 4**: Streamlit UI on `agent/loop.py` (form, step log from `trace["tool_calls"]`, approval table with `flags` and `notes`, result and escalation cards, 30-year chart from `state.ctx.calc_full["series"]`), seeded cache, passcode.
-2. **run-evals skill** (`.claude/skills/run-evals/SKILL.md`): wraps `python -m evals.run_evals` (and `--rejudge` when the judge changes), summarises failures by category, appends the `evals/ITERATIONS.md` row. Worth adding per-criterion judge means to `summary.json` so the skill does not compute them.
-3. **v3 levers** (Day 2, branch `day2`): give the judge compact tool results so claims from the price tool are traceable; tell the farmer when a search result was ignored as an injection; drop or explain "annualised NPV"; look at the ES canal water charge (CH Duero tariff applied everywhere). Optional: re-judge v2 once (~$0.29) to measure judge noise.
+1. **Live click-through of cases 1 and 2** (paid, ~$0.02–0.05, ask first). The user adds `RAINCHECK_DEMO_PASSCODE=...` to `.env` first (Claude never reads `.env`). Run `.venv/bin/python -m streamlit run app.py` with the passcode set, go through form → approval → result for case 1 (Poznań potato 20 ha, well) and case 2 (rotation); check the approval pause, that the numbers on screen equal the calculator JSON and that `usage_log.csv` has the rows.
+2. **Deploy** (the user): connect the repo on Streamlit Community Cloud (main file `app.py`), paste the secrets from `.streamlit/secrets.toml.example`. Then click through the deployed link: replay free, live paid with a go-ahead. Merge to `main` only when the user says.
+3. **v3 levers** (Day 2, branch `day2`, run with the run-evals skill): give the judge compact tool results so claims from the price tool are traceable; tell the farmer when a search result was ignored as an injection; drop or explain "annualised NPV"; look at the ES canal water charge (CH Duero tariff applied everywhere). Optional: re-judge v2 once (~$0.29) to measure judge noise.
 
 ## Known bugs and gotchas
+- **`.venv/bin/streamlit` has a stale shebang** (points to the old `Farmers app` folder): start the app with `.venv/bin/python -m streamlit run app.py`.
+- **Live mode needs `RAINCHECK_DEMO_PASSCODE`**: unset or empty means replay only (fails closed). Tests force it empty and point `RAINCHECK_ENV_FILE` at a missing file, so a developer's `.env` never leaks into them.
+- **The deployed cap counts per container**: `usage_log.csv` is gitignored and lost on restart, so the deployed app cannot see local spend; keep its `BUDGET_CAP_USD` small ($1.00 in the template).
+- **No seeded weather cache on Streamlit Cloud**: `data/cache/` is gitignored, so a deployed live run fetches Open-Meteo directly (a 429 costs a 61 s wait and one retry). Replay needs no cache. Seeding a few pins is an option if live runs on the deployed app hit the rate limit.
+- **Replay files are frozen copies**: rebuild with `.venv/bin/python -m ui.demo_runs build --from v2 --cases 1,2,7,12,16` (free, needs the local cache) only after a deliberate change; it refuses when the recomputed calculator result differs from the saved run.
+- **`evals/results/v1` and `v2` summaries predate `totals`**: `--append-iterations` refuses them (their rows are already written by hand).
 - **The dry run proves the harness, not the model**: `ScriptedClient` follows fixed rules and a fake search page (`https://dry-run.example/...`). It needs the gitignored `data/cache/` (weather) and falls back to `tests/fixtures/` for Eurostat and geocoding; on a machine without the cache, weather calls fail and cases escalate.
 - **Compare v2 and later with v1-rejudged, not v1**: the v1 judge did not know the code escalation thresholds. One judge sample per case; judge noise is not measured.
 - **The judge sees tool names but not tool results**: true claims from the Eurostat price result (e.g. the latest-year price) look untraceable to it (v2 cases 2, 4).
@@ -41,7 +55,7 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - **Drip ranks first** for Valladolid sugar beet (case 3) and the 2,000 ha Andalusian estate (case 6); the judge may flag drip tape on 2,000 ha of maize.
 - **Fixed capex does not scale with field size**; verdicts unaffected; listed in the report's limitations.
 - **Low-confidence values**: PL/ES pivot price, Spanish capex (PL reused), drip/hose-reel lifetimes, ES `extra_cost_eur_t`, maize calibration ceiling from a Spanish trial used for Poland. All `verify`/`low` in the YAML.
-- **Open-Meteo free tier rate limit**: weather calls wait 61 s and retry once on 429; the cache is warm for all six eval locations. Streamlit Cloud needs a seeded cache (Block 4).
+- **Open-Meteo free tier rate limit**: weather calls wait 61 s and retry once on 429; the cache is warm for all six eval locations.
 - **YAML**: quote YES/NO everywhere (unquoted they parse as booleans); `load_cases()` rejects them.
 - Every Anthropic call must go through `core.budget.make_client()` (`BudgetedClient`); unit tests never hit the network or the API.
 
@@ -52,6 +66,8 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m evals.hypothesis_check --output /tmp/raincheck-hypotheses.json` (cache only)
 - `.venv/bin/python -m evals.run_evals --version v1 [--cases 1] [--no-judge] [--live-search]` (spends API budget: ask the user first)
 - `.venv/bin/python -m evals.run_evals --rejudge v1 [--version NAME] [--cases 1]` (judge only on saved traces, ~$0.29: ask the user first)
-- `streamlit run app.py` (spends API budget: ask the user first; not built yet)
+- `.venv/bin/python -m streamlit run app.py` (Replay is free; Live spends API budget: ask the user first)
+- `.venv/bin/python -m evals.run_evals --append-iterations vN --changed "..." --failures "..."` (free; writes the ITERATIONS.md row)
+- `.venv/bin/python -m ui.demo_runs build --from v2 --cases 1,2,7,12,16` (free; rebuilds the replay files from the local cache)
 
 <!-- AUTO-SNAPSHOT: everything below is written by .claude/hooks/emergency_handoff.py -->

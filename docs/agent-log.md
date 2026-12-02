@@ -323,3 +323,29 @@ Results: `evals/results/smoke/01_poznan_potato.json` (second run). `pytest` 380 
 
 **What broke / fixes**: nothing.
 
+
+## Day 1, Block 4: Streamlit UI, replay, deploy prep, run-evals skill (Claude Code, 2026-12-02)
+
+**Asked**: "Yes, start Block 4". Per CLAUDE.md the block started in plan mode: plan written, reviewed against the code by a Plan agent, then approved by the user (plan in `docs/plan.md` Block 4, as-built note in SPEC §5). Everything built and tested offline; no API spend.
+
+**Agent**: Claude Code (Opus 5.5), with a Plan subagent for the review; `dataviz` skill for the chart; Playwright MCP for the replay click-through and screenshots (`docs/screenshots/`).
+
+**Plan review findings that changed the design** (Plan agent, read against the code):
+- **Fast reruns**: a click during a 20–60 s run starts a second script run while the first keeps spending (Streamlit `runner.fastReruns`). Fix: buttons queue work in `on_click`, a busy flag disables every widget, inputs live in `st.form`, the map returns only `last_clicked`, every loop call is wrapped and ends on an error screen.
+- **Demo recompute**: replaying on the saved trace would compare it with itself (`dispatch` appends to `tool_calls`, the calculator overwrites `trace["calculator"]`). Fix: a fresh trace and context, the recorded weather calls replayed from the cache, the last calculator call's id checked against the approval, write only on exact equality.
+- **Untrusted text in markdown**: reasons, questions, notes and web quotes could carry markdown images (outside URLs), links, `$` maths or `:red[]`. Fix: `md_escape()` on all agent, farmer and web text; no `unsafe_allow_html`.
+- **Unchecked numbers**: the agent's questions and escalation note skip the consistency check (case 7's note quotes prices). Fix: numbers no tool result grounds are labelled "not checked by code"; `agent_notes` and `rejected_answers` never shown.
+- **Model-written source URLs**: linked only when the URL also appears in tool results, approval rows or usable search findings.
+- **Test isolation**: `setting()` loads `.env`, so a developer's passcode would leak into tests. Fix: `RAINCHECK_ENV_FILE` points at a missing file in conftest; `core.budget.make_client` patched to raise in app tests.
+- **Missing screens**: question-only form (case 13), pin vs place name (lat/lon override the place), ambiguous place buttons (case 9), yield confirmation, no suitable system, future-scenario caption, `%g` in the approval table, error screens.
+- **Deployed budget**: `usage_log.csv` is gitignored, so the cap on Streamlit Cloud counts per container; added one live run at a time and three per session.
+
+**What broke / fixes**:
+- `.venv/bin/streamlit` failed: its shebang still points to the old `Farmers app` folder. Found when the preview server would not start. Fix: run `python -m streamlit`; noted in HANDOFF and `.claude/launch.json`.
+- Playwright click-through of the replay showed layout bugs the AppTests cannot see: five metrics in one row were truncated (now two rows of three); the capital-charge annotation sat on the bars (now a dashed line with a legend entry); rotation bars were three seasons wide because plotly spaces each trace separately (`width=0.8`); the scenario table was cut off (short headers, full scenario names in the text above); the replay banner said "approved" for case 7, which never reached approval (now conditional).
+- Two first-draft tests were too loose (an `md_escape` substring check, an exact-match on unchecked numbers that come back with their unit); tightened.
+- Some screenshots came out blank. Checked for a rerun loop with in-page polling (none: the page had not finished rendering); retook them.
+
+**Run-evals skill**: `run_evals.py` now writes `totals` (judge means per criterion, failed checks by category, judge failures, agent and judge cost) into `summary.json` and `summary.md`, and `--append-iterations vN --changed ... --failures ...` writes the ITERATIONS.md row from them (refuses duplicates, the dry run and summaries from before `totals`). The skill only orders the steps (dry run, ask with the cost, run, triage by category, record, wrap up), so Codex can run the same commands.
+
+**Result**: 428 offline tests pass (7 live deselected); dry run 16/16. Not done yet: the paid live click-through of cases 1 and 2 and the deploy, both waiting for the user.
