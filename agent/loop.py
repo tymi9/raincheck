@@ -261,17 +261,20 @@ def _withhold_message(state: RunState) -> RunState:
 
 
 def auto_approve(state: RunState, approval: Any = "auto") -> RunState:
-    """Eval harness approval: "auto" approves as proposed; {"edits": {"crop_price": {crop:
-    {"multiply": x}}}} edits crop prices first (case 15)."""
+    """Eval harness approval: "auto" approves as proposed; {"edits": {...}} edits rows first,
+    each with {"multiply": x} or {"value": v}: grouped ids as {"crop_price": {crop: rule}}
+    (case 15), top-level ids as {"field_ha": rule} (case 20)."""
     edits = {}
     if isinstance(approval, dict):
         proposed = {r["id"]: r["value"] for r in state.trace["approval"]["proposed"]}
-        for group, by_key in (approval.get("edits") or {}).items():
-            for key, rule in by_key.items():
-                rid = f"{group}.{key}"
-                if rid in proposed and "multiply" in rule:
+        for group, rules in (approval.get("edits") or {}).items():
+            pairs = [(group, rules)] if group in proposed else [(f"{group}.{k}", r) for k, r in rules.items()]
+            for rid, rule in pairs:
+                if rid not in proposed:
+                    raise ValueError(f"harness edit for {rid}: no such assumption in the approval request")
+                if "multiply" in rule:
                     edits[rid] = round(proposed[rid] * float(rule["multiply"]), 6)
-                elif rid in proposed and "value" in rule:
+                elif "value" in rule:
                     edits[rid] = float(rule["value"])
     return resume_after_approval(state, approved=True, edits=edits)
 

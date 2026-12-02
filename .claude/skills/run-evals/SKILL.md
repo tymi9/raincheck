@@ -14,7 +14,7 @@ skill. This skill only orders the steps and keeps the spending rule.
 .venv/bin/python -m evals.run_evals --dry-run
 ```
 
-Scripted client, cached data, no API call. It must print `16/16 cases pass their checks`.
+Scripted client, cached data, no API call. It must print `20/20 cases pass their checks` (cases 17–20 added for Codex review 2).
 If it does not, stop and fix the harness or the code first: a paid run on a broken
 harness wastes the budget.
 

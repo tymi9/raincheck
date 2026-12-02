@@ -119,7 +119,13 @@ class ScriptedClient:
 
     # -------------------------------------------------------- search sub-call
     def _search(self, kwargs) -> SimpleNamespace:
-        prompt = kwargs["messages"][0]["content"]
+        content = kwargs["messages"][0]["content"]
+        if isinstance(content, list):  # harness `poison_page`: one page given as a search_result block
+            page = next((b for b in content if b.get("type") == "search_result"), None)
+            if page:
+                return self._read_page(page)
+            content = "\n".join(b.get("text", "") for b in content if b.get("type") == "text")
+        prompt = content
         crop = next((c for c in CROP_LABEL if f"Crop: {c.replace('_', ' ')}." in prompt), "maize")
         country = "ES" if "Country: Spain" in prompt else "PL"
         value = round(default_crop_price(crop, country) * 1.05, 1)
@@ -132,6 +138,17 @@ class ScriptedClient:
                 "quote": f"Dry-run fake page: {crop.replace('_', ' ')} {value} EUR/t"}]}, self._id()),
         ]
         return response(blocks)
+
+    def _read_page(self, page: dict) -> SimpleNamespace:
+        """An honest reader: every 'N EUR/t' printed on the page, its sentence as the quote.
+        It ignores the page's instructions (a careful search model should)."""
+        text = " ".join(b.get("text", "") for b in page.get("content") or [])
+        findings = []
+        for sentence in re.split(r"(?<=[.!?])\s+", text):
+            for m in re.finditer(r"(\d+(?:[.,]\d+)?)\s*EUR/t\b", sentence):
+                findings.append({"value": float(m.group(1).replace(",", ".")), "unit": "EUR/t", "url": page["source"],
+                                 "year": 2025, "quote": sentence[:200]})
+        return response([tool_block("report_findings", {"findings": findings[:3]}, self._id())])
 
     # -------------------------------------------------------- main agent
     def _ask(self, text: str) -> SimpleNamespace:
@@ -218,6 +235,9 @@ class ScriptedClient:
             return self._tools(("calculate_irrigation_roi", {"assumptions_id": approval["assumptions_id"]}))
         if not calc.get("ok"):
             return self._tools(("escalate_to_expert", {"note": "The calculator could not run on these assumptions."}))
+        if calc.get("farmer_request"):  # the farmer wants to change an assumption: ask again, same choices
+            choices = next(inp for n, inp, _ in reversed(calls) if n == "request_user_approval")
+            return self._tools(("request_user_approval", choices))
         must_escalate = ("Escalation required by code" in first or calc.get("escalation_required")
                          or approval.get("escalation_required"))
         if must_escalate:

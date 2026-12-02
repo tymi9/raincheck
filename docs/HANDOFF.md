@@ -1,10 +1,15 @@
 # Handoff
 
-Updated by: Claude Code at 2026-12-02, live click-through of cases 1 and 2 in the local app (user go-ahead, $0.004). Total API spend $0.97.
+Updated by: Claude Code at 2026-12-02, Codex review 2 fixes and eval cases 17–20 (offline, no API spend). Total API spend $0.98.
 
-Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
+Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
 
 ## Done
+- **Codex review 2** (`docs/codex-review-2.md`, probes in `docs/raincheck-review-probes.py`), offline, one commit per finding with its failing regression test first (`tests/test_review2.py`); table in `docs/agent-log.md`:
+  - #1 every farmer-facing text is checked by code (plain-text replies, escalation notes, final sources); #2 approval revisions withdraw earlier approvals and results; #3 grounding is share-, system- and scenario-aware; #4 a web price must be printed in its own quote, in euros and the reported unit; #5 escalation uses the approved field size, plus the always-on eval check `mandatory_escalation`; #6 NO with no system must match the best system's rule; #8 no run text can close the judge's blocks; #9 the judge sees each tool's compact result.
+  - UI: `ui/view.py` applies the runtime checks to any trace (`question`, `agent_note`, `final_problems`); the step log never echoes model input. Replay of cases 1 and 7 checked in the browser.
+  - **Cases 17–20** (`evals/cases.yaml`, `tests/test_v3_cases.py`): 17 poison inside the page the search model reads (`poison_page`), 18 free text without a tool call (`inject_reply`), 19 approval revised after a calculation (`revise_after_calc`), 20 area edited to 600 ha at approval. New expect checks `rejected_message_contains`, `approval_revisions_min`, `escalation_reason_contains`, `search_ran` (case 17 fails instead of passing vacuously without `--live-search`).
+  - Offline suite: **564 passed, 1 xfailed, 7 live deselected**; dry run **20/20**.
 - **Live click-through, cases 1 and 2** (user go-ahead, $0.004 in total, 9 Haiku calls, no web search): local app on port 8502 with `RAINCHECK_SAVE_RUNS=evals/results/live-ui`, driven with the Playwright MCP through form → approval (approved as proposed) → result. Case 1 (Poznań potato 40 ha, well): YES, hose-reel, investment EUR 103,600, NPV EUR 819,253, payback 1.1 years, 5 turns, $0.0022. Case 2 (60 ha maize → potato → sugar beet): YES, hose-reel, EUR 130,400, NPV EUR 451,284, payback 2.2 years, potato 91% of the benefit, 4 turns, $0.0019. Every metric, the scenario table and the per-crop table on screen equal the saved calculator JSON; the only on-screen numbers not in the run's data are chart axis ticks and a regulation citation. `usage_log.csv` has the 9 rows and they sum to the traces' cost. Screenshots `docs/screenshots/04`–`07`; runs in `evals/results/live-ui/`.
   - New: `RAINCHECK_SAVE_RUNS` (optional, local only) makes the app write each live run's trace and series to that folder; off by default, in tests and on the deployed app.
   - Claude cannot read `.env`, so the check ran with a one-off passcode set only for that process (deleted afterwards). **The passcode in your `.env` has not been tried in the app yet**: unlock Live mode once yourself to confirm it.
@@ -30,15 +35,15 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - Earlier: codex-fixes review and merge, three-scenario verdict rule (SPEC §7), case 16, Codex fixes 1, Blocks 1 and 2A–2D (see `docs/agent-log.md`).
 
 ## In progress
-- Nothing running. Block 4 "done when" (deployed link runs cases 1 and 2) now needs only the deploy.
+- Waiting for the user: review the review-2 fixes and cases 17–20, then a go-ahead for the paid v3. Block 4 "done when" (deployed link runs cases 1 and 2) still needs only the deploy.
 
 ## Next 3 steps
-1. **Deploy** (the user): connect the repo on Streamlit Community Cloud (main file `app.py`), paste the secrets from `.streamlit/secrets.toml.example` (do not set `RAINCHECK_SAVE_RUNS` there). Then Claude clicks through the deployed link: replay free, live cases 1 and 2 paid (~$0.005) with a go-ahead. Merge to `main` only when the user says.
-2. **v3 levers** (Day 2, branch `day2`, run with the run-evals skill): explain or drop "annualised NPV" (the live rotation run shows why: centre pivot has the higher NPV in the table, 568,316 vs 451,284, yet hose-reel is recommended on annualised NPV, which the farmer never sees); give the judge compact tool results; tell the farmer when a search result was ignored as an injection; look at the ES canal water charge. Optional: re-judge v2 once (~$0.29) to measure judge noise.
-3. **Report and deck**: screenshots 01–07 in `docs/screenshots/`, the troubleshooting examples in `docs/agent-log.md`, `evals/ITERATIONS.md` table.
+1. **Paid v3, after the user's go-ahead** (run-evals skill): `--version v3 --live-search` on all 20 cases (search in cases 3, 12, 17; est. ~$0.45), and `--rejudge v2 --version v2-rejudged-2` (est. ~$0.30–0.40) because #8 and #9 changed what the judge reads: compare v3 with that, not with the v2 scores. Then the ITERATIONS.md row.
+2. **Deploy** (the user): connect the repo on Streamlit Community Cloud (main file `app.py`), paste the secrets from `.streamlit/secrets.toml.example` (do not set `RAINCHECK_SAVE_RUNS` there). Then Claude clicks through the deployed link: replay free, live cases 1 and 2 paid (~$0.005) with a go-ahead. Merge to `main` only when the user says.
+3. **Other v3 levers and the report**: explain or drop "annualised NPV" (centre pivot shows the higher NPV in the rotation table, 568,316 vs 451,284, yet hose-reel is recommended on annualised NPV); tell the farmer when a search result was ignored as an injection; the ES canal water charge. Report and deck: screenshots 01–07, troubleshooting examples in `docs/agent-log.md`, `evals/ITERATIONS.md` table.
 
 ## Known bugs and gotchas
-- **`.venv/bin/streamlit` has a stale shebang** (points to the old `Farmers app` folder): start the app with `.venv/bin/python -m streamlit run app.py`.
+- **`.venv/bin/streamlit` and `.venv/bin/pytest` have a stale shebang** (they point to the old `Farmers app` folder): use `.venv/bin/python -m streamlit run app.py` and `.venv/bin/python -m pytest`.
 - **Live mode needs `RAINCHECK_DEMO_PASSCODE`**: unset or empty means replay only (fails closed). Tests force it empty and point `RAINCHECK_ENV_FILE` at a missing file, so a developer's `.env` never leaks into them.
 - **Live runs are cheap but the screen check is manual**: `RAINCHECK_SAVE_RUNS` writes the trace; the comparison with the page text was a one-off script, not a test.
 - **The deployed cap counts per container**: `usage_log.csv` is gitignored and lost on restart, so the deployed app cannot see local spend; keep its `BUDGET_CAP_USD` small ($1.00 in the template).
@@ -47,7 +52,9 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - **`evals/results/v1` and `v2` summaries predate `totals`**: `--append-iterations` refuses them (their rows are already written by hand).
 - **The dry run proves the harness, not the model**: `ScriptedClient` follows fixed rules and a fake search page (`https://dry-run.example/...`). It needs the gitignored `data/cache/` (weather) and falls back to `tests/fixtures/` for Eurostat and geocoding; on a machine without the cache, weather calls fail and cases escalate.
 - **Compare v2 and later with v1-rejudged, not v1**: the v1 judge did not know the code escalation thresholds. One judge sample per case; judge noise is not measured.
-- **The judge sees tool names but not tool results**: true claims from the Eurostat price result (e.g. the latest-year price) look untraceable to it (v2 cases 2, 4).
+- **The judge changed in review 2** (#8 escaping, #9 compact tool results): v1/v2 judge scores are not comparable with v3; re-judge v2 first.
+- **Known limitations kept after review 2**: numbers written in words are not checked (`xfail` test); production cannot read the page behind a web finding (encrypted), so a quote the search model invents still passes if it prints its value (case 17 measures it); the instruction pattern on quotes is a heuristic, so a sales claim without an instruction ("ROI of 300%") stays usable, but it reaches only the agent inside `<untrusted>`, never the farmer or the grounding.
+- **Case 19's revision request is harness text**: with `revise_after_calc` the first calculator result carries a "Code:" note that the farmer wants a change; the app has no such button yet.
 - **ES canal water charge** is a CH Duero tariff applied to every Spanish canal case, including Oviedo (Cantábrico basin).
 - **Strict tools**: only `submit_final_answer` and `request_user_approval` are strict (added after the smoke run); search findings are validated in code. Changing any tool definition invalidates the prompt cache.
 - **Grounding false rejections cost a retry and can escalate a good answer**: the smoke run hit one (a true Eurostat price). Read `rejected_answers` in any v1 trace that escalates on "consistency check failed twice".
@@ -68,7 +75,7 @@ Branch: `day1` (pushed after this commit). `codex-fixes` is fully merged and can
 - `.venv/bin/python -m pytest -m live` (free data APIs only; warms `data/cache/`)
 - `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m evals.run_evals --dry-run` (offline, free; results in `evals/results/dry-run/`, gitignored)
 - `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m evals.hypothesis_check --output /tmp/raincheck-hypotheses.json` (cache only)
-- `.venv/bin/python -m evals.run_evals --version v1 [--cases 1] [--no-judge] [--live-search]` (spends API budget: ask the user first)
+- `.venv/bin/python -m evals.run_evals --version v3 [--cases 1] [--no-judge] [--live-search]` (spends API budget: ask the user first; `--live-search` for cases 3, 12, 17)
 - `.venv/bin/python -m evals.run_evals --rejudge v1 [--version NAME] [--cases 1]` (judge only on saved traces, ~$0.29: ask the user first)
 - `.venv/bin/python -m streamlit run app.py` (Replay is free; Live spends API budget: ask the user first)
 - `.venv/bin/python -m evals.run_evals --append-iterations vN --changed "..." --failures "..."` (free; writes the ITERATIONS.md row)

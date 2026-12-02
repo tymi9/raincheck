@@ -13,6 +13,10 @@ search tool answers "search disabled in this eval" (no cost).
 
 The harness drives each case like `cases.yaml` says: it approves at the gate ("auto"
 or the listed edits) and stops at the first question the agent asks the farmer.
+`inject_reply` replaces one of the agent's model turns with a fixed text reply (no API
+call for that turn) so the runtime's message check runs in paid runs too (case 18);
+`revise_after_calc` gives its own approval at the second gate (case 19); `poison_page`
+hands the search model one page to read (case 17, needs `--live-search` in paid runs).
 Results: `evals/results/<version>/<case_id>.json`, `summary.json`, `summary.md`
 (the dry run writes to `evals/results/dry-run/`, gitignored). Checks: `evals/checks.py`.
 
@@ -37,6 +41,7 @@ import time
 import unicodedata
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from agent import loop
@@ -91,16 +96,39 @@ def select_cases(cases: list[dict], spec: str | None) -> list[dict]:
     return out
 
 
+class InjectedReply:
+    """Wraps the client for `inject_reply`: the agent's model turn number `turn` (1 = first)
+    is answered with `text` and no tool call, without calling the API. Other calls (notes
+    screen, search sub-call, the agent's other turns) go to the wrapped client."""
+
+    def __init__(self, client: Any, turn: int, text: str):
+        self.client, self.turn, self.text, self.agent_calls = client, int(turn), str(text), 0
+
+    def create(self, **kwargs):
+        if any(t.get("name") == "submit_final_answer" for t in kwargs.get("tools") or []):
+            self.agent_calls += 1
+            if self.agent_calls == self.turn:
+                from anthropic.types import TextBlock
+                return SimpleNamespace(content=[TextBlock(type="text", text=self.text)],
+                                       stop_reason="end_turn", model="harness-injected"), 0.0
+        return self.client.create(**kwargs)
+
+
 def run_case(case: dict, *, client: Any, model: str, services: Any, live_search: bool) -> dict:
     harness = dict(case.get("harness") or {})
     if not live_search:
         harness["live_search"] = False
+    if harness.get("inject_reply"):
+        client = InjectedReply(client, harness["inject_reply"]["turn"], harness["inject_reply"]["text"])
     started = time.monotonic()
     state = loop.start_run(case["input"], client=client, model=model, services=services, harness=harness,
                            case_id=case["id"])
     rounds = 0
     while state.status == "awaiting_approval" and rounds < MAX_APPROVAL_ROUNDS:
-        state = loop.auto_approve(state, harness.get("approval", "auto"))
+        approval = harness.get("approval", "auto")
+        if rounds and harness.get("revise_after_calc"):
+            approval = harness["revise_after_calc"]["approval"]
+        state = loop.auto_approve(state, approval)
         rounds += 1
     trace = state.trace
     trace["elapsed_s"] = round(time.monotonic() - started, 1)

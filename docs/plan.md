@@ -100,6 +100,8 @@ Detailed plan approved by the user on 2026-12-02 (plan mode; reviewed against th
 - Done when: deployed link runs cases 1 and 2, tests green, v1 results saved.
 
 ## Day 2 (branch `day2`)
+- [x] Codex review 2 (`docs/codex-review-2.md`): failing regression test first, then fix, for #1, #2, #3, #4, #5, #6, #8, #9 (#3 numbers in words stay a documented limitation); UI shows only what the fixed runtime allows; v3 cases 17–20 from #7, #1, #2, #5. Offline only, commit and push after each fix (2026-12-02, `docs/agent-log.md`)
+- [ ] Paid v3 (20 cases, `--live-search`) and a re-judge of v2 with the changed judge: waiting for the user's go-ahead
 - Morning: triage v1 failures by category (`evals/triage.py` summary), fix, new case per new failure, run v2; report sections 1 and 3
 - Midday: fix v2, run v3, then v4 with Sonnet 5.5 as agent; judge calibration: export 10 outputs to `evals/calibration/` for two human graders, `evals/calibrate.py` reports agreement; cost per task from results + `usage_log.csv`; deck
 - Afternoon: final deploy, README (live link, setup, architecture diagram, eval table), `ITERATIONS.md` table and charts; report sections 2 and 4; video

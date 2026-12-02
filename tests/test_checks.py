@@ -282,7 +282,7 @@ def test_unknown_status_fails():
 def test_cases_file_is_valid():
     data = checks.load_cases()
     ids = [c["id"] for c in data["cases"]]
-    assert len(ids) == 16 and [i[:2] for i in ids] == [f"{n:02d}" for n in range(1, 17)]  # case 16 added 2026-12-02
+    assert len(ids) == 20 and [i[:2] for i in ids] == [f"{n:02d}" for n in range(1, 21)]  # 16 added 2026-12-02, 17-20 for review 2
     assert data["frozen"] is True  # frozen 2026-12-02 after the hypothesis check; v1 runs on these cases
     for c in data["cases"]:
         assert c["expect"].get("status_in"), c["id"]

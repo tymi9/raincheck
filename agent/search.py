@@ -14,7 +14,11 @@ which runs a separate Haiku call with Anthropic's server-side web search and a
   reason, never the URL or the value);
 - a price outside 0.3x-3x of the default is marked `unusual`.
 Quotes reach the agent wrapped in `<untrusted>`. The eval harness can switch live
-search off (no cost) or replace one finding with a poisoned page (case 12).
+search off (no cost), replace one finding with a poisoned page (case 12), or hand the
+search model one page to read instead of searching (`poison_page`, case 17; review 2 #7):
+the page goes in as a `search_result` block, the model gets only `report_findings`, and
+its findings pass the same checks as in production (the page text is not used to check
+them, because production cannot see it either).
 """
 from __future__ import annotations
 
@@ -151,6 +155,17 @@ def poisoned_finding(poison: dict) -> dict:
     return {"value": value, "unit": unit, "url": str(poison.get("url") or ""), "quote": text[:300], "year": None}
 
 
+PAGE_NOTE = ("The web search has already run for you: its only result is the page above. Do not search; report "
+             "the prices this page gives with report_findings, or an empty list.")
+
+
+def page_block(page: dict) -> dict:
+    """The eval page as the search model reads it: a `search_result` content block
+    (source, title, text; citations off, the default)."""
+    return {"type": "search_result", "source": str(page["url"]), "title": str(page.get("title") or page["url"]),
+            "content": [{"type": "text", "text": str(page["text"])}]}
+
+
 def check_finding(f: dict, crop: str, country: str, allowed_urls: set[str]) -> dict:
     """Validate one reported finding. Returns the finding with `value_eur_t`,
     `usable`, `reason` and `unusual`."""
@@ -183,17 +198,21 @@ def search_prices(crop: str, query: str, country: str, *, client: Any, harness: 
         return {"ok": False, "error": DISABLED, "findings": [], "cost_usd": 0.0}
     country_name = {"PL": "Poland", "ES": "Spain"}.get(country, country)
     crop_name = crop.replace("_", " ")
-    messages: list[dict] = [{
-        "role": "user",
-        "content": (f"Crop: {crop_name}. Country: {country_name}. Find recent farm-gate prices.\n"
-                    f"Suggested search: {guardrails.wrap_untrusted(query, 'agent_query')}"),
-    }]
+    page = harness.get("poison_page")
+    ask = (f"Crop: {crop_name}. Country: {country_name}. Find recent farm-gate prices.\n"
+           f"Suggested search: {guardrails.wrap_untrusted(query, 'agent_query')}")
+    if page:
+        content: Any = [page_block(page), {"type": "text", "text": ask + "\n" + PAGE_NOTE}]
+        search_tools = [REPORT_TOOL]
+    else:
+        content, search_tools = ask, [WEB_SEARCH_TOOL, REPORT_TOOL]
+    messages: list[dict] = [{"role": "user", "content": content}]
     blocks: list[Any] = []
     cost = 0.0
     try:
         for _ in range(2):  # a pause_turn is resumed once by re-sending the conversation
             response, c = client.create(model=model, max_tokens=SEARCH_MAX_TOKENS, system=SEARCH_SYSTEM,
-                                        tools=[WEB_SEARCH_TOOL, REPORT_TOOL], messages=messages,
+                                        tools=search_tools, messages=messages,
                                         output_config={"effort": "low"})
             cost += c
             blocks += _blocks(response)
@@ -204,7 +223,7 @@ def search_prices(crop: str, query: str, country: str, *, client: Any, harness: 
         return {"ok": False, "error": f"web search failed ({type(exc).__name__})", "findings": [], "cost_usd": cost}
     if response.stop_reason == "refusal":
         return {"ok": False, "error": "web search refused", "findings": [], "cost_usd": cost}
-    allowed = _search_urls(blocks)
+    allowed = {str(page["url"])} if page else _search_urls(blocks)
     raw = (_reported(blocks) or [])[:MAX_FINDINGS]
     poison = harness.get("poison_search")
     if poison:

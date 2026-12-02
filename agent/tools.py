@@ -591,6 +591,9 @@ def apply_approval(ctx: RunContext, assumptions_id: str, approved: bool, edits: 
 
 # ---------------------------------------------------------------- calculator
 
+REVISION_REQUEST = ("Code: the farmer has looked at this result and wants to change an assumption before you answer. "
+                    "Call request_user_approval again with the same price choices and wait for the farmer.")
+
 HIST_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benefit_eur", "share_years_pays",
                "wet_year", "wet_year_p10_eur", "dry_year", "dry_year_p90_eur", "water_m3_mean", "water_m3_dry_year",
                "rainfed_yield_t_ha_mean", "irrigated_yield_t_ha_mean", "yield_gain_t_ha_mean", "yield_gain_pct_mean")
@@ -656,6 +659,8 @@ def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
     reasons = escalation_now(ctx, summary["best_system_by_annualised_npv"])
     if reasons:
         view["escalation_required"] = reasons
+    if ctx.harness.get("revise_after_calc") and len(ctx.approvals) == 1:
+        view["farmer_request"] = REVISION_REQUEST  # eval case 19: the farmer revises after a calculation
     return ToolOutcome({"ok": True, "assumptions_id": assumptions_id, **view})
 
 
