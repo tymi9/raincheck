@@ -459,3 +459,5 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 **What broke**: the first test row for the parenthesis rule claimed a future NPV in a sentence naming "historical" after the number would be refused; it grounds, because a scenario named only after the number does not restrict it (review 2 #3 design). Kept as a documented limitation row.
 
 **Result**: offline suite 613 passed, 1 xfailed, 7 live deselected; dry run 20/20.
+
+**v3.2** (user go-ahead, $0.04, `--version v3.2 --cases 3 --live-search`): case 3 passes, YES, drip, no refused answers, judge 4/4/5/4/4. Every v3 failure has now passed once after the fixes (not a full 20-case run). Judge's point, an agent/data lever for later: the live search found 75, 61 and 36 EUR/t and the agent used the highest (ACOR's 2023-24 paid price) without calling it optimistic, and wrote "a lower price still gives YES" although only the −20% scenario was calculated, not 36 EUR/t. v3.1 took 43 EUR/t from a different page: the price a live search returns varies run to run.
