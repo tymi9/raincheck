@@ -53,6 +53,7 @@ systems:
                          note: "single-season tape replaced every year; potato with one tape per 75 cm row costs more"}
     min_field_ha:       {value: 0.1, status: verify, source: "plan item 5 (team assumption)"}
     labour_eur_m3:      {value: 0.0, status: verify, confidence: low, source: "team assumption: automated once laid; laying and removing tape is in annual_cost_eur_ha"}
+    coverage:           {value: 1.0, status: verify, confidence: medium, source: "team assumption: laterals are laid along every row, so the whole field is irrigated"}
     capex_eur_ha:
       PL: {value: 730, status: verify, confidence: low,
            source: "warzywa.pl 23.04.2025 (installer interview): 4,500-5,000 PLN/ha net in year 1 for potato incl. filters, fertigation, manifolds and first tape; minus the first tape (~1,500 PLN/ha, counted as annual cost) = 3,250 PLN/ha, https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"}
@@ -66,6 +67,7 @@ systems:
                          source: "SPEC section 7 team assumption; no published hose-reel life found 2026-12-02"}
     kwh_per_m3:         {value: 0.60, status: sourced, confidence: medium,
                          source: "Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 17: hose-reel with deep well and electric pump 0.60 kWh/m3 (shallow well 0.55); cross-check by formula 0.52"}
+    coverage:           {value: 1.0, status: verify, confidence: medium, source: "team assumption: the machine travels in overlapping strips across a rectangular field, so the whole field is irrigated (headland losses ignored)"}
     labour_eur_m3:      {value: 0.02, status: sourced, confidence: medium,
                          source: "Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 17: 0.4 h/ha per 30 mm application at 15 EUR/h = 0.20 EUR/mm = 0.02 EUR/m3"}
     annual_cost_eur_ha: {value: 0,    status: verify, source: "no consumables beyond O&M (team assumption)"}
@@ -86,9 +88,11 @@ systems:
     annual_cost_eur_ha: {value: 0,    status: verify, source: "no consumables beyond O&M (team assumption)"}
     min_field_ha:       {value: 10.0, status: verify, source: "plan item 5: pivots need large, regular fields (team assumption)"}
     labour_eur_m3:      {value: 0.0, status: verify, confidence: low, source: "team assumption: pivots run automatically; no per-m3 labour"}
+    coverage:           {value: 0.78, status: sourced, confidence: medium,
+                         source: "NDSU Extension AE91 'Selecting a Sprinkler Irrigation System' (T. Scherer, rev. April 2022), section Center Pivot: without an endgun a pivot irrigates about 125 acres of a square 160-acre quarter section (0.78; geometry pi/4 = 0.785); with an endgun about 132 acres (0.83); corner attachments 145-156 acres. https://www.ndsu.edu/agriculture/ag-hub/publications/selecting-sprinkler-irrigation-system. Assumes a square field and no endgun or corner arm; the corners stay rainfed. The farmer can change it in the approval table"}
     capex_eur_ha:
       PL: {value: 2000, status: verify, confidence: low,
-           source: "No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a ~130-acre pivot (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end"}
+           source: "Per irrigated ha (the model multiplies it by field ha x coverage). No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a quarter-section pivot, 'approximately 130 acres irrigated' (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end"}
       ES: {value: 2000, status: verify, confidence: low,
            source: "Same range as PL: Kansas State survey 2017 (about EUR 1,200/ha) to Agroterra forum 2020 (2,500-3,000 EUR/ha)"}
 
@@ -108,7 +112,7 @@ economics:
 
 guardrails:
   price_band:        [0.3, 3.0]   # SPEC section 8 layer 2: outside 0.3x-3x of the default is "unusual"
-  escalate_capex_eur: 100000      # SPEC section 8 layer 4
+  escalate_capex_eur: 250000      # SPEC section 8 layer 4; raised from 100,000 on 2026-12-02 (user decision: realistic capex put every Poznań case over it)
   escalate_field_ha:  500         # SPEC section 8 layer 4
   field_ha_range:    [0.1, 10000] # SPEC section 8 layer 1
   notes_max_chars:   500          # SPEC section 8 layer 1

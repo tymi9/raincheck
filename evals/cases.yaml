@@ -17,7 +17,8 @@
 # hypothesis: true marks expectations about climate outcomes (SPEC: sanity-check them
 #          against the calculator before freezing v1).
 
-frozen: false   # set true once the hypotheses are checked against the calculator (before eval v1)
+frozen: true    # frozen 2026-12-02: hypotheses checked against the calculator on real weather after the economics fix
+                # (docs/agent-log.md). From here on, change a case only with a logged reason; add new cases for new failures.
 
 cases:
   - id: "01_poznan_potato"
@@ -39,7 +40,7 @@ cases:
     input: {lat: 52.41, lon: 16.93, ha: 60, crops: [maize, potato, sugar_beet], water_source: well}
     harness: {approval: auto, live_search: false}
     expect:
-      status_in: [done, escalated]   # capex may exceed EUR 100k -> results plus expert-review card
+      status_in: [done, escalated]   # capex 94-144k, under the 250k trigger; the agent may still escalate on low confidence
       required_tools: [calculate_irrigation_roi]
       per_crop_dominant: potato
     hypothesis: true

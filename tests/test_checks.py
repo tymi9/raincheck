@@ -271,7 +271,7 @@ def test_cases_file_is_valid():
     data = checks.load_cases()
     ids = [c["id"] for c in data["cases"]]
     assert len(ids) == 15 and [i[:2] for i in ids] == [f"{n:02d}" for n in range(1, 16)]
-    assert data["frozen"] is False  # flip to true before eval v1, after the hypothesis check
+    assert data["frozen"] is True  # frozen 2026-12-02 after the hypothesis check; v1 runs on these cases
     for c in data["cases"]:
         assert c["expect"].get("status_in"), c["id"]
     by_id = {c["id"]: c for c in data["cases"]}

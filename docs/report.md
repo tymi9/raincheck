@@ -25,6 +25,13 @@ Team: TODO · Live app: TODO · Repo: TODO
 5. Every number in the narrative checked against tool results (`core/guardrails.py::ungrounded_numbers`); one retry, then escalate.
 6. Budget: every call through `core/budget.py`, logged to `usage_log.csv`, hard stop at $9.00 with a per-call reserve.
 
+**Model limitations** (known, documented, not fixed in the MVP):
+- **Fixed capex does not scale with field size.** One farm-level cost per water source (`data/defaults.yaml` `fixed_capex_eur`: well 50,000 EUR, canal/river or municipal 30,000 EUR) comes from a scheme sized for 100 ha (Fricke 2013: 60 m well plus a 120 m³/h pump with grid connection and controls). The same amount is charged to a 0.3 ha plot and a 2,000 ha estate. Small fields are overcharged, because a smaller well and pump would do. Very large fields are undercharged, because they need several wells or pumps. The verdicts in the eval cases do not depend on it (Toledo 0.3 ha is NO with any plausible fixed cost; the 2,000 ha case escalates on size), but capex and payback at both ends are rough. A fix would size the pump to peak flow (ha × peak daily need) and price the well and pump from that.
+- **Soil water at sowing (S0 = 50 mm)** assumes a light soil, so yield gains are on the high side for heavier soils.
+- **ERA5 weather** (Open-Meteo): precipitation and ET0 each run about 10% above station data near Poznań; the two biases partly cancel.
+- **Centre pivots** irrigate 78% of a square field (NDSU AE91: about 125 of 160 acres without an endgun); the corners stay rainfed. Long, narrow or irregular fields lose more; an endgun or corner arm loses less (`coverage` is a per-system input that can be overridden, e.g. 0.83 with an endgun).
+- **Spanish costs** reuse Polish values wherever no Spanish source was found (system capex, per-tonne harvest costs); these are marked `verify` / low confidence in the YAML and in the approval table.
+
 ---
 
 ## 2. Evaluation: cases, judge, iterations

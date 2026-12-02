@@ -42,6 +42,7 @@ class SystemParams:
     annual_cost_per_ha: float = 0.0
     min_field_ha: float = 0.0
     labour_eur_m3: float = 0.0        # moving hose-reels etc., per m3 applied
+    coverage: float = 1.0             # share of the field the system irrigates (pivot circle in a square: ~0.78)
 
 
 @dataclass(frozen=True)
@@ -209,7 +210,10 @@ def simulate(inp: CalcInputs) -> dict:
     systems_out: dict[str, dict] = {}
     series: dict[str, dict[str, list[dict]]] = {s: {} for s in SCENARIOS}
     for sysp in inp.systems:
-        capex = eco.fixed_capex + sysp.capex_per_ha * inp.ha
+        # A pivot irrigates a circle, so the corners of the field stay rainfed: capex per ha,
+        # water, yield gain and per-ha running costs apply to the irrigated area only.
+        irrigated_ha = inp.ha * sysp.coverage
+        capex = eco.fixed_capex + sysp.capex_per_ha * irrigated_ha
         capital_charge = capex * crf(eco.discount_rate, sysp.lifetime)
         scen_out = {}
         for scen in SCENARIOS:
@@ -221,12 +225,12 @@ def simulate(inp: CalcInputs) -> dict:
                 crop = inp.crops[c]
                 y_rainfed = ym[c] * (1.0 - b.loss)
                 gain = ym[c] - y_rainfed
-                water_m3 = b.i_net / sysp.efficiency * 10.0 * inp.ha
+                water_m3 = b.i_net / sysp.efficiency * 10.0 * irrigated_ha
                 benefit = (
-                    gain * inp.ha * (crop.price * price_factor[scen] - crop.extra_cost_per_t)
+                    gain * irrigated_ha * (crop.price * price_factor[scen] - crop.extra_cost_per_t)
                     - water_m3 * (eco.water_price + sysp.kwh_per_m3 * eco.electricity_price + sysp.labour_eur_m3)
                     - eco.om_rate * capex
-                    - sysp.annual_cost_per_ha * inp.ha
+                    - sysp.annual_cost_per_ha * irrigated_ha
                 )
                 benefits.append(benefit)
                 waters.append(water_m3)
@@ -281,6 +285,8 @@ def simulate(inp: CalcInputs) -> dict:
             "kwh_per_m3": sysp.kwh_per_m3,
             "labour_eur_m3": sysp.labour_eur_m3,
             "annual_cost_eur_ha": sysp.annual_cost_per_ha,
+            "coverage": sysp.coverage,
+            "irrigated_ha": _round(irrigated_ha, 2),
             "suitable_for_field": suitable,
             "suitability_note": None if suitable else f"needs at least {sysp.min_field_ha:g} ha",
             "scenarios": scen_out,

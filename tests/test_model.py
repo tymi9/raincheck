@@ -188,6 +188,27 @@ def test_extra_tonne_cost_and_labour_reduce_benefit():
     assert r["systems"]["hose_reel"]["labour_eur_m3"] == 0.02
 
 
+def test_pivot_coverage_scales_capex_water_and_gain():
+    hist = weather([2000], 0, 150)
+    eco = economics(om_rate=0.03, water_price=0.05, electricity_price=0.15)
+    pivot = replace(system(key="center_pivot", eff=0.85, life=25, capex_ha=2000, kwh=0.33), coverage=0.78)
+    r = model.simulate(inputs(hist=hist, ha=40.0, eco=eco, systems=[pivot]))
+    s = r["systems"]["center_pivot"]
+    irrigated = 40 * 0.78                          # corners of a square field stay rainfed
+    capex = 10_000 + 2000 * irrigated
+    water = 250 / 0.85 * 10 * irrigated
+    loss = 1 - 50 / 300
+    expected = 10 * loss * irrigated * 100 - water * (0.05 + 0.33 * 0.15) - 0.03 * capex
+    assert s["irrigated_ha"] == pytest.approx(irrigated) and s["coverage"] == 0.78
+    assert s["capex_eur"] == round(capex)
+    assert s["scenarios"]["historical"]["water_m3_mean"] == round(water)
+    assert r["series"]["historical"]["center_pivot"][0]["net_benefit_eur"] == round(expected)
+    # per-ha yields are per irrigated ha, so they do not change with coverage
+    full = model.simulate(inputs(hist=hist, ha=40.0, eco=eco, systems=[replace(pivot, coverage=1.0)]))
+    assert (s["scenarios"]["historical"]["yield_gain_t_ha_mean"]
+            == full["systems"]["center_pivot"]["scenarios"]["historical"]["yield_gain_t_ha_mean"])
+
+
 def test_low_price_cut_does_not_touch_extra_tonne_cost():
     eco = economics(water_price=0, electricity_price=0, om_rate=0)
     c = replace(crop(), extra_cost_per_t=30.0)

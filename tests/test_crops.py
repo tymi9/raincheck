@@ -98,6 +98,12 @@ def test_per_tonne_costs_and_labour_are_loaded():
     assert crops.system_params("PL", overrides={"hose_reel": {"labour_eur_m3": 0.05}})[1].labour_eur_m3 == 0.05
 
 
+def test_only_the_pivot_leaves_corners_unirrigated():
+    cover = {s.key: s.coverage for s in crops.system_params("ES")}
+    assert cover == {"drip": 1.0, "hose_reel": 1.0, "center_pivot": 0.78}
+    assert crops.system_params("PL", overrides={"center_pivot": {"coverage": 0.83}})[2].coverage == 0.83  # endgun
+
+
 def test_full_pipeline_on_defaults_runs():
     hist = {y: {m: (40.0, 120.0) for m in range(1, 13)} for y in range(1995, 2025)}
     fut = {y: {m: (35.0, 130.0) for m in range(1, 13)} for y in range(2035, 2051)}

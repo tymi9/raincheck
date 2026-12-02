@@ -129,6 +129,7 @@ def system_params(country: str, overrides: dict[str, dict] | None = None) -> lis
             annual_cost_per_ha=o.get("annual_cost_eur_ha", s["annual_cost_eur_ha"]["value"]),
             min_field_ha=s["min_field_ha"]["value"],
             labour_eur_m3=o.get("labour_eur_m3", s["labour_eur_m3"]["value"]),
+            coverage=o.get("coverage", s["coverage"]["value"]),
         ))
     return out
 

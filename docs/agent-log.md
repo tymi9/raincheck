@@ -117,3 +117,21 @@ So the user was right: price and harvest cost explained less than half the gap. 
 - *Fixed capex does not scale*: 50,000 EUR for a well and pump sized for 100 ha is charged to a 0.3 ha field and a 2,000 ha one alike. The verdicts do not change (case 5 stays NO; case 6 runs on a canal and escalates on size), but the numbers at both ends are rough.
 
 **Agent**: Claude Code, single agent (decomposition, source reading, edits). Codex not used yet.
+
+## Day 1, decisions after the economics check (Claude Code, Opus 5.5)
+
+**Asked**: "raise to 250k. Add the circle coverage loss for centre pivots to the model (cite the source) and keep case 1 expecting hose reel. Leave fixed costs as they are and add them to the limitations in docs/report.md. Rerun the tests, then freeze the eval cases. Do not start Block 3."
+
+**Done**:
+- Capex escalation trigger 100,000 → 250,000 EUR (`data/defaults.yaml` `guardrails.escalate_capex_eur`, SPEC section 8 and the draft system prompt).
+- Centre-pivot coverage: new `SystemParams.coverage` (drip and hose-reel 1.0, pivot 0.78). `irrigated_ha = ha * coverage` drives per-ha capex, water, yield gain and per-ha running costs; outputs add `coverage` and `irrigated_ha`. Source: NDSU Extension AE91 (Scherer, rev. April 2022): about 125 acres of a square 160-acre quarter section without an endgun (132 with one, 145–156 with a corner arm); geometry pi/4 = 0.785 agrees.
+- Fixed capex left as is; listed with the other model limitations in `docs/report.md` section 1.
+- Eval cases frozen (`frozen: true`). 236 offline tests pass. No API spend.
+
+**How the source was checked**: a web-fetch subagent read the NDSU page and quoted the 125 / 132 / 145–156 acre figures. It could not read the Kansas State 2017 survey PDF (compressed streams), so Claude Code extracted it locally with the Swift PDFKit script: "For a system used to irrigate a quarter section, approximately 130 acres irrigated, the 2017 survey cost..." USD 68,843. That settles a modelling question: our pivot capex per ha is per *irrigated* ha, so pivot capex is charged on `irrigated_ha`, not on the whole field. (The rough estimate in the previous entry had kept the field-ha capex and so understated the pivot; the model now does it properly.)
+
+**Hypothesis check after the change** (all map-pin cases, cached weather): case 1 now ranks hose-reel first (annualised NPV 85.7k vs pivot 73.5k EUR/year; payback 1.1 years), matching the frozen expectation; case 2 ranks hose-reel first, potato 91% of the benefit; case 4 NO for every system; case 5 NO; cases 7 and 10 NO. Side effect worth watching in v1: drip now ranks first for Valladolid sugar beet (case 3) and the 2,000 ha Andalusian maize estate (case 6). Neither case asserts a system, but drip tape on 2,000 ha of maize is unusual in practice; the judge may flag it.
+
+**What broke / fixes**: nothing broke. One near-miss: the first plan was to keep pivot capex on field hectares, which would have mixed units with a per-irrigated-acre source. Reading the survey text before coding caught it.
+
+**Agent**: Claude Code (edits, PDF extraction, hypothesis check) with one web-fetch subagent (NDSU page). Codex not used yet.

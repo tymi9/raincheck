@@ -58,7 +58,7 @@ D. Research
 - [x] Fill VERIFY/RESEARCH values in `defaults.yaml`/`crops.yaml` with sources (Claude Code web search, no API cost): ES crop prices from MAPA, capex per system PL/ES, fixed capex, water tariffs, efficiencies, lifetimes, kWh/m³. Done 2026-12-02 by four parallel research subagents plus spot checks; every value now has a source, status and confidence, except ES municipal water (no agricultural tariff found, stays `research`). ES crop prices came from Eurostat instead of MAPA (Block 2B)
 - [x] `docs/report.md` skeleton + business-value section (2026-12-02; TODOs for measured costs and eval tables)
 - [x] Economics check (user request, 2026-12-02): case 1 payback was 0.2 years. Decomposed against sources; fixed with an Olympic 5-year price, a per-tonne cost of the extra harvest (WODR), hose-reel labour and energy, full-scheme hose-reel capex and fixed capex by water source (Fricke 2013). Case 1 hose-reel payback now 1.1 years (published: about 1 to 1.7)
-- [ ] Freeze eval cases (`frozen: true`) after the user decides: case 1 recommended system (pivot still ranks first) and the EUR 100k capex escalation trigger
+- [x] Freeze eval cases (`frozen: true`, 2026-12-02). User decisions: capex escalation trigger raised to EUR 250k; centre-pivot circle coverage (0.78, NDSU AE91) added to the model, so case 1 now ranks hose-reel first as expected; fixed capex left as is and listed in the report's limitations
 - Done when: `simulate()` runs on real cached Poznań data, all tests green.
 
 ### Block 3: Agent
