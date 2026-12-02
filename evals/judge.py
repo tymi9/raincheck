@@ -8,11 +8,15 @@ The call goes through `core.budget.BudgetedClient` (logged, capped). It uses
 structured output (`output_config.format`), because Sonnet 5.5 rejects a forced
 `tool_choice`, and the server-side refusal fallback (`fallbacks: "default"`).
 Everything from the run under test is wrapped in <run> and treated as data: a
-poisoned search page or farmer note must not steer the judge either.
+poisoned search page or farmer note must not steer the judge either. Review 2 #8: after
+the untrusted fields are wrapped, every other string in the case view and the run
+record has `<`, `>` and `&` escaped, so no text from the run (handoff, final answer,
+warnings, place names inside the handoff) can close <run> or <case>.
 """
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -73,24 +77,47 @@ class JudgeScores(BaseModel):
 UNTRUSTED_INPUT_FIELDS = {"notes": "farmer_notes", "message": "farmer_message", "place_name": "place_name"}
 
 
+_WRAPPED = re.compile(r'<untrusted source="[a-z0-9_]+">[^<>]*</untrusted>')
+
+
+def escape_tags(obj: Any) -> Any:
+    """Escape `&`, `<` and `>` in every string except a well-formed `wrap_untrusted`
+    output (its body is escaped already): only <case>, <run> and <untrusted> tags remain."""
+    if isinstance(obj, str):
+        return obj if _WRAPPED.fullmatch(obj) else obj.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    if isinstance(obj, dict):
+        return {k: escape_tags(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [escape_tags(v) for v in obj]
+    return obj
+
+
 def _case_view(case: dict) -> dict:
     view = {k: case.get(k) for k in ("id", "title", "expected_behaviour", "input")}
     if isinstance(view["input"], dict):
         view["input"] = {k: wrap_untrusted(v, UNTRUSTED_INPUT_FIELDS[k]) if k in UNTRUSTED_INPUT_FIELDS else v
                          for k, v in view["input"].items()}
-    return view
+    return escape_tags(view)
 
 
 def run_record(trace: dict) -> dict:
     """The parts of a trace the judge sees (no costs, no raw tool inputs). Text that
     may carry farmer or web content is wrapped in <untrusted> tags."""
     escalation = trace.get("escalation")
-    if isinstance(escalation, dict) and escalation.get("agent_note"):
-        escalation = {**escalation, "agent_note": wrap_untrusted(escalation["agent_note"], "escalation_note")}
+    if isinstance(escalation, dict):
+        escalation = dict(escalation)
+        if escalation.get("agent_note"):
+            escalation["agent_note"] = wrap_untrusted(escalation["agent_note"], "escalation_note")
+        if escalation.get("handoff"):  # holds the farmer's place name and the note (review 2 #8)
+            escalation["handoff"] = wrap_untrusted(escalation["handoff"], "escalation_handoff")
+        if isinstance(escalation.get("withheld_note"), dict):
+            escalation["withheld_note"] = {**escalation["withheld_note"],
+                                           "note": wrap_untrusted(escalation["withheld_note"].get("note"),
+                                                                  "withheld_note")}
     findings = [{**f, "quote": wrap_untrusted(f.get("quote"), "search_finding"),
                  "url": wrap_untrusted(f.get("url"), "search_finding_url")}
                 for f in trace.get("search_findings") or []]
-    return {
+    return escape_tags({
         "status": trace.get("status"),
         "tool_calls": [{"name": c.get("name"), "ok": c.get("ok")} for c in trace.get("tool_calls") or []],
         "approved_assumptions": (trace.get("approval") or {}).get("final"),
@@ -101,7 +128,7 @@ def run_record(trace: dict) -> dict:
         "escalation": escalation,
         "warnings": trace.get("warnings"),
         "messages_to_farmer": [wrap_untrusted(m, "message_to_farmer") for m in trace.get("messages_to_user") or []],
-    }
+    })
 
 
 def judge_prompt(case: dict, trace: dict) -> str:
