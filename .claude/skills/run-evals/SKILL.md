@@ -14,7 +14,7 @@ skill. This skill only orders the steps and keeps the spending rule.
 .venv/bin/python -m evals.run_evals --dry-run
 ```
 
-Scripted client, cached data, no API call. It must print `20/20 cases pass their checks` (cases 17–20 added for Codex review 2).
+Scripted client, cached data, no API call. It must print `21/21 cases pass their checks` (cases 17–20 added for Codex review 2, case 21 for the web price rule).
 If it does not, stop and fix the harness or the code first: a paid run on a broken
 harness wastes the budget.
 
@@ -25,7 +25,7 @@ version name and the cost estimate:
 
 | Run | Command | Typical cost |
 |---|---|---|
-| Full suite, Haiku agent + Sonnet judge | `--version vN` (add `--live-search` if cases 3 and 12 should search) | about $0.33 |
+| Full suite, Haiku agent + Sonnet judge | `--version vN` (add `--live-search` so cases 3, 12, 17 and 21 search) | about $0.33 |
 | Agent only | `--version vN --no-judge` | about $0.05 |
 | Some cases | `--version vN --cases 1,2` | pro rata |
 | Re-judge saved traces (judge changed) | `--rejudge vN` (writes `vN-rejudged`) | about $0.29 |

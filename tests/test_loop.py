@@ -419,7 +419,7 @@ def test_select_cases_by_number_or_id():
     cases = checks.load_cases()["cases"]
     assert [c["id"] for c in run_evals.select_cases(cases, "1,16")] == ["01_poznan_potato", "16_slupsk_wetter_maize"]
     assert run_evals.select_cases(cases, "09_ambiguous_valencia")[0]["id"] == "09_ambiguous_valencia"
-    assert len(run_evals.select_cases(cases, None)) == 20
+    assert len(run_evals.select_cases(cases, None)) == 21  # case 21 added after v3.3
     with pytest.raises(SystemExit):
         run_evals.select_cases(cases, "99")
 

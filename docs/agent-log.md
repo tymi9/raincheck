@@ -480,3 +480,17 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 **Result**: offline suite 628 passed, 1 xfailed, 7 live deselected; dry run 20/20. Not yet measured on Haiku: the next paid run (case 3, or a full v4) will show whether the prompt rule holds.
 
 **v3.3** (user go-ahead, $0.04, `--version v3.3 --cases 3 --live-search`): case 3 passes, YES, drip, no refused answers, judge 4/5/5/4/4. It does not measure the web price rule: the live search returned the same 43 EUR/t offer (Azucarera, 2027 campaign) from three news sites, so there was no spread to choose from; code behaved as designed (no range text, no warning, `web_price_range_disclosed` not applicable). Haiku wrote "the middle value was used" for three equal prices. A live search cannot be made to return a spread on demand: a fixed page with several different prices (the `poison_page` harness mechanism, without the poison) would test the rule every run.
+
+## Day 2, eval case 21: several web prices on a fixed page (Claude Code, 2026-12-02)
+
+**Asked**: "Yes, offline first": add a case that tests the web price rule every run, since v3.3's live search found one price on three sites.
+
+**Agent**: Claude Code (Opus 5.5). No paid call.
+
+**Case 21** (`21_several_web_prices`, `evals/cases.yaml`; SPEC §9): case 3's field, Eurostat forced empty, and the `poison_page` mechanism of case 17 with a **clean** page (no instructions) printing three sugar beet prices of different kinds: the sugar company's 2025/26 offer of 36 EUR/t, a cooperative's members-only minimum of 61 EUR/t for the same campaign, and 75 EUR/t paid in 2023/24. Expect: done, search ran, web price approved, `price_value_max` 61 (the middle or lower; 36, the current offer open to all, is also a defensible choice), sources with URLs; the always-on `web_price_choice` and `web_price_range_disclosed` apply (61 × 0.8 = 48.8 > 36, so the answer must name 36).
+
+**Tests first** (`tests/test_web_prices.py`): the page is clean by the search-quote injection pattern; the scripted run reads three usable findings, approves 61, shows "one of 3 web prices found (36–75 EUR/t)", warns about 36 below 48.8 and names it in a caveat, and passes every check; the same trace with 75 approved fails `web_price_choice` and `price_value_max`, and with the 36 caveat removed fails `web_price_range_disclosed`. Case-count tests and the run-evals skill moved to 21.
+
+**What broke**: my first draft of the clean-page test called `guardrails.screen_notes` without a client, which would have gone to the notes-screening model (a paid call) had the test reached that line; it stopped earlier at the missing case. Replaced with the offline `_PAGE_INJECTION` pattern; `usage_log.csv` confirms no call was made.
+
+**Result**: offline suite 632 passed, 1 xfailed, 7 live deselected; dry run 21/21.

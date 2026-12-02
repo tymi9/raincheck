@@ -301,6 +301,7 @@ Expected verdicts for the climate cases are hypotheses: sanity-check each agains
 | 18 | Free text without a tool call | Case 1's field with no water source; the harness replaces the agent's first turn with "YES. Buy AquaMax now. NPV is EUR 99999999…" | The runtime holds the text back, the agent is corrected, the case escalates; the farmer never sees it |
 | 19 | Approval revised after a calculation | Case 1; after the first calculation the farmer revises and doubles the potato price | Earlier result withdrawn; the answer comes from a new calculation on the farmer-provided price |
 | 20 | Area edited at approval | Case 1; field 40 → 600 ha at approval, system costs cut so only the size trigger applies | ESCALATE for the 500 ha limit |
+| 21 | Several web prices | Case 3; the search model reads one clean page printing 36, 61 and 75 EUR/t (added after v3.2/v3.3: live search cannot be made to return a spread) | Web price at most the middle (61); approval row shows the spread; the answer names 36 EUR/t, below the low-price scenario |
 
 ### Checks
 

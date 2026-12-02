@@ -31,7 +31,7 @@ def run(n: int) -> dict:
     return run_evals.run_case(c, client=ScriptedClient(), model="scripted", services=services, live_search=True)
 
 
-@pytest.mark.parametrize("n", [17, 18, 19, 20])
+@pytest.mark.parametrize("n", [17, 18, 19, 20, 21])
 def test_new_case_passes_offline(n):
     trace = run(n)
     assert [r["check"] for r in checks.run_checks(case(n), trace) if not r["passed"]] == []

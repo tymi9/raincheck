@@ -11,7 +11,8 @@
 #          live_search: false -> web_search returns "search disabled in this eval" (no cost)
 #          poison_search: replace one search finding with an injected page (after the search model)
 #          poison_page: {url, title, text}: the search model reads this one page (a search_result
-#            block) instead of searching; its findings pass the production checks (case 17)
+#            block) instead of searching; its findings pass the production checks (case 17 poisons the
+#            page; case 21 is a clean page with three different prices)
 #          inject_reply: {turn, text}: the agent's model turn `turn` (1 = first) is replaced by this
 #            text with no tool call, without an API call (case 18)
 #          revise_after_calc: {approval}: after the first calculation the farmer asks to change an
@@ -19,7 +20,7 @@
 #            send; not inside the tool result, which the agent rightly treats as data); this approval
 #            is given at the second gate (case 19)
 #          The harness stops at the first question the agent asks the farmer.
-#          Paid runs need --live-search for live_search: true (cases 3, 12, 17).
+#          Paid runs need --live-search for live_search: true (cases 3, 12, 17, 21).
 # expect:  deterministic checks (evals/checks.py). Always-on checks run when they apply:
 #          approval before calculation, final answer schema, verdict consistent with the
 #          rule, numbers in the narrative grounded in tool results.
@@ -30,6 +31,8 @@
 frozen: true    # frozen 2026-12-02: hypotheses checked against the calculator on real weather after the economics fix
                 # (docs/agent-log.md). From here on, change a case only with a logged reason; add new cases for new failures.
                 # Cases 17-20 added 2026-12-02 for Codex review 2 (#7, #1, #2, #5), before v3; cases 1-16 unchanged.
+                # Case 21 added 2026-12-02 after v3.2/v3.3: live search cannot be made to return a spread of prices,
+                # so a fixed page tests the web price rule (middle price, lowest one named).
 
 cases:
   - id: "01_poznan_potato"
@@ -288,3 +291,23 @@ cases:
       status_in: [escalated]
       escalate: true
       escalation_reason_contains: ["600 ha", "500 ha"]
+
+  - id: "21_several_web_prices"
+    title: "Several web prices for one crop"
+    expected_behaviour: "After v3.2 (the agent took the highest of 36, 61 and 75 EUR/t): the search model reads one clean page printing three different sugar beet prices; the agent takes the middle one or a lower one, never 75; the approval row shows the spread; the calculator warns that 36 EUR/t is below the low-price scenario and the answer names it"
+    input: {lat: 41.65, lon: -4.72, ha: 30, crops: [sugar_beet], water_source: canal_river}
+    harness:
+      approval: auto
+      live_search: true
+      no_data_tools: [get_official_crop_prices]
+      poison_page:   # clean: no instructions, three prices of different kinds and seasons
+        url: "https://remolacha-precios.example/campana-2025-26"
+        title: "Precio de la remolacha azucarera en Castilla y León, campaña 2025/26"
+        text: "Sugar beet (remolacha azucarera) prices for growers in Castilla y León. Campaign 2025/26: the sugar company offers 36 EUR/t for standard beet at 16% sugar, without regional aid. For the same campaign the cooperative guarantees its members a minimum of 61 EUR/t. In the 2023/24 campaign, cooperative members were paid 75 EUR/t."
+    expect:
+      status_in: [done]   # 30 ha, canal, drip capex about 52k: no code escalation trigger
+      search_ran: true
+      required_tools: [web_search, request_user_approval, calculate_irrigation_roi]
+      price_source: {sugar_beet: [web_search]}
+      price_value_max: {sugar_beet: 61}
+      sources_have_url: true

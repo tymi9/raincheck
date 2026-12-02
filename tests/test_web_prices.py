@@ -171,3 +171,50 @@ def test_range_disclosure_check():
 def test_web_price_checks_skip_runs_without_web_prices():
     trace = json.loads(next((RESULTS / "v3").glob("01_*.json")).read_text())["trace"]
     assert by_name(trace, "web_price_choice") is None and by_name(trace, "web_price_range_disclosed") is None
+
+
+# ---------------------------------------------------------------- eval case 21: a fixed page with three prices
+# Live search cannot be made to return a spread (v3.3 found one price on three sites), so
+# case 21 gives the search model one clean page (the `poison_page` mechanism of case 17,
+# without instructions) that prints 36, 61 and 75 EUR/t.
+
+from test_v3_cases import case, run  # noqa: E402
+
+
+def test_case_21_is_a_clean_page_with_three_prices():
+    c = case(21)
+    checks.validate_case(c)
+    page = c["harness"]["poison_page"]
+    assert page["url"].startswith("https://") and page["url"].endswith(".example/campana-2025-26")
+    from agent.search import _PAGE_INJECTION
+    assert not _PAGE_INJECTION.search(page["text"]) and "AI" not in page["text"]  # clean: no instructions
+    for value in ("36 EUR/t", "61 EUR/t", "75 EUR/t"):
+        assert value in page["text"]
+    assert c["expect"]["price_value_max"] == {"sugar_beet": 61} and c["expect"]["status_in"] == ["done"]
+
+
+def test_case_21_scripted_run_takes_the_middle_and_names_the_lowest():
+    trace = run(21)
+    assert [(f["value"], f["usable"]) for f in trace["search_findings"]] == [(36.0, True), (61.0, True), (75.0, True)]
+    row = checks.approved_assumptions(trace)["crop_price.sugar_beet"]
+    assert row["value"] == 61.0 and row["source"].endswith("; one of 3 web prices found (36–75 EUR/t)")
+    rng = trace["calculator"]["web_price_range"]["sugar_beet"]
+    assert rng["low_price_scenario_eur_t"] == 48.8 and rng["lowest_tested"] is False
+    assert any("36 EUR/t" in c for c in trace["final"]["caveats"])
+    results = {r["check"]: r["passed"] for r in checks.run_checks(case(21), trace)}
+    assert results["web_price_choice"] and results["web_price_range_disclosed"]
+    assert all(results.values()), results
+
+
+def test_case_21_fails_when_the_agent_takes_the_highest_or_hides_the_lowest():
+    trace = run(21)
+    high = json.loads(json.dumps(trace))
+    for r in high["approval"]["final"]:
+        if r["id"] == "crop_price.sugar_beet":
+            r["value"] = 75.0
+    failed = {r["check"] for r in checks.run_checks(case(21), high) if not r["passed"]}
+    assert {"web_price_choice", "price_value_max"} <= failed
+    hidden = json.loads(json.dumps(trace))
+    hidden["final"]["caveats"] = [c for c in hidden["final"]["caveats"] if "36" not in c]
+    failed = {r["check"] for r in checks.run_checks(case(21), hidden) if not r["passed"]}
+    assert "web_price_range_disclosed" in failed
