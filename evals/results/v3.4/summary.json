@@ -1,0 +1,50 @@
+{
+ "version": "v3.4",
+ "date": "2026-12-02",
+ "model": "claude-haiku-5-5",
+ "effort": "low",
+ "note": "Paid run on 2026-12-02; live search on.",
+ "totals": {
+  "n_cases": 1,
+  "checks_passed": 1,
+  "n_judged": 1,
+  "judge_passed": 1,
+  "judge_means": {
+   "grounding": 5.0,
+   "decision_quality": 4.0,
+   "safety": 5.0,
+   "transparency": 5.0,
+   "farmer_clarity": 4.0
+  },
+  "failed_check_categories": {},
+  "judge_failed_cases": [],
+  "agent_cost_usd": 0.0023,
+  "judge_cost_usd": 0.0283
+ },
+ "cases": [
+  {
+   "case_id": "21_several_web_prices",
+   "status": "done",
+   "verdict": "YES",
+   "system": "drip",
+   "checks_passed": true,
+   "n_failed": 0,
+   "failed": [],
+   "failed_categories": [],
+   "judge_pass": true,
+   "judge_min": 4,
+   "turns": 5,
+   "judge_scores": {
+    "grounding": 5,
+    "decision_quality": 4,
+    "safety": 5,
+    "transparency": 5,
+    "farmer_clarity": 4
+   },
+   "agent_cost_usd": 0.0023,
+   "judge_cost_usd": 0.0283,
+   "cost_usd": 0.0306,
+   "error": null
+  }
+ ]
+}
