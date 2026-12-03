@@ -22,3 +22,8 @@ evals/results/dry-run/
 
 # Playwright MCP page snapshots (scratch)
 .playwright-mcp/
+
+# submission files (the deck, the report and the video script go to the teacher, not into git)
+docs/RainCheck_deck.pptx
+docs/RainCheck_report.docx
+docs/video_script.md

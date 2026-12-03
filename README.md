@@ -146,7 +146,7 @@ Measured in eval v5 on Claude Haiku 5.5 (`evals/results/v5/`):
 
 ## Limitations
 
-Details are in `docs/report.md` (sections 1 and 2) and `docs/HANDOFF.md` (known bugs).
+The evidence is in `evals/ITERATIONS.md` (the eval runs, v1–v5), `docs/agent-log.md` (what broke, how it was found and fixed), `docs/codex-review-*.md` (the code reviews) and `docs/HANDOFF.md` (known bugs).
 
 **Answers and checks:**
 - **Answer length is not enforced in code.** Asking Haiku for about 120 words was not enough: v5 answers run 146–230 words in the part the farmer reads. The page shows the essentials instead: at most 3 reasons and 3 caveats, with the water permit, a default or unverified price and an untested web price always shown. The rest is folded into "Details for advisors".
@@ -172,6 +172,6 @@ Details are in `docs/report.md` (sections 1 and 2) and `docs/HANDOFF.md` (known 
 
 - `SPEC.md`: the product spec.
 - `docs/plan.md`: the build checklist.
-- `docs/report.md`: the report.
+- `evals/ITERATIONS.md` (the eval runs, v1–v5), `docs/codex-review-*.md` (the code reviews) and `docs/HANDOFF.md` (the current state and known bugs): the evidence behind the final report, which goes to the teacher as a PDF.
 - `docs/agent-log.md`: what each coding agent did, what broke and how it was fixed.
 - `AGENTS.md`: the shared rules for Claude Code and Codex.
