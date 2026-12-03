@@ -1,0 +1,20 @@
+RAINCHECK: EXPERT REVIEW NEEDED
+===============================
+
+Field
+-----
+• Location: pin 52.41, 16.93 (PL)
+• Size: 50 ha
+• Crops: maize
+• Water source: none
+
+Why it needs an expert
+----------------------
+• There is no water source: irrigation needs a well, a canal or river intake or a mains connection, and usually a water abstraction permit.
+
+Assistant's note (not checked by code):
+The field has no water source (no well, canal, river intake or mains connection). Irrigation would need a water source and usually a water abstraction permit, which I cannot check. Weather and price data were gathered (maize, 50 ha, map pin 52.41, 16.93, Poland; Eurostat maize price 165.57 EUR/t; electricity 0.265 EUR/kWh), but the investment was not calculated because the water source and permit must be sorted out first. Please contact an agronomist or cooperative advisor to check water access and the permit.
+
+Water permit
+------------
+Water abstraction permit (pozwolenie wodnoprawne, Wody Polskie) for wells and surface water above the exempt volume: check it before investing, it is the usual blocker.

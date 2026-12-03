@@ -567,3 +567,27 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 - The same first system as the annualised-NPV ranking in all four fields (Galicia, unflagged: hose-reel both ways): every system reaches the same irrigated yield, so the cost ranking differs from the NPV ranking only through the per-tonne harvest cost of the corner tonnes (lost harvest is valued at the full approved price, as asked). Unlike the NPV, it does not depend on the rainfed baseline except through the pivot corners.
 
 **Not done**: no paid run; Haiku's behaviour under the new prompt rule is untested. The replay file for case 12 is a frozen v2 run and still shows YES (the saved calculator has no `system_choice`).
+
+## Day 2, UI improvements from real use (Claude Code, 2026-12-03)
+
+**Asked**: a landing page before the form; remove "or just ask a question" from page one (keep the eval cases working); scroll to the top when a calculation starts; show the assumptions again when the farmer asks to change them; the expert summary as a plain .txt; plain language throughout (metrics, tables, the agent's explanation, approval labels, the SYSTEM_CHOICE screen and the advisor section), technical terms in a folded "Details for advisors". Then screenshot every screen with the Playwright MCP in replay mode, critique, fix once, save to `docs/screenshots/`. No paid runs.
+
+**Agent**: Claude Code (Opus 5.5). Tests in `tests/test_ui_plain.py` (23, all failed first); Playwright MCP for the screenshots.
+
+**Choices**:
+- *Question path*: only eval case 13 (off-topic) starts from a chat message. The backend path stays (`loop.start_run` with `message`, `set_field_details`, which a farmer's chat reply can still reach); only the page's entry is gone. Two AppTests in `tests/test_real_use.py` that typed into the box now queue the same start action (`_start_chat`) or use the form.
+- *"Edit-assumptions step"*: read as the screen after "Ask for other assumptions", where the agent asks what to change. The approved-style table ("Your current assumptions") now sits between its question and the reply box. The approval screen itself already showed the editable table.
+- *Plain words*: "Total profit" = NPV (tooltip: over the system's life, in today's money), "past weather" = historical climate, "Investment", "Payback (years)", "Extra harvest". The prompt (logged spec change, SPEC §5) asks for the verdict first and at most four short everyday sentences and forbids NPV, P90, ET0, Ky, capex and "scenario" in reasons and caveats. Grounding: "total profit" maps to the NPV fields and "profit" alone no longer does (0 of 809 saved texts change). New always-on eval check `plain_language` (category `clarity`); the judge's farmer_clarity criterion names it. Scripted answers rewritten in plain words. Approval notes and the calculator's practically-irrigated warning reworded ("standard yield", "standard values", "without water the model gives less than 40% of the yield with water").
+
+**Screenshot critique** (Playwright MCP; replay on :8501; live screens on a new free harness, `evals/scripted_app.py`, which runs the app with the scripted agent, cached data and no `.env`):
+1. The systems table scrolled sideways on every result: "Payback", "Pays off?" and "Fits the field" were off screen; the SYSTEM_CHOICE table (10 columns) and the advisor tables too. *Fix*: `view.side_by_side`, one column per system and one row per measure, values as text with units.
+2. NO showed "Recommended: Centre pivot", which reads as a contradiction. *Fix*: "Closest to paying off: …".
+3. The SYSTEM_CHOICE box said "Which system, not whether" twice; "Area watered" was cut off ("30 of 30 ha (10…"). *Fix*: the headline alone, bold; the metric shows the share, the hectares in its tooltip.
+4. Approval and assumptions tables hid their last row behind an inner scroll bar and truncated "per year (0.06 = 6%)"; the empty "Check" column took the room. *Fix*: height for every row, column widths, "Check" only when a flag exists.
+5. Approval notes said "default unstressed yield" and "screening defaults", with lowercase crops. *Fix*: plain notes.
+6. Landing: the system descriptions ran to four sentences. *Fix*: one or two lines each.
+- Slips while fixing, caught in the retake: a payback that never happens showed "–" in the side-by-side table (now "never", tested); a harness script pressed Escape in the field-size box, which cleared it (a script error, not an app bug: the app correctly refused the empty size).
+- Scroll to top verified in the browser: approving at scroll 459 px jumped to 0 while the page was still 1,347 px tall (a clamp would have stopped at 447).
+- Not fixable here: the five replays keep the frozen v2 agent wording (NPV, annualised NPV, scenario) until they are rebuilt from v4. The Playwright MCP's browser profile was locked by a Chrome left open by another session since 2026-12-02 16:40; closed with the user's OK.
+
+**Result**: offline suite 720 passed, 1 xfailed; dry run 21/21; 12 screenshots and the downloaded summary in `docs/screenshots/ui_*`. No API spend.

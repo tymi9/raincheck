@@ -296,14 +296,14 @@ def test_app_shows_the_system_choice_page(monkeypatch):
     labels = [m.label for m in at.metric]
     assert not any("NPV" in lbl or "Payback" in lbl for lbl in labels), labels
     assert "Running cost per year" in labels and "Yearly cost per hectare" in labels
-    columns = [c for df in at.dataframe for c in df.value.columns]
-    assert "Area watered" in columns and "Harvest lost on unwatered area per year (EUR)" in columns
+    measures = [i for df in at.dataframe for i in df.value.index]  # systems side by side, one row per measure
+    assert "Area watered" in measures and "Harvest lost on unwatered area per year" in measures
     advisor = [e for e in at.expander if "upper estimate" in e.label]
     assert advisor, [e.label for e in at.expander]
-    inside = [c for df in advisor[0].dataframe for c in df.value.columns]
-    assert any("Total profit" in c for c in inside)  # plain words; NPV is in "Details for advisors"
+    inside = [str(i) for df in advisor[0].dataframe for i in df.value.index]
+    assert any("Total profit" in i for i in inside)  # plain words; NPV is in "Details for advisors"
     details = next(e for e in at.expander if e.label.startswith("Details for advisors"))
-    assert any("NPV" in c for df in details.dataframe for c in df.value.columns)
+    assert any("NPV" in str(i) for df in details.dataframe for i in df.value.index)
 
 
 # ---------------------------------------------------------------- the eval fields, real cached weather

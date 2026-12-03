@@ -298,17 +298,21 @@ def approval_table(trace: dict, *, editable: bool) -> None:
     approval = trace["approval"]
     rows = view.approval_rows(trace)
     df = pd.DataFrame(rows)
-    config = {"id": None, "Value": st.column_config.NumberColumn(format="%g"),
-              "Check": st.column_config.TextColumn(width="medium")}
+    if not df["Check"].astype(bool).any():
+        df = df.drop(columns="Check")  # an empty column only takes room from the units
+    config = {"id": None, "What": st.column_config.TextColumn(width=240),
+              "Value": st.column_config.NumberColumn(format="%g", width=90),
+              "Unit": st.column_config.TextColumn(width=170), "From": st.column_config.TextColumn(width=180)}
+    height = table_height(len(df))
     if not editable:
-        st.dataframe(df, hide_index=True, column_config=config)
+        st.dataframe(df, hide_index=True, column_config=config, height=height)
         return
     for note in approval.get("notes") or []:
         st.info(view.md_escape(note))
     for line in view.flag_lines(trace):
         st.warning(view.md_escape(line))
     key = f"approval_{approval['assumptions_id']}"
-    st.data_editor(df, key=key, hide_index=True, column_config=config,
+    st.data_editor(df, key=key, hide_index=True, column_config=config, height=height,
                    disabled=[c for c in df.columns if c != "Value"])
     c1, c2 = st.columns([1, 1])
     c1.button("Approve and calculate", type="primary", on_click=on_approve, args=(approval["proposed"], key))
@@ -327,14 +331,24 @@ def assumption_sources(trace: dict) -> None:
 MONEY = st.column_config.NumberColumn(format="localized")
 
 
+def table_height(n_rows: int) -> int:
+    """Tall enough to show every row without an inner scroll bar."""
+    return 35 * (n_rows + 1) + 3
+
+
+def systems_table(rows: list[dict]) -> None:
+    """The three systems side by side (view.side_by_side): one column per system, one row per measure."""
+    df = pd.DataFrame(view.side_by_side(rows))
+    st.dataframe(df, height=table_height(len(df)), column_config={"_index": st.column_config.TextColumn(width=300)})
+
+
 def scenario_section(trace: dict) -> None:
     calc = trace["calculator"]
     names = view.scenario_names(calc)
     st.markdown("#### The three systems, tested three ways")
     st.caption(f"Tested with {'; '.join(n[0].lower() + n[1:] for n in names.values())}. Total profit: what the "
                "system earns over its life after paying for itself, in today's money. Payback: with past weather.")
-    table = pd.DataFrame(view.scenario_table(calc))
-    st.dataframe(table, hide_index=True, column_config={c: MONEY for c in table.columns if "(EUR)" in c})
+    systems_table(view.scenario_table(calc))
 
 
 def season_chart(trace: dict, series: dict | None, system: str) -> None:
@@ -355,9 +369,7 @@ def system_comparison(trace: dict) -> None:
     st.caption("Yearly cost per hectare of the whole field = the investment spread over the system's life + its "
                "running cost (water, energy, labour, upkeep, drip tape) + the harvest lost on any area it does not "
                "water, at your approved crop price. Averages per year with past weather.")
-    table = pd.DataFrame(view.system_choice_table(trace["calculator"]))
-    st.dataframe(table, hide_index=True,
-                 column_config={c: MONEY for c in table.columns if "(EUR)" in c or "(m³)" in c})
+    systems_table(view.system_choice_table(trace["calculator"]))
 
 
 def advisor_upper_estimate(trace: dict, series: dict | None) -> None:
@@ -377,8 +389,7 @@ def advisor_details(trace: dict) -> None:
     with st.expander("Details for advisors: model, technical terms and sources"):
         if calc:
             st.markdown("**The three systems in technical terms** (historical climate unless named)")
-            st.dataframe(pd.DataFrame(view.advisor_table(calc)), hide_index=True, column_config={
-                c: MONEY for c in view.advisor_table(calc)[0] if "(EUR" in c})
+            systems_table(view.advisor_table(calc))
             st.markdown("\n".join("- " + view.md_escape(n) for n in view.advisor_notes(calc)))
         else:
             st.markdown("No calculation was run on this field.")
@@ -390,11 +401,13 @@ def advisor_details(trace: dict) -> None:
 def verdict_box(verdict: str, h: dict | None, recommended: bool) -> None:
     box, icon = VERDICT_BOX[verdict]
     line = ""
-    if h:
+    if h and verdict == "NO":  # "Recommended" under a NO read as a contradiction (screenshot review)
+        line = f" · Closest to paying off: {h['system_name']}"
+    elif h:
         line = (f" · Recommended: {h['system_name']}" if recommended or verdict == "SYSTEM_CHOICE"
                 else f" · Best of the three systems: {h['system_name']}")
-    if verdict == "SYSTEM_CHOICE":
-        box(f"**{view.VERDICT_TITLE[verdict]}.** {view.VERDICT_TEXT[verdict]}{line}", icon=icon)
+    if verdict == "SYSTEM_CHOICE":  # the headline already says "which system, not whether"
+        box(f"**{view.VERDICT_TEXT[verdict]}**{line}", icon=icon)
     else:
         box(f"**{view.VERDICT_TITLE[verdict]}**: {view.VERDICT_TEXT[verdict]}{line}", icon=icon)
 
@@ -420,7 +433,8 @@ def system_choice_screen(trace: dict, series: dict | None) -> None:
         m = st.columns(3)
         m[0].metric("Water per year", f"{h['water_m3_mean']:,.0f} m³", help="Average of past seasons.")
         m[1].metric("Water in a dry year", f"{h['water_m3_dry_year']:,.0f} m³")
-        m[2].metric("Area watered", view.waters_text(h["irrigated_ha"], h["field_ha"], h["coverage"]))
+        m[2].metric("Area watered", f"{h['coverage']:.0%}",
+                    help=f"{view.waters_text(h['irrigated_ha'], h['field_ha'], h['coverage'])} of the field.")
     why_section(final)
     system_comparison(trace)
     advisor_upper_estimate(trace, series)
@@ -592,15 +606,12 @@ def render_run(trace: dict, series: dict | None, *, live: bool) -> None:
 # ---------------------------------------------------------------- page
 
 LANDING_SYSTEMS = (
-    ("Drip", "Drip tape along every row brings the water to the roots. It uses the least water; the tape is laid "
-             "and replaced every season, which is its main yearly cost. Fits row crops such as potato and sugar "
-             "beet, scarce or costly water, and fields of any shape."),
-    ("Hose-reel sprinkler", "A rain gun on a long hose winds itself across the field strip by strip. A mid-priced "
-                            "machine that can move between fields, but it uses the most water and energy and "
-                            "someone has to move it. Fits small and irregular fields, or one machine for several fields."),
-    ("Centre pivot", "A long sprinkler arm turns slowly around a central tower on its own. Little work and a long "
-                     "life, but the highest price per watered hectare, and on a square field the corners stay dry. "
-                     "Fits large, regular fields."),
+    ("Drip", "Tape along every row waters the roots, with the least water; the tape is replaced each season. "
+             "Fits row crops such as potato and sugar beet, scarce water and any field shape."),
+    ("Hose-reel sprinkler", "A rain gun on a hose reel crosses the field strip by strip and moves between fields; "
+                            "it uses the most water and energy. Fits small or irregular fields."),
+    ("Centre pivot", "A long sprinkler arm turns around a central tower on its own; little work, but square "
+                     "fields keep dry corners. Fits large, regular fields."),
 )
 
 

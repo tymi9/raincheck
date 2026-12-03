@@ -441,16 +441,16 @@ def simulate(inp: CalcInputs) -> dict:
     cheapest = by_cost[0] if by_cost else None
     system_choice = bool(practically_irrigated and cheapest and systems_out[cheapest]["rule_verdict"] == "YES")
     if practically_irrigated:
-        names = ", ".join(c.replace("_", " ") for c in rainfed_share)
+        names = ", ".join(c.replace("_", " ") for c in rainfed_share).capitalize()
         pct = f"{eco.practical_rainfed_share:.0%}"
         if system_choice:
-            warnings.append(f"{names}: in this climate the crop is practically always irrigated (modelled yield "
-                            f"without water below {pct} of the irrigated yield), so the systems are compared by "
-                            "cost; the profit against growing it without water is only an upper estimate, for "
-                            "the advisor.")
+            warnings.append(f"{names}: in this climate it is practically always irrigated (without water the model "
+                            f"gives less than {pct} of the yield with water), so the systems are compared by cost; "
+                            "the profit against growing it without water is only an upper estimate, for the "
+                            "advisor.")
         else:
-            warnings.append(f"{names}: in this climate the crop is practically always irrigated (modelled yield "
-                            f"without water below {pct} of the irrigated yield); the profit is an upper estimate "
+            warnings.append(f"{names}: in this climate it is practically always irrigated (without water the model "
+                            f"gives less than {pct} of the yield with water); the profit is an upper estimate "
                             "against growing it without water, so the real result is at best this.")
     return {
         "inputs": {

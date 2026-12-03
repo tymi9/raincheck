@@ -314,7 +314,7 @@ class ScriptedClient:
         caveats = list(calc.get("warnings") or [])
         if not official.get("ok"):
             caveats.append("Eurostat prices were unavailable, so a default price was used.")
-        caveats.append("System costs and soil water are screening defaults; an advisor should check them.")
+        caveats.append("System costs and soil water are standard values; an advisor should check them.")
         sources, seen = [], set()
         for row in approval.get("assumptions", []):
             if row.get("url") and row["url"] not in seen:

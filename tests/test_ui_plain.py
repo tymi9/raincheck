@@ -65,7 +65,9 @@ def visible_code_labels(at, skip_expanders=("Details for advisors",)):
     hidden = [e for e in at.expander if e.label.startswith(skip_expanders)]
     hidden_ids = {id(x) for e in hidden for x in (list(e.dataframe) + list(e.caption) + list(e.markdown))}
     out = [m.label for m in at.metric]
-    out += [c for df in at.dataframe if id(df) not in hidden_ids for c in df.value.columns]
+    out += [str(c) for df in at.dataframe if id(df) not in hidden_ids for c in df.value.columns]
+    out += [str(i) for df in at.dataframe if id(df) not in hidden_ids for i in df.value.index
+            if not isinstance(i, int)]  # the measures of the side-by-side systems tables
     out += [c.value for c in at.caption if id(c) not in hidden_ids]
     out += [str(x.value) for x in list(at.success) + list(at.info) + list(at.warning) + list(at.subheader)]
     out += [e.label for e in at.expander]
@@ -260,10 +262,26 @@ def test_7_system_choice_screen_is_plain(monkeypatch):
     bad = [x for x in visible_code_labels(at) if JARGON.search(x)]
     assert bad == []
     advisor = next(e for e in at.expander if e.label.startswith("For your advisor"))
-    cols = [c for df in advisor.dataframe for c in df.value.columns]
+    cols = [str(c) for df in advisor.dataframe for c in list(df.value.columns) + list(df.value.index)]
     assert cols and not [c for c in cols if JARGON.search(c)]
     assert "upper estimate" in texts(advisor.markdown)
     assert any(e.label.startswith("Details for advisors") for e in at.expander)
+
+
+def test_side_by_side_tables_fit_the_page():
+    """Screenshot review: with a column per measure the systems tables scrolled sideways."""
+    calc = demo_runs.load_demo_runs()[4]["trace"]["calculator"]
+    table = view.side_by_side(view.scenario_table(calc))
+    assert list(table) == ["Drip", "Hose-reel sprinkler", "Centre pivot"]
+    pivot = table["Centre pivot"]
+    s = calc["systems"]["center_pivot"]
+    assert pivot["Investment"] == view.eur(s["capex_eur"])
+    assert pivot["Total profit, past weather"] == view.eur(s["scenarios"]["historical"]["npv_eur"])
+    assert pivot["Payback (years)"] == view.payback_years(s["scenarios"]["historical"]["payback_years"],
+                                                          s["lifetime_years"])
+    assert pivot["Pays off?"] == "No"
+    assert table["Drip"]["Payback (years)"] == "never"  # no payback at all, not a blank
+    assert not [k for k in pivot if JARGON.search(k)]
 
 
 def test_7_system_table_headers_are_plain():

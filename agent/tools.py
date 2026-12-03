@@ -600,11 +600,13 @@ def build_assumptions(ctx: RunContext, choices: list[CropPriceChoice]) -> tuple[
                      f"{WATER_LABEL.get(water, water)}. If any of them is wrong, start a new analysis with the field form.")
     for crop in dict.fromkeys(ctx.crops):
         if crop in ctx.typical_yields:
-            notes.append(f"{CROP_LABEL[crop]}: your typical yield calibrates the unstressed yield, capped at the "
-                         "sourced crop ceiling.")
+            notes.append(f"{CROP_LABEL[crop].capitalize()}: the model is tuned to your typical yield, up to the "
+                         "highest yield on record for the crop.")
         else:
-            notes.append(f"{CROP_LABEL[crop]}: no typical yield given, the default unstressed yield is used.")
-    notes.append("Soil water at sowing and the soil store are screening defaults; an advisor can check them on site.")
+            notes.append(f"{CROP_LABEL[crop].capitalize()}: you gave no typical yield, so the standard yield for the "
+                         "crop is used.")
+    notes.append("Soil water at sowing and the water the soil can hold are standard values; an advisor can check "
+                 "them on site.")
     return rows, notes
 
 

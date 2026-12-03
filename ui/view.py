@@ -264,6 +264,36 @@ def payback_text(x: float | None, lifetime: int | None = None) -> str:
     return f"{x:g} years"
 
 
+def _cell(label: str, value: Any, lifetime: Any = None) -> tuple[str, str]:
+    """One value of a systems table as text, with the unit moved from the label into the value."""
+    if label.startswith("Payback"):
+        return label, payback_years(value, lifetime)  # None: it never pays back
+    if value is None:
+        return label.replace(" (EUR)", "").replace(" (m³)", ""), "–"
+    if label.endswith(" (EUR)"):
+        return label[:-6], eur(value)
+    if label.endswith(" (EUR/yr)"):
+        return label[:-9], f"{eur(value)} a year"
+    if label.endswith(" (m³)"):
+        return label[:-5], f"{value:,.0f} m³"
+    if label.startswith("Share") and isinstance(value, (int, float)):
+        return label, f"{value:.0%}"
+    if isinstance(value, float):
+        return label, f"{value:g}"
+    return label, str(value)
+
+
+def side_by_side(rows: list[dict]) -> dict[str, dict[str, str]]:
+    """A systems table turned round: {system: {measure: text}}, so the systems are columns and each
+    measure a row. Real use 2026-12-03: with a column per measure the table scrolled sideways and
+    hid "Pays off?" and the payback."""
+    out: dict[str, dict[str, str]] = {}
+    for r in rows:
+        lifetime = r.get("Lasts (years)") or r.get("Life (years)")
+        out[r["System"]] = dict(_cell(k, v, lifetime) for k, v in r.items() if k != "System")
+    return out
+
+
 def scenario_names(calc: dict) -> dict[str, str]:
     """The three cases in plain words (the chart's switch and the page text)."""
     any_system = next(iter(calc["systems"].values()))
@@ -312,9 +342,10 @@ def advisor_table(calc: dict) -> list[dict]:
                      f"Wet year P10, {h['wet_year']} (EUR)": h["wet_year_p10_eur"],
                      f"Dry year P90, {h['dry_year']} (EUR)": h["dry_year_p90_eur"],
                      "Share of years it pays": h["share_years_pays"],
+                     "Payback (years)": h["payback_years"],
                      "Rainfed / irrigated yield (t/ha)": f"{h['rainfed_yield_t_ha_mean']:g} / "
                                                         f"{h['irrigated_yield_t_ha_mean']:g}",
-                     "Rule verdict": s["rule_verdict"]})
+                     "Life (years)": s["lifetime_years"], "Rule verdict": s["rule_verdict"]})
     return rows
 
 
