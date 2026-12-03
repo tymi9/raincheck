@@ -856,12 +856,30 @@ _NO_WATER_SOURCE = re.compile(
     r"\b(?:no|without(?:\s+(?:a|any))?|lacks?(?:\s+(?:a|any))?|lacking(?:\s+(?:a|any))?|"
     r"(?:does|do|did)(?:\s+not|n['’]t)\s+have(?:\s+(?:a|any))?)\s+(?:\w+\s+)?"
     r"(?:water\s+(?:source|supply)|source\s+of\s+water)\b", re.I)
-_SOURCE_WORDS = {  # a source named as the field's: "your well", "from the canal", "mains water"
-    "well": re.compile(r"\b(?:your|the|a|an|own|from)\s+(?:own\s+)?(?:wells?|boreholes?)\b(?![-'’])|"
-                       r"\bboreholes?\b|\bwell\s+water\b", re.I),
-    "canal_river": re.compile(r"\bcanals?\b|\brivers?\b(?!\s+basin)", re.I),  # "river basin authority": any source
-    "municipal": re.compile(r"\bmains\b|\bmunicipal\b|\bpublic\s+water\b|\btap\s+water\b", re.I),
+# Codex review 3 [P2]: another source counts only where the answer names it as the field's own ("Your well may
+# face pumping restrictions when nearby river levels fall" was refused for a well). Own: "your / its / the
+# field's / own <source>", "from (the) <source>", "<source> water", "the water source is <source>", "uses the
+# <source>", "connected to the <source>".
+_SOURCE_NOUN = {
+    "well": r"(?:wells?|boreholes?)(?![-'’])",
+    "canal_river": r"(?:canals?|rivers?)(?!\s+basin)",  # "river basin authority": any source
+    "municipal": r"(?:mains|municipal|public|tap)(?=\s+(?:water|supply|network|system)\b)|mains",
 }
+_DET = r"(?:(?:the|a|an|your|its|our)\s+)?(?:own\s+)?"
+
+
+def _own_source(noun: str) -> re.Pattern:
+    return re.compile(
+        rf"\b(?:your|our|its|the\s+(?:field|farm)['’]s)\s+(?:own\s+)?{noun}"
+        rf"|\bown\s+{noun}"
+        rf"|\bfrom\s+{_DET}{noun}"
+        rf"|\b{noun}\s+water\b(?!\s+(?:levels?|tables?|authorit))"
+        rf"|\bwater\s+(?:source|supply)\s+(?:is|:)\s+{_DET}{noun}"
+        rf"|\b(?:uses?|using|used)\s+(?:the|a|an|your|its)\s+{noun}"
+        rf"|\bconnect\w*\s+to\s+{_DET}{noun}", re.I)
+
+
+_SOURCE_WORDS = {source: _own_source(noun) for source, noun in _SOURCE_NOUN.items()}
 
 
 def given_water_source(trace: dict) -> str | None:
@@ -870,8 +888,9 @@ def given_water_source(trace: dict) -> str | None:
 
 def water_source_problems(text: str, water_source: str | None) -> list[dict]:
     """Phrases of `text` that contradict the farmer's water source (well, canal_river, municipal): that the
-    field has no water source, or another source named as the field's. Nothing to check for none or unknown
-    (those runs escalate). Each item: `phrase`, `start`, `end`."""
+    field has no water source, or another source named as the field's own (a nearby river or a suggested
+    borehole is no contradiction). Nothing to check for none or unknown (those runs escalate). Each item:
+    `phrase`, `start`, `end`."""
     if water_source not in WATER_SOURCE_LABEL:
         return []
     text = text or ""

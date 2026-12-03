@@ -46,7 +46,6 @@ def test_no_water_source_contradicts_a_given_source(text, source):
     ("well", "The water is taken from the river."),
     ("well", "Mains water is expensive for irrigation."),
     ("canal_river", "The pump lifts the water from your well."),
-    ("canal_river", "Drilling a borehole adds cost."),
     ("canal_river", "Well water may be limited in dry years."),
     ("municipal", "The water comes from your own borehole."),
     ("municipal", "Canal water may be cut in a drought."),
@@ -132,3 +131,33 @@ def test_the_eval_check_counts_every_answer_the_agent_submitted():
 def test_the_prompt_and_the_judge_know_the_rule():
     assert "never say the field has no water source or a different one" in prompts.SYSTEM_PROMPT
     assert "water source" in judge.SYSTEM_PROMPT and "contradicts the farmer's water source" in judge.SYSTEM_PROMPT
+
+
+# Codex review 3 [P2]: "river" anywhere was flagged for a well, so the cleanup removed a valid warning.
+# Another source counts only when the answer names it as the field's own: "your ...", "from the ...",
+# "... water", "the water source is ...", "uses the ...", "connected to the ...".
+@pytest.mark.parametrize("given, text", [
+    ("well", "Your well may face pumping restrictions when nearby river levels fall."),
+    ("well", "Abstraction from wells near the river may be limited in drought years."),
+    ("well", "When river water levels fall, your well may yield less."),
+    ("well", "Check with the river basin authority before pumping."),
+    ("canal_river", "Drilling a borehole adds cost."),                    # a suggestion, not the field's source
+    ("canal_river", "A well could be an alternative if canal deliveries stop."),
+    ("municipal", "The water company may restrict use when river levels are low."),
+    ("well", "Canal charges in the region do not apply to your well."),
+])
+def test_other_sources_not_named_as_the_fields_are_fine(given, text):
+    assert problems(text, given) == [], (given, text)
+
+
+@pytest.mark.parametrize("given, text", [
+    ("canal_river", "Your well can supply this volume."),
+    ("well", "The field uses the river for irrigation."),
+    ("well", "The water source is a canal."),
+    ("well", "Water comes from the river in summer."),
+    ("canal_river", "Connection to the mains adds cost."),
+    ("municipal", "The farm's own well limits the pumping rate."),
+    ("well", "River water may be cut in a drought."),
+])
+def test_another_source_named_as_the_fields_own_still_contradicts(given, text):
+    assert problems(text, given), (given, text)
