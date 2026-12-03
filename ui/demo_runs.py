@@ -1,13 +1,13 @@
 """Saved runs for the app's Replay mode (plan Block 4): no API call, free for anyone.
 
-    python -m ui.demo_runs build --from v2 --cases 1,2,7,12,16
+    python -m ui.demo_runs build --from v5 --cases 1,2,7,12,16
 
 Takes real agent runs from `evals/results/<version>/`. The traces hold the calculator
 summary but not the year-by-year series the chart needs, so the builder recomputes
 it offline: it replays the run's own weather tool calls on the local cache
 (`data/cache/`, filled when the run was made), feeds the approved assumptions to the
-calculator and writes the file **only if the recomputed calculator summary equals
-the saved one**. The chart then shows exactly the run the trace describes.
+calculator (with the run's saved web findings, never a new search) and writes the file
+**only if the recomputed calculator summary equals the saved one**. The chart then shows exactly the run the trace describes.
 """
 from __future__ import annotations
 
@@ -64,6 +64,10 @@ def rebuild_series(trace: dict, services: Services | None = None) -> dict | None
     if not aid or aid != approval.get("assumptions_id") or not approval.get("approved") or not approval.get("final"):
         raise ValueError(f"{trace.get('case_id')}: no approved assumptions behind the saved calculator result")
     ctx.approved[aid] = approval["final"]
+    # the run's web findings, as the trace saved them (no search is repeated): the calculator's web price
+    # range is built from them (v5 case 12 was refused without them)
+    for f in trace.get("search_findings") or []:
+        ctx.findings[f["id"]] = {**f, "value_eur_t": f.get("value") if f.get("usable") else None}
     out = tools.dispatch(ctx, "calculate_irrigation_roi", {"assumptions_id": aid})
     if out.is_error:
         raise ValueError(f"{trace.get('case_id')}: calculator failed on replay: {out.content}")
@@ -107,7 +111,7 @@ def load_demo_runs(demo_dir: Path = DEMO_DIR) -> list[dict]:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["build"])
-    p.add_argument("--from", dest="source", default="v2", help="eval results folder, e.g. v2")
+    p.add_argument("--from", dest="source", default="v5", help="eval results folder, e.g. v5")
     p.add_argument("--cases", default=DEFAULT_CASES)
     args = p.parse_args(argv)
     try:
