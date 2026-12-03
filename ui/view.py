@@ -2,7 +2,8 @@
 
 Every number here is read from the calculator JSON (`trace["calculator"]`), the
 approval rows or the tool results; the agent's text is shown as text only, escaped
-with `md_escape`. Review 2: the page shows agent text only through the checks the
+with `md_escape` (after `strip_markdown`: markdown the agent writes is removed, not shown
+literally). Review 2: the page shows agent text only through the checks the
 runtime applies (`question`, `agent_note`, `final_problems`), so even a saved trace
 from before the fixes cannot show what the fixed runtime would block, and the step
 log never repeats what the model typed (ids, tool names, crops).
@@ -229,6 +230,34 @@ def md_escape(text: Any) -> str:
     load outside URLs), links, maths, colour directives or headings."""
     s = _MD_SPECIAL.sub(r"\\\1", str(text or ""))
     return s.replace("\n", "  \n")
+
+
+_MD_STRIP = (
+    (re.compile(r"!\[([^\]]*)\]\([^)]*\)"), r"\1"),                       # image: its alt text, nothing loads
+    (re.compile(r"\[([^\]]+)\]\([^)]*\)"), r"\1"),                        # link: its text, no URL
+    (re.compile(r"`([^`]*)`"), r"\1"),                                       # inline code
+    (re.compile(r"(\*\*\*|___)(?=\S)(.+?)(?<=\S)\1"), r"\2"),                 # bold italic
+    (re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1"), r"\2"),                     # bold
+    (re.compile(r"(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])"), r"\1"),           # italic *x*
+    (re.compile(r"(?<![\w_])_(?=\S)(.+?)(?<=\S)_(?![\w_])"), r"\1"),              # italic _x_ (not snake_case)
+    (re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+", re.M), ""),                         # heading marks
+    (re.compile(r"^([ \t]*)[-*+][ \t]+", re.M), r"\1• "),                         # bullets
+    (re.compile(r"\*\*|__"), ""),                                             # unbalanced bold marks
+)
+
+
+def strip_markdown(text: Any) -> str:
+    """Markdown the agent wrote (real use 2026-12-03: "**" showed literally once escaped):
+    emphasis, code, headings and links become plain text, bullets become "•"."""
+    s = str(text or "")
+    for pattern, repl in _MD_STRIP:
+        s = pattern.sub(repl, s)
+    return s
+
+
+def agent_markdown(text: Any) -> str:
+    """Agent text for st.markdown: markdown stripped, then escaped (`md_escape`) for safety."""
+    return md_escape(strip_markdown(text))
 
 
 def question(trace: dict) -> str | None:

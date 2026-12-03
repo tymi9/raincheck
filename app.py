@@ -289,8 +289,9 @@ def step_log_expander(trace: dict) -> None:
 
 
 def agent_text(text: str) -> None:
-    """Agent text that passed the code check (view.question, view.agent_note, view.final_problems)."""
-    st.markdown(view.md_escape(text))
+    """Agent text that passed the code check (view.question, view.agent_note, view.final_problems):
+    its markdown stripped, then escaped (view.agent_markdown)."""
+    st.markdown(view.agent_markdown(text))
 
 
 def approval_table(trace: dict, *, editable: bool) -> None:
@@ -383,7 +384,7 @@ def sources_section(trace: dict) -> None:
         return
     st.markdown("#### Sources")
     for s in srcs:
-        title = view.md_escape(s["title"])
+        title = view.agent_markdown(s["title"])
         if s["linked"]:
             st.markdown(f"- [{title}]({s['url']})")
         else:

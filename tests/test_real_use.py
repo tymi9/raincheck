@@ -316,3 +316,39 @@ def test_3_code_never_asks_for_a_yield_it_does_not_need():
     assert "typical yield: not given (default yields are used)" in state.messages[0]["content"]
     schema = next(t for t in tools.TOOLS if t["name"] == "set_field_details")["input_schema"]
     assert "typical_yields" not in schema["required"]
+
+
+# ---------------------------------------------------------------- 4. Markdown in agent text
+
+def shown(markdown_source: str) -> str:
+    """What st.markdown displays for escaped text: every backslash escape resolved."""
+    return re.sub(r"\\(.)", r"\1", markdown_source.replace("  \n", "\n"))
+
+
+@pytest.mark.parametrize("text, plain", [
+    ("**YES**: the **hose-reel** pays back in __0.4 years__.", "YES: the hose-reel pays back in 0.4 years."),
+    ("NPV is ***4,773,218 EUR*** in the *historical* climate.", "NPV is 4,773,218 EUR in the historical climate."),
+    ("## Verdict\n- drip\n* hose-reel\n1. pivot", "Verdict\n• drip\n• hose-reel\n1. pivot"),
+    ("Use `apri_ap_crpouta` (Eurostat) for sugar_beet.", "Use apri_ap_crpouta (Eurostat) for sugar_beet."),
+    ("See [the table](https://ec.europa.eu/x) and ![chart](https://evil.example/p.png).", "See the table and chart."),
+    ("**Unclosed bold and 2 * 3 stays", "Unclosed bold and 2 * 3 stays"),
+])
+def test_4_agent_markdown_is_stripped_not_shown(text, plain):
+    out = view.agent_markdown(text)
+    assert shown(out) == plain
+    assert "**" not in shown(out)
+
+
+def test_4_stripped_text_stays_escaped():
+    out = view.agent_markdown("<img src=x onerror=alert(1)> [x](javascript:alert(1)) # $x$ | a | :red[hi]")
+    for ch in "<>[]()#$|:":  # every markdown or HTML special is still escaped
+        assert re.search(rf"(?<!\\){re.escape(ch)}", out) is None, ch
+
+
+def test_4_app_shows_agent_questions_without_literal_asterisks(monkeypatch):
+    client = SequenceClient([[text_block("**Where** is your field? Please give its *size* in ha.")]])
+    at = _live_app(monkeypatch, client, make_services())
+    at.text_area(key="f_question").input("Does irrigation pay off on my potato field?")
+    next(b for b in at.button if b.label == "Ask").click().run()
+    body = next(m.value for m in at.markdown if "Where" in m.value)
+    assert shown(body) == "Where is your field? Please give its size in ha."
