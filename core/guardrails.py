@@ -91,6 +91,17 @@ Real use, plain language (2026-12-03, fix 2; probes in tests/test_grounding_plai
 - Rounding: one significant figure is fine within 5% ("EUR 0.8 million" for 819,253), and after
   "about", "around", "roughly", "nearly", "almost" a money, unit or payback figure may be up to 5%
   off ("about EUR 4.7 million" for 4,773,218).
+
+Eval v4 false rejections (2026-12-03; probes in tests/test_grounding_plain.py):
+- "water" as a verb ("would water only 23.4 ha", "can water") is no water metric, and a number of
+  hectares ("23.4 ha") is an area: it matches only an area (field, watered or unwatered hectares),
+  never a water volume.
+- A metric word right after an amount belongs to that amount ("70,200 EUR investment"): it does not
+  reach the next amount of a list ("... and 1,639 EUR per hectare of the field per year"), and it
+  restricts its own amount when no word before it does ("1,639 EUR investment" is refused).
+- The numbers in a crop price row's source text are grounded for price claims: the Eurostat yearly
+  prices behind a default ("2020-2024: 145.4 / 132.8 / ... EUR/t"), the range of web prices found.
+  Years and product codes in that text are not prices.
 """
 from __future__ import annotations
 
@@ -156,6 +167,14 @@ _YEARLY_AFTER = re.compile(r"\s?(?:EUR|€)?\s*(?:(?:per|a|each|every)\s+(?:year
                            r"/\s?(?:year|yr)\b)", re.I)
 _PER_HA_AFTER = re.compile(r"\s?(?:EUR|€)?\s*(?:(?:per|a|each)\s+(?:hectare|ha)\b|/\s?(?:hectare|ha)\b)", re.I)
 _MONTHS_AFTER = re.compile(r"[- ]?months?\b", re.I)
+# "would water only 23.4 ha": the verb, not the water metric (eval v4, cases 16 and 21)
+_WATER_VERB = re.compile(r"\b(?:would|will|can|could|to|only|not|may|might|does|do|also|still|cannot)\s+water\b", re.I)
+_AREA_AFTER = re.compile(r"\s?(?:ha|hectares?)\b", re.I)  # "23.4 ha": an area, never a water volume (eval v4)
+_AREA_KEYS = ("ha", "field_ha", "irrigated_ha", "unwatered_ha")
+# a metric word right after its amount ("70,200 EUR investment"): the amount's own (eval v4, case 21)
+_AFTER_AMOUNT = re.compile(r"(?<![\w.,])(?P<num>\d[\d,.]*)\s?(?:%|EUR|€|m³|m3|mm|kWh|t/ha|ha|million|mln|k)?\s*"
+                           r"(?:of\s+)?$", re.I)  # not after a year: "the 2020-2024 prices" are prices
+_METRIC_AFTER = re.compile(r"\s*(?:EUR|€)?\s*(?:of\s+)?(?:the\s+)?", re.I)
 _COST_BEFORE = re.compile(r"\b(?:costs?|costing)\s+(?:of\s+)?(?:(?:about|around|roughly|approximately|only|just|"
                           r"nearly|almost|some)\s+)?$", re.I)
 _APPROX_BEFORE = re.compile(r"\b(?:about|around|roughly|approximately|nearly|almost|close to)\s+$", re.I)
@@ -212,16 +231,33 @@ def _last_in_clause(pattern: re.Pattern, before: str, *, clause: bool = False) -
     return last
 
 
+def _blank(pattern: re.Pattern, text: str) -> str:
+    return pattern.sub(lambda m: " " * len(m.group()), text)
+
+
 def _metric_fields(before: str) -> tuple[str, ...] | None:
     # "at 20% lower prices it is -2,553 EUR" names the scenario, not a price (fix 2: the scenario key
     # "low_price" no longer counts as a price field, so the phrase must not either)
-    before = _SCENARIO_WORDS["low_price"].sub(lambda m: " " * len(m.group()), before)
+    before = _blank(_WATER_VERB, _blank(_SCENARIO_WORDS["low_price"], before))
     best, fields = -1, None
     for pattern, names in _METRIC_WORDS:
         m = _last_in_clause(pattern, before, clause=True)
+        amount = _AFTER_AMOUNT.search(before, 0, m.start()) if m else None
+        if amount and not re.fullmatch(r"(?:19|20)\d\d", amount.group("num")):
+            continue  # "70,200 EUR investment and 1,639 EUR": the word is 70,200's, not the next amount's
         if m and m.start() > best:
             best, fields = m.start(), names
     return fields
+
+
+def _metric_after(text: str, end: int) -> tuple[str, ...] | None:
+    """The fields of a metric word right after the amount ("70,200 EUR investment", "189,795 m³ water")."""
+    rest = _blank(_WATER_VERB, text[end:end + 40])
+    pos = _METRIC_AFTER.match(rest).end()
+    for pattern, names in _METRIC_WORDS:
+        if pattern.match(rest, pos):
+            return names
+    return None
 
 
 def _negative_list(text: str, start: int) -> bool:
@@ -283,7 +319,11 @@ def extract_numbers(text: str) -> list[dict]:
             # a yearly cost ("costs EUR X a year to run") is never the investment (fix 2)
             fields = _YEARLY_COST_FIELDS if _YEARLY_IN_CLAUSE.search(after) else _COST_FIELDS
         else:
-            fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before))
+            fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before)
+                                                 or _metric_after(text, m.end()))
+        area = not (money or mult or unit or payback or months) and _AREA_AFTER.match(text, m.end()) is not None
+        if area:
+            fields = None  # an area matches area keys only (_candidate), whatever word comes before it
         if fields and "npv" in fields and _YEARLY_AFTER.match(text, m.end()):
             # "a profit of EUR X per year": a yearly figure; "NPV ... per year" is the annualised NPV
             fields = tuple(f for f in fields if f != "npv") + ("annualised",)
@@ -292,7 +332,7 @@ def extract_numbers(text: str) -> list[dict]:
         out.append({"text": m.group(0).strip(), "value": value, "strict": strict, "unit": unit,
                     "payback": payback, "fields": fields, "bound": bound, "sign_word": sign_word,
                     "per_ha": per_ha, "months": months, "approx": bool(_APPROX_BEFORE.search(before)),
-                    "mult": bool(mult), "list_negative": list_negative,
+                    "mult": bool(mult), "list_negative": list_negative, "area": area,
                     "start": m.start(), "end": m.end()})
     return out
 
@@ -415,6 +455,8 @@ def _candidate(n: dict, key: str, systems: frozenset, scenarios: frozenset, perc
     if named_scenarios and scenarios and not scenarios & named_scenarios:
         return False
     key = key.replace("low_price", "scenario")  # the scenario's name is no price field ("price" matched its NPV)
+    if n.get("area"):  # "23.4 ha": the field, watered or unwatered hectares (eval v4)
+        return key.rsplit(".", 1)[-1] in _AREA_KEYS or any(f in key for f in _ANY_CONTEXT)
     if n.get("per_ha") and not any(f in key for f in _PER_HA_FIELDS):
         return False  # "per hectare": only a per-hectare field, never the agent's own division (fix 2)
     if n["payback"]:
@@ -483,9 +525,26 @@ def grounding_sources(trace: dict) -> list[Any]:
         calc_model.without_upper_estimate(calc) if calc.get("system_choice") else calc,
         [{a.get("id", ""): a.get("value"), "url": a.get("url"), "source": a.get("source")}
          for a in rows],  # keyed by id: field-aware grounding (#8)
+        {"source_text": {a["id"]: source_text_numbers(a.get("source"))
+                         for a in rows if str(a.get("id", "")).startswith("crop_price.")}},
         [c.get("result_summary") for c in trace.get("tool_calls") or [] if c.get("ok")],
         {"escalation_trigger": trigger_numbers},
     ]
+
+
+def source_text_numbers(source: Any) -> list[float]:
+    """The numbers of a price row's source text, written by code from the data (eval v4, case 14:
+    "Eurostat ... 2020-2024: 145.4 / 132.8 / 192.8 / 252.1 / 276.3 EUR/t"). Keyed under the row id, so
+    only a price claim (or a bare number) may use them. Years and product codes ("05120000") are no prices."""
+    out = []
+    for n in extract_numbers(str(source or "")):
+        x = n["value"]
+        if abs(x).is_integer() and 1900 <= abs(x) <= 2100:
+            continue
+        if re.fullmatch(r"0\d+", n["text"]):
+            continue
+        out.append(x)
+    return out
 
 
 _URL = re.compile(r"https?://[^\s<>\"')\]]+")

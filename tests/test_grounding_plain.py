@@ -206,3 +206,90 @@ def test_a_yearly_marker_after_a_later_amount_does_not_make_the_investment_yearl
 ])
 def test_a_yearly_marker_right_after_the_amount_still_counts(text, refused):
     assert bad(text, PIVOT_300) == refused
+
+
+# ---------------------------------------------------------------- eval v4: three false rejections
+
+V4 = REPO / "evals/results/v4"
+
+
+def _v4(case):
+    return json.loads((V4 / f"{case}.json").read_text())["trace"]
+
+
+@pytest.mark.parametrize("case, n_removed", [("16_slupsk_wetter_maize", 1), ("21_several_web_prices", 2)])
+def test_the_sentences_code_removed_in_v4_are_grounded_now(case, n_removed):
+    t = _v4(case)
+    removed = t["answer_cleanup"]["removed"]
+    assert len(removed) == n_removed
+    for r in removed:
+        assert guardrails.ungrounded_numbers(r["sentence"], *guardrails.grounding_sources(t)) == [], r["sentence"]
+
+
+def test_the_eurostat_prices_of_a_default_price_source_text_are_grounded_case_14():
+    t = _v4("14_eurostat_timeout")
+    [first, *_] = t["rejected_answers"]
+    text = "\n".join(first["answer"]["reasons"] + first["answer"]["caveats"])
+    assert guardrails.ungrounded_numbers(text, *guardrails.grounding_sources(t)) == []
+
+
+VALLADOLID = {  # case 21 of eval v4 (30 ha sugar beet, SYSTEM_CHOICE; values from its trace)
+    "inputs": {"ha": 30.0},
+    "systems": {
+        "drip": {"capex_eur": 51900, "irrigated_ha": 30.0, "unwatered_ha": 0.0, "scenarios": {"historical": {
+            "yearly_cost_eur_per_field_ha": 1201, "water_m3_mean": 229809, "running_cost_eur_mean": 29834}}},
+        "hose_reel": {"capex_eur": 70200, "irrigated_ha": 30.0, "unwatered_ha": 0.0, "scenarios": {"historical": {
+            "yearly_cost_eur_per_field_ha": 1639, "water_m3_mean": 295469, "running_cost_eur_mean": 41953}}},
+        "center_pivot": {"capex_eur": 76800, "irrigated_ha": 23.4, "unwatered_ha": 6.6, "scenarios": {"historical": {
+            "yearly_cost_eur_per_field_ha": 1635, "water_m3_mean": 189795, "running_cost_eur_mean": 15746}}},
+    },
+}
+VALLADOLID_FORM = {"lat": 41.65, "lon": -4.72, "ha": 30, "crops": ["sugar_beet"], "water_source": "canal_river"}
+POTATO_ROW = [{"crop_price.potato": 196.8, "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table",
+               "source": "Default: Eurostat apri_ap_crpouta, PL, code 05120000, 2020-2024: 145.4 / 132.8 / 192.8 / "
+                         "252.1 / 276.3 EUR/t (2024 is the highest since 2010)"}]
+
+
+@pytest.mark.parametrize("text", [
+    # "water" as a verb: the area a pivot waters is no water volume
+    "The pivot would water about 23.4 ha.",
+    "A centre pivot would water only 23.4 ha and leave 6.6 ha unwatered.",
+    "The centre pivot can water 23.4 of the 30 ha.",
+    "The pivot's water reaches only 23.4 ha.",
+    # a metric word after an amount is that amount's: "investment" does not reach the yearly cost after it
+    "Hose-reel is the most expensive option: 70,200 EUR investment and 1,639 EUR per hectare of the field per year.",
+    "Drip needs a 51,900 EUR investment and 1,201 EUR per hectare of the field a year.",
+])
+def test_water_as_a_verb_and_a_metric_word_after_its_amount(text):
+    assert bad(text, VALLADOLID_FORM, VALLADOLID) == []
+
+
+@pytest.mark.parametrize("text, refused", [
+    ("The pivot would water about 31.7 ha.", ["31.7"]),                         # no such area
+    ("The pivot would water 189,795 ha.", ["189,795"]),                        # a water volume is no area
+    ("Its water use is 15,746 a year.", ["15,746"]),                           # "water" the noun still restricts
+    ("Drip uses about 15,746 m³ of water.", ["15,746 m³"]),
+    ("Hose-reel needs 1,639 EUR investment.", ["1,639 EUR"]),                  # the word after the amount is its own
+    ("The investment is 70,200 EUR and 1,639 EUR to install per hectare.", ["1,639 EUR"]),
+])
+def test_wrong_areas_and_amounts_stay_refused(text, refused):
+    assert bad(text, VALLADOLID_FORM, VALLADOLID) == refused
+
+
+@pytest.mark.parametrize("text, refused", [
+    ("Eurostat potato prices for Poland ranged from 132.8 to 276.3 EUR/t in 2020-2024.", []),
+    ("The potato price was 252.1 EUR/t in 2023.", []),
+    ("Eurostat potato prices ranged from 132.8 to 286.3 EUR/t.", ["286.3 EUR"]),  # not in the source text
+    ("The potato yield is 132.8 t/ha.", ["132.8 t/ha"]),                          # a price is no yield
+    ("The potato price was 2024 EUR/t.", ["2024 EUR"]),                           # a year in the text is no price
+])
+def test_numbers_in_a_price_rows_source_text_ground_price_claims(text, refused):
+    trace = {"input": FORM, "calculator": POZ, "approval": {"final": [
+        {"id": "crop_price.potato", "label": "Crop price: potato", "value": 196.8, "unit": "EUR/t",
+         "status": "default_sourced", "source": POTATO_ROW[0]["source"], "url": POTATO_ROW[0]["url"]}]}}
+    assert guardrails.ungrounded_numbers(text, *guardrails.grounding_sources(trace)) == refused
+
+
+def test_a_year_before_a_metric_word_is_no_amount():
+    n = guardrails.extract_numbers("The 2020-2024 prices ranged from 132.8 to 276.3 EUR/t.")
+    assert next(x["fields"] for x in n if x["value"] == 132.8) == guardrails._METRIC_WORDS[3][1]  # price

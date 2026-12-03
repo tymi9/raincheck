@@ -683,3 +683,13 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 - **Not seen**: no refused escalation (`no_needless_escalation` passed everywhere), no code-written answer, no error, no NPV, P90, scenario or capex in any farmer-facing text (v3: jargon in 10 of 17 answers).
 - **Valladolid (cases 3, 12, 17, 21)**: all SYSTEM_CHOICE, drip, the fixed first sentence, ranking by yearly cost per field ha (drip 1,201; pivot 1,322–1,635 with the price; hose-reel 1,639), the pivot's unwatered 6.6 ha and lost harvest named, no profit or payback figure. Web prices: case 3 the middle of 40/43/55 (43); case 12 the lower of 40/55; case 17 the lower of 40/42; case 21 the middle of 36/61/75 (61), naming 36 as untested.
 - **Cost per analysis (Haiku agent only)**: a completed analysis $0.0040 on average (median $0.0021); without web search ~$0.002, with live web search ~$0.008 (max $0.014); a question or escalation $0.0001–0.0008. The judge adds ~$0.03 per judged case (evals only).
+
+## Day 2, fixes from eval v4 before the final run (Claude Code, 2026-12-03)
+
+**Asked**: fix offline, tests first, commit and push after each fix: (1) the three number-check false rejections, (2) "annualised" out of the agent's calculator view, (3) clarity: at most 3 reasons and 3 caveats, about 120 words, the full caveat list only in the advisor details, (4) never contradict the water source (case 12), with a check. Then dry run 21/21 and the final eval v5 (cost first).
+
+**Fix 1, number check** (`core/guardrails.py`, rules in its docstring; tests `tests/test_grounding_plain.py`, 21 new, 15 failed first):
+- `"water"` after would/will/can/could/to/only/not ... is the verb: it no longer restricts the number to water fields. A number followed by "ha"/"hectares" is an area: it matches only the field, watered or unwatered hectares (`_AREA_KEYS`), so "would water 189,795 ha" (a water volume) is still refused.
+- A metric word right after an amount ("70,200 EUR investment") belongs to that amount: it no longer reaches the next amount, and it restricts its own amount when no word before it does ("1,639 EUR investment" is refused). A year before the word is no amount ("the 2020-2024 prices").
+- `grounding_sources` adds the numbers of each crop price row's source text (`source_text_numbers`, keyed under the row id, so only price claims and bare numbers use them; years and product codes left out): the Eurostat yearly prices behind a default, the web price range.
+- **Replay**: all 5 answers v4 refused (cases 14, 16 twice, 21 twice) now pass; every saved final answer still passes. 823 passed, 1 xfailed.
