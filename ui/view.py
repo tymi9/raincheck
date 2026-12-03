@@ -630,7 +630,8 @@ def agent_note(trace: dict) -> str | None:
 def final_problems(trace: dict) -> list[str]:
     """What the runtime's final-answer check says about this answer today ([] = show it)."""
     _, problems = guardrails.check_consistency(trace.get("final"), trace.get("calculator"),
-                                               guardrails.grounding_sources(trace))
+                                               guardrails.grounding_sources(trace),
+                                               water_source=guardrails.given_water_source(trace))
     return problems
 
 

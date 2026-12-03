@@ -836,11 +836,48 @@ def flag_unusual_prices(rows: list[dict], country: str) -> dict[str, str]:
 
 # ---------------------------------------------------------------- layer 3: final answer
 
-def check_consistency(final: Any, calculator: dict | None, sources: list[Any]) -> tuple[dict | None, list[str]]:
+# ---------------------------------------------------------------- the farmer's water source
+
+# Eval v4 case 12 (canal or river): "Because the field has no water source yet, check your water abstraction
+# permit". The water source is the farmer's: an answer names it as given and never contradicts it.
+WATER_SOURCE_LABEL = {"well": "a well", "canal_river": "a canal or river", "municipal": "mains (municipal) water"}
+_NO_WATER_SOURCE = re.compile(
+    r"\b(?:no|without(?:\s+(?:a|any))?|lacks?(?:\s+(?:a|any))?|lacking(?:\s+(?:a|any))?|"
+    r"(?:does|do|did)(?:\s+not|n['’]t)\s+have(?:\s+(?:a|any))?)\s+(?:\w+\s+)?"
+    r"(?:water\s+(?:source|supply)|source\s+of\s+water)\b", re.I)
+_SOURCE_WORDS = {  # a source named as the field's: "your well", "from the canal", "mains water"
+    "well": re.compile(r"\b(?:your|the|a|an|own|from)\s+(?:own\s+)?(?:wells?|boreholes?)\b(?![-'’])|"
+                       r"\bboreholes?\b|\bwell\s+water\b", re.I),
+    "canal_river": re.compile(r"\bcanals?\b|\brivers?\b(?!\s+basin)", re.I),  # "river basin authority": any source
+    "municipal": re.compile(r"\bmains\b|\bmunicipal\b|\bpublic\s+water\b|\btap\s+water\b", re.I),
+}
+
+
+def given_water_source(trace: dict) -> str | None:
+    return (trace.get("input") or {}).get("water_source")
+
+
+def water_source_problems(text: str, water_source: str | None) -> list[dict]:
+    """Phrases of `text` that contradict the farmer's water source (well, canal_river, municipal): that the
+    field has no water source, or another source named as the field's. Nothing to check for none or unknown
+    (those runs escalate). Each item: `phrase`, `start`, `end`."""
+    if water_source not in WATER_SOURCE_LABEL:
+        return []
+    text = text or ""
+    found = [m for m in _NO_WATER_SOURCE.finditer(text)]
+    for source, pattern in _SOURCE_WORDS.items():
+        if source != water_source:
+            found += list(pattern.finditer(text))
+    return [{"phrase": m.group(0), "start": m.start(), "end": m.end()} for m in sorted(found, key=lambda m: m.start())]
+
+
+def check_consistency(final: Any, calculator: dict | None, sources: list[Any], *,
+                      water_source: str | None = None) -> tuple[dict | None, list[str]]:
     """Validate a submitted final answer (SPEC section 8, layer 3).
 
     Returns (validated answer as a dict or None, problems). Problems name what to fix
-    without repeating the agent's numbers, so an injected figure is never echoed."""
+    without repeating the agent's numbers, so an injected figure is never echoed.
+    `water_source`: the farmer's (form or chat); an answer that contradicts it is refused (eval v4)."""
     from agent.schemas import FinalAnswer  # agent depends on core, not the reverse; import late
     from pydantic import ValidationError
 
@@ -886,6 +923,9 @@ def check_consistency(final: Any, calculator: dict | None, sources: list[Any]) -
                         "copy numbers exactly from the calculator or tool results, or leave them out"
                         + ("; in this field the profit (NPV, payback, net benefit) is only an upper estimate "
                            "and stays out of the answer" if choice else ""))
+    if water_source_problems(text, water_source):
+        problems.append(f"the answer contradicts the farmer's water source ({WATER_SOURCE_LABEL[water_source]}): name "
+                        "it as given, and never say the field has no water source or a different one")
     problems += source_problems(answer["sources"], sources)
     return answer, problems
 

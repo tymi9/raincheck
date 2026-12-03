@@ -167,21 +167,26 @@ def code_sources(trace: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- cleanup
 
-def _filter(answer: dict, sources: list[Any]) -> tuple[dict, list[dict], int, int, bool]:
+def _filter(answer: dict, sources: list[Any], water_source: str | None = None
+            ) -> tuple[dict, list[dict], int, int, bool]:
     """(kept reasons and caveats, removed sentences, removed characters, all characters,
-    first sentence of the first reason removed)."""
+    first sentence of the first reason removed). A sentence goes when it holds a number no tool
+    result backs, or contradicts the farmer's water source (eval v4 case 12)."""
     kept: dict[str, list[str]] = {"reasons": [], "caveats": []}
     removed, cut, total, first_removed = [], 0, 0, False
     for field in ("reasons", "caveats"):
         for i, item in enumerate(answer[field]):
             bad = guardrails.ungrounded_spans(item, *sources)
+            wrong_water = guardrails.water_source_problems(item, water_source)
             keep = []
             for j, (a, b) in enumerate(sentence_spans(item)):
                 total += b - a
                 numbers = [n["text"] for n in bad if a <= n["start"] < b]
-                if numbers:
+                water = [w["phrase"] for w in wrong_water if a <= w["start"] < b]
+                if numbers or water:
                     cut += b - a
-                    removed.append({"field": field, "item": i, "sentence": item[a:b], "numbers": numbers})
+                    removed.append({"field": field, "item": i, "sentence": item[a:b], "numbers": numbers,
+                                    "water_source": water})
                     first_removed = first_removed or (field == "reasons" and i == 0 and j == 0)
                 else:
                     keep.append(item[a:b])
@@ -193,7 +198,8 @@ def _filter(answer: dict, sources: list[Any]) -> tuple[dict, list[dict], int, in
 def clean_answer(final: Any, calc: dict, sources: list[Any], trace: dict) -> tuple[dict, dict]:
     """(the answer to show, the log for `trace["answer_cleanup"]`) after the second failed check.
     `calc` must be the calculator result on the approval in force."""
-    answer, _ = guardrails.check_consistency(final, calc, sources)
+    water = guardrails.given_water_source(trace)
+    answer, _ = guardrails.check_consistency(final, calc, sources, water_source=water)
     system, verdict, recommended = code_choice(answer, calc)
     record = {"agent_answer": copy.deepcopy(final), "removed": [], "removed_sources": [], "removed_share": 0.0,
               "text_by_code": False, "why": None}
@@ -201,12 +207,12 @@ def clean_answer(final: Any, calc: dict, sources: list[Any], trace: dict) -> tup
     if answer is None:
         why = "the answer did not match the schema"
     else:
-        kept, record["removed"], cut, total, first_removed = _filter(answer, sources)
+        kept, record["removed"], cut, total, first_removed = _filter(answer, sources, water)
         record["removed_share"] = round(cut / total, 3) if total else 1.0
         if answer["verdict"] != verdict or answer["recommended_system"] != recommended:
             why = "the agent's verdict or system was not the code's, so its text argued for something else"
         elif first_removed:
-            why = "the first reason (the verdict sentence) had a number code could not match"
+            why = "the first reason (the verdict sentence) had a number code could not match or contradicted the water source"
         elif record["removed_share"] > 0.5:
             why = "more than half of the text had numbers code could not match"
         elif not kept["reasons"]:
@@ -217,7 +223,7 @@ def clean_answer(final: Any, calc: dict, sources: list[Any], trace: dict) -> tup
     record["removed_sources"] = dropped
     shown = {"verdict": verdict, "recommended_system": recommended, "reasons": kept["reasons"],
              "caveats": kept["caveats"][:6], "sources": good or code_sources(trace)}
-    if why is None and guardrails.check_consistency(shown, calc, sources)[1]:
+    if why is None and guardrails.check_consistency(shown, calc, sources, water_source=water)[1]:
         why = "the text left after removing sentences still failed the check"
     if why:
         shown.update(reasons=code_reasons(calc, system), caveats=code_caveats(trace))

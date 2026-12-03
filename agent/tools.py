@@ -936,7 +936,7 @@ def _submit(ctx: RunContext, **final: Any) -> ToolOutcome:
     the approval in force: that is refused without a fallback (the turn cap bounds it)."""
     calc = ctx.trace.get("calculator")
     sources = guardrails.grounding_sources(ctx.trace)
-    answer, problems = guardrails.check_consistency(final, calc, sources)
+    answer, problems = guardrails.check_consistency(final, calc, sources, water_source=ctx.water_source)
     approval = ctx.trace.get("approval") or {}
     current = bool(calc) and approval.get("approved") and ctx.calc_assumptions_id == approval.get("assumptions_id")
     if calc and not current:

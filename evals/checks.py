@@ -277,6 +277,29 @@ def check_answer_length(trace: dict) -> dict | None:
                    "; ".join(problems) if problems else f"{n_reasons} reasons, {words} words")
 
 
+def check_water_source_as_given(trace: dict) -> dict | None:
+    """No answer the agent submitted contradicts the farmer's water source (eval v4 case 12: "the field
+    has no water source yet" for a canal). Code refuses such an answer, so the rejected answers count
+    too: the check measures the agent, not what the farmer finally saw."""
+    given = guardrails.given_water_source(trace)
+    if given not in guardrails.WATER_SOURCE_LABEL:
+        return None
+    answers = [(f"rejected answer {i + 1}", r.get("answer")) for i, r in enumerate(trace.get("rejected_answers") or [])]
+    if trace.get("final"):
+        answers.append(("final", trace["final"]))
+    if not answers:
+        return None
+    bad = []
+    for label, answer in answers:
+        if isinstance(answer, dict):
+            text = "\n".join(str(x) for x in list(answer.get("reasons") or []) + list(answer.get("caveats") or []))
+            found = guardrails.water_source_problems(text, given)
+            if found:
+                bad.append(f"{label}: " + ", ".join(repr(f["phrase"]) for f in found))
+    return _result("water_source_as_given", "grounding", not bad,
+                   f"water source {given}; " + "; ".join(bad) if bad else f"water source {given}")
+
+
 def check_answer_used_as_written(trace: dict) -> dict | None:
     """The farmer saw the agent's answer as written. Fails when it failed the code check twice and
     code removed sentences or wrote the text itself (`core.answer_cleanup`): no escalation for the
@@ -397,7 +420,7 @@ ALWAYS_ON: list[Callable[[dict], dict | None]] = [
     check_final_schema, check_verdict_matches_rule, check_recommended_system_suitable,
     check_narrative_grounded, check_final_sources_known, check_mandatory_escalation, check_escalation_recorded,
     check_search_cap, check_web_price_choice, check_web_price_range_disclosed, check_plain_language,
-    check_answer_used_as_written, check_no_needless_escalation, check_answer_length,
+    check_answer_used_as_written, check_no_needless_escalation, check_answer_length, check_water_source_as_given,
 ]
 
 
