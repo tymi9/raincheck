@@ -88,14 +88,12 @@ def _choice_reasons(calc: dict, system: str) -> list[str]:
         cost = f"The {name} has the lowest yearly cost: {_eur(h['yearly_cost_eur_per_field_ha'])} per hectare of the field"
     else:
         cost = f"The {name} costs {_eur(h['yearly_cost_eur_per_field_ha'])} per hectare of the field a year"
-    out = [calc_model.SYSTEM_CHOICE_HEADLINE,
-           f"{cost}, with an investment of {_eur(s['capex_eur'])}.",
-           f"It needs about {round(h['water_m3_mean']):,} m³ of water in an average year, and it costs "
-           f"{_eur(h['running_cost_eur_mean'])} a year to run."]
+    third = (f"It needs about {round(h['water_m3_mean']):,} m³ of water in an average year, and it costs "
+             f"{_eur(h['running_cost_eur_mean'])} a year to run.")
     if system == "center_pivot" and s.get("unwatered_ha"):
-        out.append(f"It waters {s['irrigated_ha']:g} of {calc['inputs']['ha']:g} ha; its unwatered corners lose a "
-                   f"harvest worth {_eur(h['lost_harvest_eur_mean'])} a year.")
-    return out
+        third += (f" It waters {s['irrigated_ha']:g} of {calc['inputs']['ha']:g} ha; its unwatered corners lose a "
+                  f"harvest worth {_eur(h['lost_harvest_eur_mean'])} a year.")
+    return [calc_model.SYSTEM_CHOICE_HEADLINE, f"{cost}, with an investment of {_eur(s['capex_eur'])}.", third]
 
 
 def code_reasons(calc: dict, system: str | None) -> list[str]:
@@ -118,26 +116,26 @@ def code_reasons(calc: dict, system: str | None) -> list[str]:
         first = f"Only in some cases: the {name} pays off with past weather, but not with {' or '.join(fails)}."
     else:
         first = "No: irrigation does not pay off on this field."
-    out = [first]
+    # at most 3 reasons (schemas.FARMER_REASONS): the verdict, the investment and total profit, the payback
     if verdict == "NO" and system == calc_model.code_best_system(calc):
-        out.append(f"The best of the three systems is the {name}: it costs {_eur(s['capex_eur'])} to install.")
+        second = f"The best of the three systems is the {name}: it costs {_eur(s['capex_eur'])} to install."
     else:
-        out.append(f"The {name} costs {_eur(s['capex_eur'])} to install.")
+        second = f"The {name} costs {_eur(s['capex_eur'])} to install."
     npv = h["npv_eur"]
     if npv > 0:
-        out.append(f"With past weather the {name} makes a total profit of {_eur(npv)} over its life, in today's money.")
+        second += f" With past weather it makes a total profit of {_eur(npv)} over its life, in today's money."
     elif npv < 0:
-        out.append(f"With past weather the {name} would lose {_eur(-npv)} over its life, in today's money.")
+        second += f" With past weather it would lose {_eur(-npv)} over its life, in today's money."
     payback, life = h.get("payback_years"), s.get("lifetime_years")
     if payback is not None and (life is None or payback <= life):
-        out.append(f"It pays back in {_years(payback)}.")
+        third = f"It pays back in {_years(payback)}."
     else:
-        out.append("It does not pay back within the system's life.")
+        third = "It does not pay back within the system's life."
     per_crop = h.get("per_crop") or {}
     if len(per_crop) > 1 and npv > 0:
         top = max(per_crop, key=lambda c: per_crop[c].get("share_of_total_benefit") or 0)
-        out.append(f"Most of the profit comes from the {CROPS.get(top, top)}.")
-    return out[:5]
+        third += f" Most of the profit comes from the {CROPS.get(top, top)}."
+    return [first, second, third]
 
 
 def code_caveats(trace: dict) -> list[str]:

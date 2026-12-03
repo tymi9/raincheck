@@ -224,7 +224,7 @@ def test_6_prompt_asks_for_plain_short_answers():
     p = prompts.SYSTEM_PROMPT
     assert "When you first use NPV" not in p
     assert "total profit" in p and "never write NPV" in p
-    assert "at most four short sentences" in p
+    assert "reasons: at most 3" in p and "about 120 words" in p  # eval v4 clarity fix (test_answer_length)
     assert "plain language" in judge.SYSTEM_PROMPT.lower() and "NPV" in judge.SYSTEM_PROMPT
 
 

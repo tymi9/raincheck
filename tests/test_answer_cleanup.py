@@ -64,8 +64,7 @@ def test_two_failures_keep_the_verdict_and_drop_only_the_bad_sentence():
     calc, final = t["calculator"], t["final"]
     system = final["recommended_system"]
     assert final["verdict"] == calc["systems"][system]["rule_verdict"]
-    assert BAD not in final["reasons"] and len(final["reasons"]) == 4
-    assert final["reasons"] == t["rejected_answers"][1]["answer"]["reasons"][:4]
+    assert BAD not in final["reasons"] and final["reasons"] == t["rejected_answers"][1]["answer"]["reasons"][:-1]
     cleanup = t["answer_cleanup"]
     assert cleanup["text_by_code"] is False
     assert [r["sentence"] for r in cleanup["removed"]] == [BAD]
@@ -109,7 +108,8 @@ def test_wrong_verdict_twice_shows_the_code_verdict_with_code_text():
 
 def test_removing_the_verdict_sentence_means_code_text():
     def bad_first(answer):
-        answer["reasons"][0] = answer["reasons"][0].rstrip(".") + ", worth EUR 3,717 a year in fertiliser."
+        # into the first sentence (the verdict sentence) of the first reason
+        answer["reasons"][0] = answer["reasons"][0].replace(".", ", worth EUR 3,717 a year in fertiliser.", 1)
         return answer
 
     t = run_poznan(BadNumbersClient(bad_first)).trace

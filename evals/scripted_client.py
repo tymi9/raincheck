@@ -261,26 +261,19 @@ class ScriptedClient:
 
     def _choice_reasons(self, calc: dict) -> list[str]:
         """SYSTEM_CHOICE (the crop is practically always irrigated): systems by cost, no profit."""
-        ranked = sorted((k for k, s in calc["systems"].items() if s["suitable_for_field"]),
-                        key=lambda k: calc["systems"][k]["historical"]["yearly_cost_eur_per_field_ha"])
         best = calc["best_system_by_field_cost"]
         s, hist = calc["systems"][best], calc["systems"][best]["historical"]
-        reasons = [SYSTEM_CHOICE_HEADLINE,
-                   f"The {self._label(best)} has the lowest yearly cost per hectare of the field: EUR "
-                   f"{hist['yearly_cost_eur_per_field_ha']:,}, with an up-front investment of EUR {s['capex_eur']:,}.",
-                   f"It needs about {hist['water_m3_mean']:,} m³ of water in an average year and "
-                   f"{hist['water_m3_dry_year']:,} m³ in a dry year, and costs EUR {hist['running_cost_eur_mean']:,} "
-                   "a year to run."]
-        for other in ranked[1:2]:
-            reasons.append(f"Next is the {self._label(other)} at EUR "
-                           f"{calc['systems'][other]['historical']['yearly_cost_eur_per_field_ha']:,} per hectare of "
-                           "the field a year.")
+        second = (f"The {self._label(best)} has the lowest yearly cost per hectare of the field: EUR "
+                  f"{hist['yearly_cost_eur_per_field_ha']:,}, with an up-front investment of EUR {s['capex_eur']:,}. "
+                  f"It needs about {hist['water_m3_mean']:,} m³ of water a year and costs EUR "
+                  f"{hist['running_cost_eur_mean']:,} a year to run.")
+        third = ""  # about 120 words with the caveats (agent.schemas.FARMER_WORDS): the runner-up is in the table
         pivot = calc["systems"].get("center_pivot")
         if pivot and pivot["suitable_for_field"] and pivot["unwatered_ha"]:
-            reasons.append(f"The center pivot waters {pivot['irrigated_ha']:g} of {calc['field_ha']:g} ha; its "
-                           f"unwatered corners lose a harvest worth EUR {pivot['historical']['lost_harvest_eur_mean']:,} "
-                           "a year.")
-        return reasons[:5]
+            third += (f" The center pivot waters {pivot['irrigated_ha']:g} of {calc['field_ha']:g} ha; its "
+                      f"unwatered corners lose a harvest worth EUR {pivot['historical']['lost_harvest_eur_mean']:,} "
+                      "a year.")
+        return [SYSTEM_CHOICE_HEADLINE, second] + ([third.strip()] if third.strip() else [])  # at most 3
 
     def _final(self, calc: dict, approval: dict, official: dict, seen_text: str) -> dict:
         if calc.get("system_choice"):
@@ -299,12 +292,12 @@ class ScriptedClient:
                  "MARGINAL": f"Only in some cases: the {label} pays off with past weather, but not with "
                              f"{' or '.join(fails)}.",
                  "NO": "No: irrigation does not pay off on this field."}[verdict]
-        reasons = [first, f"The {label} costs EUR {s['capex_eur']:,} to install.",
-                   f"Its total profit with past weather is EUR {hist['npv_eur']:,}."]
         if verdict == "YES":
-            reasons.append("It still pays off with the future climate and with lower prices.")
+            first += " It still pays off with the future climate and with lower prices."
         elif verdict == "NO" and not pays:
-            reasons.append("It loses money with past weather, the future climate and lower prices.")
+            first += " It loses money with past weather, the future climate and lower prices."
+        reasons = [first, f"The {label} costs EUR {s['capex_eur']:,} to install. Its total profit with past weather "
+                          f"is EUR {hist['npv_eur']:,}."]  # at most 3 reasons (agent.schemas.FARMER_REASONS)
         if hist.get("payback_years"):
             reasons.append(f"Payback takes about {hist['payback_years']} years.")
         return self._finish(calc, approval, official, seen_text, verdict, best if verdict != "NO" else None, reasons)
@@ -312,6 +305,9 @@ class ScriptedClient:
     def _finish(self, calc: dict, approval: dict, official: dict, seen_text: str, verdict: str,
                 recommended: str | None, reasons: list[str]) -> dict:
         caveats = list(calc.get("warnings") or [])
+        if verdict == SYSTEM_CHOICE:  # the first reason says it already: a short caveat, about 120 words in all
+            caveats = ["The profit against growing the crop without water is only an upper estimate, for your "
+                       "advisor."] + [w for w in caveats if "practically always irrigated" not in w]
         if not official.get("ok"):
             caveats.append("Eurostat prices were unavailable, so a default price was used.")
         caveats.append("System costs and soil water are standard values; an advisor should check them.")
@@ -324,4 +320,4 @@ class ScriptedClient:
             if url in seen_text:
                 sources.append({"title": title, "url": url})
         return {"verdict": verdict, "recommended_system": recommended,
-                "reasons": reasons[:5], "caveats": caveats[:6], "sources": sources}
+                "reasons": reasons[:3], "caveats": caveats[:6], "sources": sources}

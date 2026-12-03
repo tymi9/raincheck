@@ -135,8 +135,9 @@ TOOLS: list[dict] = [
             "verdict": {"type": "string", "enum": ["YES", "NO", "MARGINAL", "SYSTEM_CHOICE"]},
             "recommended_system": {"anyOf": [{"type": "string", "enum": ["drip", "hose_reel", "center_pivot"]},
                                              {"type": "null"}]},
-            "reasons": {"type": "array", "items": {"type": "string"}, "description": "1-5 short sentences, verdict first"},
-            "caveats": {"type": "array", "items": {"type": "string"}, "description": "At most 6"},
+            "reasons": {"type": "array", "items": {"type": "string"}, "description": "At most 3, verdict first"},
+            "caveats": {"type": "array", "items": {"type": "string"},
+                        "description": "Most important first; the farmer reads the first 3 (at most 6)"},
             "sources": {"type": "array", "items": {"type": "object", "properties": {
                 "title": {"type": "string"}, "url": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
                 "required": ["title", "url"], "additionalProperties": False}},

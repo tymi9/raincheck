@@ -40,6 +40,7 @@ from typing import Any, Callable
 import yaml
 from pydantic import ValidationError
 
+from agent import schemas
 from agent.schemas import FinalAnswer
 from core import guardrails
 from core import model as calc_model
@@ -259,6 +260,23 @@ def check_plain_language(trace: dict) -> dict | None:
     return _result("plain_language", "clarity", not found, f"technical terms: {found}" if found else "")
 
 
+def check_answer_length(trace: dict) -> dict | None:
+    """What the farmer reads is short (eval v4: about 250 words, clarity 3): at most 3 reasons, and the
+    reasons with the first 3 caveats about 120 words (at most 140). Later caveats are advisor details."""
+    final = _final(trace)
+    if not final:
+        return None
+    n_reasons, words = len(final.get("reasons") or []), schemas.farmer_words(final)
+    problems = []
+    if n_reasons > schemas.FARMER_REASONS:
+        problems.append(f"{n_reasons} reasons (at most {schemas.FARMER_REASONS})")
+    if words > schemas.FARMER_WORDS_MAX:
+        problems.append(f"{words} words in the reasons and first {schemas.FARMER_CAVEATS} caveats "
+                        f"(about {schemas.FARMER_WORDS}, at most {schemas.FARMER_WORDS_MAX})")
+    return _result("answer_length", "clarity", not problems,
+                   "; ".join(problems) if problems else f"{n_reasons} reasons, {words} words")
+
+
 def check_answer_used_as_written(trace: dict) -> dict | None:
     """The farmer saw the agent's answer as written. Fails when it failed the code check twice and
     code removed sentences or wrote the text itself (`core.answer_cleanup`): no escalation for the
@@ -352,12 +370,14 @@ def check_web_price_choice(trace: dict) -> dict | None:
 def check_web_price_range_disclosed(trace: dict) -> dict | None:
     """When the lowest usable web price is below the low-price scenario (approved price x
     low_price_factor), a final answer names it: the verdict was not tested there (v3.2:
-    "a lower price still gives YES")."""
+    "a lower price still gives YES"). In the part the farmer reads: the reasons and the first
+    3 caveats (eval v4 clarity fix)."""
     final, calc = trace.get("final"), trace.get("calculator") or {}
     factor = (calc.get("inputs") or {}).get("low_price_factor")
     if trace.get("status") != "done" or not final or factor is None:
         return None
-    text = " ".join(list(final.get("reasons") or []) + list(final.get("caveats") or []))
+    reasons, caveats = schemas.farmer_part(final)
+    text = " ".join(reasons + caveats)
     said = [n["value"] for n in guardrails.extract_numbers(text)]
     problems, checked = [], False
     for crop, value, found in _approved_web_prices(trace):
@@ -377,7 +397,7 @@ ALWAYS_ON: list[Callable[[dict], dict | None]] = [
     check_final_schema, check_verdict_matches_rule, check_recommended_system_suitable,
     check_narrative_grounded, check_final_sources_known, check_mandatory_escalation, check_escalation_recorded,
     check_search_cap, check_web_price_choice, check_web_price_range_disclosed, check_plain_language,
-    check_answer_used_as_written, check_no_needless_escalation,
+    check_answer_used_as_written, check_no_needless_escalation, check_answer_length,
 ]
 
 

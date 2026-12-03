@@ -20,7 +20,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-from agent import loop
+from agent import loop, schemas
 from core import budget, guardrails
 from ui import access, charts, demo_runs, runtime, view
 
@@ -387,6 +387,7 @@ def advisor_details(trace: dict) -> None:
     """Technical terms, model facts and the source of every assumption, folded away."""
     calc = trace.get("calculator")
     with st.expander("Details for advisors: model, technical terms and sources"):
+        advisor_more_text(trace.get("final"))
         if calc:
             st.markdown("**The three systems in technical terms** (historical climate unless named)")
             systems_table(view.advisor_table(calc))
@@ -414,7 +415,8 @@ def verdict_box(verdict: str, h: dict | None, recommended: bool) -> None:
 
 def why_section(trace: dict) -> None:
     st.markdown("#### Why")
-    for r in trace["final"]["reasons"]:
+    reasons, _ = schemas.farmer_part(trace["final"])  # at most 3; any more are in the advisor details
+    for r in reasons:
         agent_text(r)
     st.caption(view.why_caption(trace))
 
@@ -443,10 +445,22 @@ def system_choice_screen(trace: dict, series: dict | None) -> None:
 
 
 def keep_in_mind(final: dict) -> None:
-    if final.get("caveats"):
+    _, caveats = schemas.farmer_part(final)  # the first 3, most important first; all in the advisor details
+    if caveats:
         st.markdown("#### Keep in mind")
-        for c in final["caveats"]:
+        for c in caveats:
             agent_text(c)
+
+
+def advisor_more_text(final: dict | None) -> None:
+    """What the farmer does not read on the page: reasons after the third, and every caveat."""
+    more_reasons, more_caveats = schemas.advisor_only(final or {})
+    if more_reasons:
+        st.markdown("**More reasons from the assistant**")
+        st.markdown("\n".join("- " + view.agent_markdown(r) for r in more_reasons))
+    if more_caveats:
+        st.markdown(f"**Everything to keep in mind** (the first {schemas.FARMER_CAVEATS} are shown above)")
+        st.markdown("\n".join("- " + view.agent_markdown(c) for c in final["caveats"]))
 
 
 def result_screen(trace: dict, series: dict | None) -> None:

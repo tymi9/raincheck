@@ -378,6 +378,8 @@ def test_5_saved_v2_runs_pass_every_current_always_on_check(name, trace):
         failed = [r for r in failed if r["check"] != "final_sources_known"]
     # v2's prompt asked to explain the NPV; plain language (no NPV) is a 2026-12-03 rule (test_ui_plain)
     failed = [r for r in failed if r["check"] != "plain_language"]
+    # at most 3 reasons and about 120 words is an eval v4 rule (tests/test_answer_length.py)
+    failed = [r for r in failed if r["check"] != "answer_length"]
     assert failed == [], failed
 
 

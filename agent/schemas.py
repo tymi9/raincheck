@@ -39,6 +39,30 @@ class Assumption(BaseModel):
     url: str | None = None
 
 
+# What the farmer reads of a final answer (eval v4: about 250 words, clarity 3 on 12 of 13 answers):
+# at most 3 reasons and the first 3 caveats, about 120 words. Caveats are most important first; the
+# full list (and any reason after the third) is shown only in the advisor details.
+FARMER_REASONS = 3
+FARMER_CAVEATS = 3
+FARMER_WORDS = 120
+FARMER_WORDS_MAX = 140  # "about 120": the eval check `answer_length` allows up to this
+
+
+def farmer_part(final: dict) -> tuple[list[str], list[str]]:
+    """(reasons, caveats) the farmer reads on the result page."""
+    return list(final.get("reasons") or [])[:FARMER_REASONS], list(final.get("caveats") or [])[:FARMER_CAVEATS]
+
+
+def advisor_only(final: dict) -> tuple[list[str], list[str]]:
+    """(reasons, caveats) shown only in the advisor details."""
+    return list(final.get("reasons") or [])[FARMER_REASONS:], list(final.get("caveats") or [])[FARMER_CAVEATS:]
+
+
+def farmer_words(final: dict) -> int:
+    reasons, caveats = farmer_part(final)
+    return sum(len(str(x).split()) for x in reasons + caveats)
+
+
 class FinalAnswer(BaseModel):
     """Input of the `submit_final_answer` tool (plan item 9). Numbers in `reasons` and
     `caveats` must match the calculator output (plan item 7)."""
