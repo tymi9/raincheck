@@ -112,6 +112,9 @@ economics:
   soil_capacity_mm: {value: 90, status: verify, confidence: low,
                      source: "FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
                      note: "Assumed 1 m effective soil depth for this screening model; actual capacity depends on soil and crop rooting depth. Separate from initial soil water S0; farmer/advisor should check both."}
+  practical_rainfed_share: {value: 0.40, status: verify, confidence: medium,
+                     source: "Derived from MAPA, Anuario de Estadística 2022 (2021 data), provincial secano vs regadío tables 7.3.2.3 potato, 7.1.8.3 grain maize, 7.4.5.2 sugar beet, https://www.mapa.gob.es/estadistica/pags/anuario/2022/FORMATO%20PDF/AE22-C07/7.3.2.3.pdf (same path for 7.1.8.3 and 7.4.5.2). Spain-wide, rainfed (secano) yields are 0.42 (potato, 16.0 vs 38.4 t/ha), 0.47 (maize, 6.1 vs 13.2) and 0.43 (sugar beet, 39.7 vs 92.6) of irrigated (regadío) yields; 0.40 sits just below all three. In provinces under 0.40, secano is 10% of the potato area and 3% of the maize area; 23 potato, 21 maize and 16 sugar beet provinces have no secano at all",
+                     note: "When the modelled rainfed yield of every crop on the field is below this share of the irrigated yield, the crop is practically always irrigated there: the systems are compared by cost and the profit against growing the crop without water is only an upper estimate. MAPA covers Spain only."}
 
 guardrails:
   price_band:        [0.3, 3.0]   # SPEC section 8 layer 2: outside 0.3x-3x of the default is "unusual"

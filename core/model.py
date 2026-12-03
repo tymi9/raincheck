@@ -57,6 +57,9 @@ class Economics:
     low_price_factor: float = 0.8
     s0: float = 50.0          # soil water available at sowing, mm
     soil_capacity_mm: float = 90.0  # FAO-56 Example 36 loamy sand at an assumed 1 m depth
+    # Rainfed yield below this share of the irrigated yield: the crop is practically always
+    # irrigated there (MAPA secano vs regadío; data/defaults.yaml economics.practical_rainfed_share)
+    practical_rainfed_share: float = 0.40
 
 
 @dataclass(frozen=True)
@@ -190,12 +193,48 @@ def web_price_check(price_eur_t: float, web_prices_eur_t: list[float], low_price
             "low_price_scenario_eur_t": tested, "lowest_tested": low >= tested}
 
 
+SYSTEM_CHOICE = "SYSTEM_CHOICE"
+SYSTEM_CHOICE_HEADLINE = ("In this climate this crop is practically always irrigated: the question is which system, "
+                          "not whether.")
+# Fields that measure the gain over growing the crop without water: only an upper estimate when
+# the crop is practically always irrigated (system_choice), so they stay out of the farmer's text.
+UPPER_ESTIMATE_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benefit_eur", "wet_year_p10_eur",
+                         "dry_year_p90_eur", "share_years_pays", "share_of_total_benefit", "npv_positive",
+                         "rule_verdict")
+
+
 def verdict_rule(npv_historical: float, npv_future: float, npv_low_price: float) -> str:
     """SPEC section 7: YES if NPV > 0 in all three scenarios; MARGINAL if NPV > 0 in
     historical but not in all three; NO otherwise (including future-only gains)."""
     if npv_historical <= 0:
         return "NO"
     return "YES" if npv_future > 0 and npv_low_price > 0 else "MARGINAL"
+
+
+def expected_verdict(result: dict, system: str) -> str:
+    """The verdict an answer recommending `system` must give: SYSTEM_CHOICE where the crop is
+    practically always irrigated and the profit passes YES as an upper estimate, otherwise
+    the system's rule_verdict."""
+    if result.get("system_choice"):
+        return SYSTEM_CHOICE
+    return result["systems"][system]["rule_verdict"]
+
+
+def code_best_system(result: dict) -> str | None:
+    """The system code ranks first: cheapest per hectare of the whole field in system-choice
+    mode, best annualised NPV otherwise."""
+    if result.get("system_choice"):
+        return result.get("best_system_by_field_cost")
+    return result.get("best_system_by_annualised_npv")
+
+
+def without_upper_estimate(obj):
+    """A copy of a calculator result without the profit fields (UPPER_ESTIMATE_FIELDS)."""
+    if isinstance(obj, dict):
+        return {k: without_upper_estimate(v) for k, v in obj.items() if k not in UPPER_ESTIMATE_FIELDS}
+    if isinstance(obj, list):
+        return [without_upper_estimate(v) for v in obj]
+    return obj
 
 
 def percentile(values: Sequence[float], q: float) -> float:
@@ -283,17 +322,25 @@ def simulate(inp: CalcInputs) -> dict:
             "dry": {"year": rows[dry_i][0], "climatic_deficit_mm": _round(scores[dry_i], 2)},
         }
 
+    # Rainfed share per crop (historical seasons): mean modelled rainfed yield / irrigated yield.
+    shares: dict[str, list[float]] = {}
+    for _, c, b in seasons["historical"]:
+        shares.setdefault(c, []).append(1.0 - b.loss)
+    rainfed_share = {c: sum(v) / len(v) for c, v in shares.items()}
+    practically_irrigated = all(v < eco.practical_rainfed_share for v in rainfed_share.values())
+
     systems_out: dict[str, dict] = {}
     series: dict[str, dict[str, list[dict]]] = {s: {} for s in SCENARIOS}
     for sysp in inp.systems:
         # A pivot irrigates a circle, so the corners of the field stay rainfed: capex per ha,
         # water, yield gain and per-ha running costs apply to the irrigated area only.
         irrigated_ha = inp.ha * sysp.coverage
+        unwatered_ha = inp.ha - irrigated_ha
         capex = eco.fixed_capex + sysp.capex_per_ha * irrigated_ha
         capital_charge = capex * crf(eco.discount_rate, sysp.lifetime)
         scen_out = {}
         for scen in SCENARIOS:
-            benefits, waters, gains, rainfed = [], [], [], []
+            benefits, waters, gains, rainfed, running_costs, lost_harvests = [], [], [], [], [], []
             per_crop: dict[str, list[float]] = {}
             per_crop_gain: dict[str, list[float]] = {}
             yearly = []
@@ -302,13 +349,16 @@ def simulate(inp: CalcInputs) -> dict:
                 y_rainfed = ym[c] * (1.0 - b.loss)
                 gain = ym[c] - y_rainfed
                 water_m3 = b.i_net / sysp.efficiency * 10.0 * irrigated_ha
-                benefit = (
-                    gain * irrigated_ha * (crop.price * price_factor[scen] - crop.extra_cost_per_t)
-                    - water_m3 * (eco.water_price + sysp.kwh_per_m3 * eco.electricity_price + sysp.labour_eur_m3)
-                    - eco.om_rate * capex
-                    - sysp.annual_cost_per_ha * irrigated_ha
-                )
+                running = (water_m3 * (eco.water_price + sysp.kwh_per_m3 * eco.electricity_price + sysp.labour_eur_m3)
+                           + eco.om_rate * capex
+                           + sysp.annual_cost_per_ha * irrigated_ha)
+                benefit = gain * irrigated_ha * (crop.price * price_factor[scen] - crop.extra_cost_per_t) - running
+                # harvest the unwatered area (pivot corners) loses against full irrigation: it gives the
+                # rainfed yield instead of the irrigated one, valued at the approved price
+                lost = gain * unwatered_ha * crop.price * price_factor[scen]
                 benefits.append(benefit)
+                running_costs.append(running)
+                lost_harvests.append(lost)
                 waters.append(water_m3)
                 gains.append(gain)
                 rainfed.append(y_rainfed)
@@ -318,6 +368,8 @@ def simulate(inp: CalcInputs) -> dict:
             series[scen][sysp.key] = yearly
 
             mean_benefit = sum(benefits) / len(benefits)
+            mean_running = sum(running_costs) / len(running_costs)
+            mean_lost = sum(lost_harvests) / len(lost_harvests)
             total = sum(benefits)
             npv_value = npv(capex, mean_benefit, eco.discount_rate, sysp.lifetime)
             mean_rainfed = sum(rainfed) / len(rainfed)
@@ -339,6 +391,11 @@ def simulate(inp: CalcInputs) -> dict:
                 "annualised_npv_eur": _round(npv_value * crf(eco.discount_rate, sysp.lifetime)),
                 "water_m3_mean": _round(sum(waters) / len(waters)),
                 "water_m3_dry_year": _round(waters[dry_i]),
+                "running_cost_eur_mean": _round(mean_running),
+                "lost_harvest_eur_mean": _round(mean_lost),
+                # what the system costs a year per hectare of the whole field: capital charge,
+                # running cost and the harvest lost on any unwatered area
+                "yearly_cost_eur_per_field_ha": _round((capital_charge + mean_running + mean_lost) / inp.ha),
                 "rainfed_yield_t_ha_mean": _round(mean_rainfed, 2),
                 "irrigated_yield_t_ha_mean": _round(mean_rainfed + mean_gain, 2),
                 "yield_gain_t_ha_mean": _round(mean_gain, 2),
@@ -366,6 +423,7 @@ def simulate(inp: CalcInputs) -> dict:
             "annual_cost_eur_ha": sysp.annual_cost_per_ha,
             "coverage": sysp.coverage,
             "irrigated_ha": _round(irrigated_ha, 2),
+            "unwatered_ha": _round(unwatered_ha, 2),
             "suitable_for_field": suitable,
             "suitability_note": None if suitable else f"needs at least {sysp.min_field_ha:g} ha",
             "scenarios": scen_out,
@@ -378,12 +436,29 @@ def simulate(inp: CalcInputs) -> dict:
         key=lambda k: systems_out[k]["scenarios"]["historical"]["annualised_npv_eur"],
         reverse=True,
     )
+    by_cost = sorted((k for k, v in systems_out.items() if v["suitable_for_field"]),
+                     key=lambda k: systems_out[k]["scenarios"]["historical"]["yearly_cost_eur_per_field_ha"])
+    cheapest = by_cost[0] if by_cost else None
+    system_choice = bool(practically_irrigated and cheapest and systems_out[cheapest]["rule_verdict"] == "YES")
+    if practically_irrigated:
+        names = ", ".join(c.replace("_", " ") for c in rainfed_share)
+        pct = f"{eco.practical_rainfed_share:.0%}"
+        if system_choice:
+            warnings.append(f"{names}: in this climate the crop is practically always irrigated (modelled yield "
+                            f"without water below {pct} of the irrigated yield), so the systems are compared by "
+                            "cost; the profit against growing it without water is only an upper estimate, for "
+                            "the advisor.")
+        else:
+            warnings.append(f"{names}: in this climate the crop is practically always irrigated (modelled yield "
+                            f"without water below {pct} of the irrigated yield); the profit is an upper estimate "
+                            "against growing it without water, so the real result is at best this.")
     return {
         "inputs": {
             "ha": inp.ha,
             "rotation": list(inp.rotation),
             "s0_mm": eco.s0,
             "soil_capacity_mm": eco.soil_capacity_mm,
+            "practical_rainfed_share": eco.practical_rainfed_share,
             "discount_rate": eco.discount_rate,
             "om_rate": eco.om_rate,
             "low_price_factor": eco.low_price_factor,
@@ -401,8 +476,12 @@ def simulate(inp: CalcInputs) -> dict:
         "yield_calibration": calibration,
         "weather_years": weather_years,
         "warnings": warnings,
+        "rainfed_share": {c: _round(v, 3) for c, v in rainfed_share.items()},
+        "irrigation_practically_required": practically_irrigated,
+        "system_choice": system_choice,
         "systems": systems_out,
         "best_system_by_annualised_npv": ranked[0] if ranked else None,
+        "best_system_by_field_cost": cheapest,
         "series": series,
     }
 

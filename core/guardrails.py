@@ -75,6 +75,7 @@ import re
 from typing import Any, Iterable
 
 from core import crops as crop_data
+from core import model as calc_model
 from core.weather import country_for_point
 
 _NUMBER = re.compile(
@@ -192,13 +193,17 @@ def extract_numbers(text: str) -> list[dict]:
         # payback values are years: never a percentage or a euro amount (v3.1)
         payback = _last_in_clause(_PAYBACK, before, clause=True) is not None and unit != "%" and not money
         years = _YEARS_AFTER.match(text, m.end()) is not None
-        if m.group("sign1") or m.group("sign2") or (not (payback or years) and _last_in_clause(_NEGATIVE, before)):
+        sign_word = False
+        if m.group("sign1") or m.group("sign2"):
             value = -value
+        elif not (payback or years) and _last_in_clause(_NEGATIVE, before):
+            value, sign_word = -value, True
         strict = bool(money or mult or unit in _STRICT_UNITS or payback)
         fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before))
         bound = "upper" if _UPPER_BOUND.search(before) else "lower" if _LOWER_BOUND.search(before) else None
         out.append({"text": m.group(0).strip(), "value": value, "strict": strict, "unit": unit,
-                    "payback": payback, "fields": fields, "bound": bound, "start": m.start(), "end": m.end()})
+                    "payback": payback, "fields": fields, "bound": bound, "sign_word": sign_word,
+                    "start": m.start(), "end": m.end()})
     return out
 
 
@@ -336,6 +341,10 @@ def ungrounded_numbers(text: str, *sources: Any) -> list[str]:
                       if _candidate(n, key, systems, scenarios, pct, named_systems, named_scenarios)}
         if _matches(x, candidates):
             continue
+        if n["sign_word"] and _matches(-x, {v for key, systems, scenarios, v, pct in pairs if "lost" in key
+                                            and _candidate(n, key, systems, scenarios, pct, named_systems,
+                                                           named_scenarios)}):
+            continue  # "its corners lose a harvest worth EUR 51,713": a lost-harvest amount is positive
         if n["bound"] and (n["payback"] or n["fields"]) and _within_bound(x, candidates, n["bound"]):
             continue  # a bound tied to a field, inside it (Galicia sub-year payback)
         bad.append(n["text"])
@@ -347,15 +356,20 @@ def grounding_sources(trace: dict) -> list[Any]:
     calculator, approval rows, successful tool results and the code-computed escalation
     triggers. Never the agent's own text or its tool inputs. The approval rows also carry
     their source text and URL (strings are never matched as numbers): `urls_in()` reads
-    the URLs a final answer may cite from the same list."""
+    the URLs a final answer may cite from the same list.
+
+    Where the crop is practically always irrigated (calculator `system_choice`), the profit
+    against growing it without water is only an upper estimate: its fields are left out,
+    so no farmer-facing text can quote an NPV, payback or net benefit (2026-12-03)."""
     approval = trace.get("approval") or {}
     escalation = trace.get("escalation") or {}
+    calc = trace.get("calculator") or {}
     trigger_numbers = [n["value"] for r in escalation.get("reasons") or [] for n in extract_numbers(r)]
     rows = (approval.get("proposed") or []) + (approval.get("final") or [])
     return [
         trace.get("input") or {},
         trace.get("code_facts") or {},
-        trace.get("calculator") or {},
+        calc_model.without_upper_estimate(calc) if calc.get("system_choice") else calc,
         [{a.get("id", ""): a.get("value"), "url": a.get("url"), "source": a.get("source")}
          for a in rows],  # keyed by id: field-aware grounding (#8)
         [c.get("result_summary") for c in trace.get("tool_calls") or [] if c.get("ok")],
@@ -415,7 +429,7 @@ def source_problems(answer_sources: list[dict], sources: list[Any]) -> list[str]
 # Farmer-facing text outside the final answer (review 2 #1): the agent's questions and
 # its escalation note. A verdict word in capitals, or a number no tool result backs, is
 # never shown; a message must also ask the farmer something (narration is not a question).
-_VERDICT_TOKEN = re.compile(r"(?<![\w-])(?:YES|NO|MARGINAL)(?![\w-])")
+_VERDICT_TOKEN = re.compile(r"(?<![\w-])(?:YES|NO|MARGINAL|SYSTEM_CHOICE)(?![\w-])")
 _ASKS = re.compile(r"\?|\b(?:please|tell me|let me know|confirm|which|could you|can you|would you|do you|describe)\b",
                    re.IGNORECASE)
 
@@ -671,15 +685,22 @@ def check_consistency(final: Any, calculator: dict | None, sources: list[Any]) -
     problems = []
     systems = calculator["systems"]
     rec = answer["recommended_system"]
+    choice = bool(calculator.get("system_choice"))
     if rec is not None:
         info = systems.get(rec)
         if not info:
             problems.append(f"recommended_system {rec} was not calculated")
         elif not info.get("suitable_for_field", True):
             problems.append(f"recommended_system {rec} is not suitable for this field ({info.get('suitability_note')})")
-        elif answer["verdict"] != info.get("rule_verdict"):
+        elif choice and answer["verdict"] != calc_model.SYSTEM_CHOICE:
+            problems.append(f"verdict {answer['verdict']}: in this climate the crop is practically always irrigated "
+                            "(system_choice in the calculator result), so the verdict is SYSTEM_CHOICE")
+        elif not choice and answer["verdict"] != info.get("rule_verdict"):
             problems.append(f"verdict {answer['verdict']} does not match the rule_verdict of {rec} "
                             f"({info.get('rule_verdict')})")
+    elif choice:
+        problems.append("name the recommended_system: in this climate the crop is practically always irrigated, so "
+                        "the answer is which system (best_system_by_field_cost is the cheapest)")
     else:  # no system named: the verdict is the best system's rule (review 2 #6: NO is not exempt)
         best = calculator.get("best_system_by_annualised_npv")
         rule = (systems.get(best) or {}).get("rule_verdict") if best else "NO"
@@ -692,7 +713,9 @@ def check_consistency(final: Any, calculator: dict | None, sources: list[Any]) -
     bad = ungrounded_numbers(text, *sources)
     if bad:
         problems.append(f"{len(bad)} number(s) in reasons or caveats do not match any tool result; "
-                        "copy numbers exactly from the calculator or tool results, or leave them out")
+                        "copy numbers exactly from the calculator or tool results, or leave them out"
+                        + ("; in this field the profit (NPV, payback, net benefit) is only an upper estimate "
+                           "and stays out of the answer" if choice else ""))
     problems += source_problems(answer["sources"], sources)
     return answer, problems
 
@@ -778,8 +801,29 @@ def handoff_summary(trace: dict, *, country: str | None = None) -> str:
         for r in rows:
             lines.append(f"| {r['label']} | {r['value']:g} | {r['unit']} | {r['status']} | {r['source'][:120]} |")
     calc = trace.get("calculator")
+    if calc and calc.get("irrigation_practically_required"):
+        threshold = (calc.get("inputs") or {}).get("practical_rainfed_share", 0.4)
+        shares = ", ".join(f"{c.replace('_', ' ')} {v:.0%}" for c, v in (calc.get("rainfed_share") or {}).items())
+        ha = (calc.get("inputs") or {}).get("ha")
+        lines += ["", "## The crop is practically always irrigated here",
+                  f"Modelled yield without water as a share of the irrigated yield: {shares}, below the "
+                  f"{threshold:.0%} at which almost nobody grows it without water (MAPA secano vs regadío "
+                  "statistics). The systems are compared by cost; the profit further down is an upper estimate "
+                  "against growing the crop without water.", "",
+                  "| System | Capex EUR | Waters (ha) | Water m3/yr (dry year) | Running cost EUR/yr | "
+                  "Harvest lost on unwatered area EUR/yr | Yearly cost per ha of field EUR |",
+                  "|---|---|---|---|---|---|---|"]
+        for key, s in sorted(calc["systems"].items(),
+                             key=lambda kv: kv[1]["scenarios"]["historical"]["yearly_cost_eur_per_field_ha"]):
+            h = s["scenarios"]["historical"]
+            lines.append(f"| {key} | {s['capex_eur']:,} | {s['irrigated_ha']:g} of {ha:g} | {h['water_m3_mean']:,} "
+                         f"({h['water_m3_dry_year']:,}) | {h['running_cost_eur_mean']:,} | "
+                         f"{h['lost_harvest_eur_mean']:,} | {h['yearly_cost_eur_per_field_ha']:,} |")
     if calc:
-        lines += ["", "## Calculator (3 scenarios: historical climate, future climate, prices 20% lower)",
+        title = ("## Profit, upper estimate against growing the crop without water (3 scenarios: historical "
+                 "climate, future climate, prices 20% lower)" if calc.get("irrigation_practically_required")
+                 else "## Calculator (3 scenarios: historical climate, future climate, prices 20% lower)")
+        lines += ["", title,
                   "| System | Capex EUR | NPV hist. | NPV future | NPV low price | Rule verdict |",
                   "|---|---|---|---|---|---|"]
         for key, s in calc["systems"].items():

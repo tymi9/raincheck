@@ -125,10 +125,11 @@ TOOLS: list[dict] = [
     {
         "name": "submit_final_answer",
         "description": "Finish with the verdict. Code checks it: the verdict must equal the rule_verdict of the "
-                       "recommended system, and every number must match a tool result.",
+                       "recommended system (SYSTEM_CHOICE when the calculator result says verdict_required "
+                       "SYSTEM_CHOICE), and every number must match a tool result.",
         "strict": True,
         "input_schema": {"type": "object", "properties": {
-            "verdict": {"type": "string", "enum": ["YES", "NO", "MARGINAL"]},
+            "verdict": {"type": "string", "enum": ["YES", "NO", "MARGINAL", "SYSTEM_CHOICE"]},
             "recommended_system": {"anyOf": [{"type": "string", "enum": ["drip", "hose_reel", "center_pivot"]},
                                              {"type": "null"}]},
             "reasons": {"type": "array", "items": {"type": "string"}, "description": "1-5 short sentences, verdict first"},
@@ -716,10 +717,40 @@ HIST_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benef
                "wet_year", "wet_year_p10_eur", "dry_year", "dry_year_p90_eur", "water_m3_mean", "water_m3_dry_year",
                "rainfed_yield_t_ha_mean", "irrigated_yield_t_ha_mean", "yield_gain_t_ha_mean", "yield_gain_pct_mean")
 OTHER_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benefit_eur")
+CHOICE_FIELDS = ("water_m3_mean", "water_m3_dry_year", "running_cost_eur_mean", "lost_harvest_eur_mean",
+                 "yearly_cost_eur_per_field_ha", "rainfed_yield_t_ha_mean", "irrigated_yield_t_ha_mean")
+
+
+def system_choice_view(summary: dict) -> dict:
+    """What the agent reads when the crop is practically always irrigated (system_choice): the
+    costs that decide which system, never the profit against growing the crop without water,
+    which is only an upper estimate and stays in the advisor details."""
+    systems = {}
+    for key, s in summary["systems"].items():
+        systems[key] = {
+            **{k: s[k] for k in ("capex_eur", "annual_capital_charge_eur", "lifetime_years", "coverage",
+                                 "irrigated_ha", "unwatered_ha", "suitable_for_field", "suitability_note")},
+            "historical": {f: s["scenarios"]["historical"][f] for f in CHOICE_FIELDS},
+        }
+    return {
+        "system_choice": True,
+        "verdict_required": calc_model.SYSTEM_CHOICE,
+        "best_system_by_field_cost": summary["best_system_by_field_cost"],
+        "field_ha": summary["inputs"]["ha"],
+        "rainfed_share": summary["rainfed_share"],
+        "practical_rainfed_share": summary["inputs"]["practical_rainfed_share"],
+        "ym_t_ha": summary["ym_t_ha"],
+        "yield_calibration": {c: v["status"] for c, v in summary["yield_calibration"].items()},
+        "warnings": summary["warnings"],
+        "weather_years": {"historical": summary["weather_years"]["historical"]},
+        "systems": systems,
+    } | ({"web_price_range": summary["web_price_range"]} if summary.get("web_price_range") else {})
 
 
 def calc_view(summary: dict) -> dict:
     """What the agent reads from the calculator: the numbers behind the verdict, fewer tokens."""
+    if summary.get("system_choice"):
+        return system_choice_view(summary)
     rotation = summary["inputs"]["rotation"]
     systems = {}
     for key, s in summary["systems"].items():
@@ -787,7 +818,7 @@ def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
         summary["web_price_range"] = ranges
     ctx.trace["calculator"] = summary
     view = calc_view(summary)
-    reasons = escalation_now(ctx, summary["best_system_by_annualised_npv"])
+    reasons = escalation_now(ctx, calc_model.code_best_system(summary))
     if reasons:
         view["escalation_required"] = reasons
     if ctx.harness.get("revise_after_calc") and len(ctx.approvals) == 1 and REVISION_REQUEST not in ctx.code_notes:
@@ -802,7 +833,7 @@ LOW_CONFIDENCE = "The assistant was not sure enough about this field and asked f
 
 def _escalate_tool(ctx: RunContext, note: str = "") -> ToolOutcome:
     calc = ctx.trace.get("calculator")
-    reasons = escalation_now(ctx, calc["best_system_by_annualised_npv"] if calc else None)
+    reasons = escalation_now(ctx, calc_model.code_best_system(calc) if calc else None)
     if not reasons:
         reasons = [LOW_CONFIDENCE]
     return _escalate(ctx, reasons, str(note)[:1500] or None)

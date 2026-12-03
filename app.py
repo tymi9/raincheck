@@ -36,7 +36,7 @@ NO_CROP = "—"
 WATER_LABELS = {"well": "Well", "canal_river": "Canal or river", "municipal": "Municipal supply",
                 "none": "No water source", "unknown": "Not sure"}
 VERDICT_BOX = {"YES": (st.success, ":material/check_circle:"), "MARGINAL": (st.warning, ":material/balance:"),
-               "NO": (st.error, ":material/block:")}
+               "NO": (st.error, ":material/block:"), "SYSTEM_CHOICE": (st.info, ":material/water_drop:")}
 LIVE = "Live analysis"
 REPLAY = "Replay a saved run"
 
@@ -327,10 +327,75 @@ def scenario_section(trace: dict) -> None:
                  column_config={c: money for c in table.columns if "(EUR)" in c})
 
 
+def season_chart(trace: dict, series: dict | None, system: str) -> None:
+    calc = trace["calculator"]
+    names = view.scenario_names(calc)
+    scen = st.segmented_control("Scenario", list(names), format_func=names.get, default="historical",
+                                key="chart_scenario") or "historical"
+    st.plotly_chart(charts.net_benefit_chart(series, calc, system, scen), key=f"chart_{scen}")
+    st.caption(charts.chart_caption(calc, system, scen))
+    with st.expander("The chart as a table"):
+        st.dataframe(pd.DataFrame(charts.season_rows(series, system, scen)), hide_index=True,
+                     column_config={"Net benefit (EUR)": st.column_config.NumberColumn(format="localized")})
+
+
+def system_comparison(trace: dict) -> None:
+    """Where the crop is practically always irrigated: the systems by yearly cost per hectare of field."""
+    st.markdown("#### The systems compared")
+    st.caption("Yearly cost per hectare of the whole field = the investment spread over the system's life + its "
+               "running cost (water, energy, labour, maintenance, yearly parts) + the harvest lost on any area it "
+               "does not water, at the approved crop price. Historical climate, averages per year.")
+    money = st.column_config.NumberColumn(format="localized")
+    table = pd.DataFrame(view.system_choice_table(trace["calculator"]))
+    st.dataframe(table, hide_index=True,
+                 column_config={c: money for c in table.columns if "(EUR)" in c or "(m³)" in c})
+
+
+def advisor_upper_estimate(trace: dict, series: dict | None) -> None:
+    """The profit against growing the crop without water: an upper estimate, for the advisor."""
+    system = view.shown_system(trace)
+    with st.expander("For your advisor: profit as an upper estimate"):
+        if system in trace["calculator"]["systems"]:
+            st.markdown(view.md_escape(view.upper_estimate_note(trace["calculator"], system)))
+        scenario_section(trace)
+        if series and system:
+            season_chart(trace, series, system)
+
+
+def system_choice_screen(trace: dict, series: dict | None) -> None:
+    final, h = trace["final"], view.headline(trace)
+    box, icon = VERDICT_BOX["SYSTEM_CHOICE"]
+    system_line = f" · Recommended: {h['system_name']}" if h else ""
+    box(f"**Which system, not whether.** {view.VERDICT_TEXT['SYSTEM_CHOICE']}{system_line}", icon=icon)
+    if h:
+        m = st.columns(3)
+        m[0].metric("Up-front investment", view.eur(h["capex_eur"]))
+        m[1].metric("Running cost per year (average)", view.eur(h["running_cost_eur"]))
+        m[2].metric("Yearly cost per ha of field", view.eur(h["yearly_cost_eur_per_field_ha"]))
+        m = st.columns(3)
+        m[0].metric("Water per year (average)", f"{h['water_m3_mean']:,.0f} m³")
+        m[1].metric("Water in a dry year", f"{h['water_m3_dry_year']:,.0f} m³")
+        m[2].metric("Waters", view.waters_text(h["irrigated_ha"], h["field_ha"], h["coverage"]))
+    st.markdown("#### Why")
+    for r in final["reasons"]:
+        agent_text(r)
+    st.caption("Written by the assistant; every number in it was checked against the calculator by code.")
+    system_comparison(trace)
+    advisor_upper_estimate(trace, series)
+    if final.get("caveats"):
+        st.markdown("#### Keep in mind")
+        for c in final["caveats"]:
+            agent_text(c)
+    sources_section(trace)
+
+
 def result_screen(trace: dict, series: dict | None) -> None:
     final, calc = trace["final"], trace["calculator"]
     if view.final_problems(trace):  # a saved answer the fixed runtime would refuse is never shown
         st.error("This answer does not pass the current code checks, so it is not shown. Start a new analysis.")
+        return
+    if final["verdict"] == "SYSTEM_CHOICE":
+        system_choice_screen(trace, series)
         return
     h = view.headline(trace)
     box, icon = VERDICT_BOX[final["verdict"]]
@@ -355,14 +420,7 @@ def result_screen(trace: dict, series: dict | None) -> None:
     st.caption("Written by the assistant; every number in it was checked against the calculator by code.")
     if h and series:
         st.markdown("#### Season by season")
-        names = view.scenario_names(calc)
-        scen = st.segmented_control("Scenario", list(names), format_func=names.get, default="historical",
-                                    key="chart_scenario") or "historical"
-        st.plotly_chart(charts.net_benefit_chart(series, calc, h["system"], scen), key=f"chart_{scen}")
-        st.caption(charts.chart_caption(calc, h["system"], scen))
-        with st.expander("The chart as a table"):
-            st.dataframe(pd.DataFrame(charts.season_rows(series, h["system"], scen)), hide_index=True,
-                         column_config={"Net benefit (EUR)": st.column_config.NumberColumn(format="localized")})
+        season_chart(trace, series, h["system"])
     scenario_section(trace)
     if h:
         per_crop = view.per_crop_table(calc, h["system"])
@@ -405,7 +463,11 @@ def escalation_screen(trace: dict) -> None:
         st.caption("Written by the assistant; code checked that its numbers come from the data.")
     elif esc.get("agent_note") or esc.get("withheld_note"):
         st.caption("The assistant's note did not pass the code check, so it is not shown.")
-    if trace.get("calculator"):
+    if trace.get("calculator") and trace["calculator"].get("system_choice"):
+        st.info(view.VERDICT_TEXT["SYSTEM_CHOICE"], icon=VERDICT_BOX["SYSTEM_CHOICE"][1])
+        system_comparison(trace)
+        advisor_upper_estimate(trace, None)
+    elif trace.get("calculator"):
         scenario_section(trace)
     st.download_button("Download the summary for your advisor (Markdown)", data=esc.get("handoff") or "",
                        file_name="raincheck-expert-review.md", mime="text/markdown")

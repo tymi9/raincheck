@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Verdict = Literal["YES", "NO", "MARGINAL"]
+Verdict = Literal["YES", "NO", "MARGINAL", "SYSTEM_CHOICE"]
 SystemKey = Literal["drip", "hose_reel", "center_pivot"]
 
 # Where an assumption's value came from (plan item 8). Only `default_unverified`

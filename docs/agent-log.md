@@ -538,3 +538,32 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 - Result: done, YES, drip, investment EUR 123,000, NPV EUR 6,389,136, payback 0.2 years; no refused answer or message. Rounds used 1, 1 and 3 turns before the farmer acted, then 2 after approval.
 - Not exercised: the map pin (the place was found) and the turn cap.
 - Modelling point for later, not a bug in these fixes: the model's rainfed potato yield near Tarragona is 12.2 t/ha against 40 t/ha irrigated, so the benefit (EUR 776,748 a year on 100 ha) dwarfs the investment. Potatoes there are hardly grown rainfed, so "irrigated vs rainfed" overstates what a real farm would gain; the agent itself called the NPV an optimistic upper estimate.
+
+## Day 2, accuracy fix: crops practically always irrigated (Claude Code, 2026-12-03)
+
+**Asked**: in dry areas the modelled rainfed yield collapses (Tarragona potato 12.2 vs 40 t/ha), so "irrigated vs rainfed" inflates the profit (NPV EUR 6.4M, payback 0.2 years). Propose a sourced rule first; then (user approval, with one change) build it: rank the systems by yearly cost per hectare of the whole field, including the harvest lost on unwatered pivot corners at the modelled rainfed yield and the approved price, and show coverage and the lost harvest on screen. Tests first, offline, no paid runs.
+
+**Agent**: Claude Code (Opus 5.5). Tests in `tests/test_rainfed_baseline.py` (22, all failed first).
+
+**Evidence for the threshold** (MAPA Anuario de Estadística 2022, 2021 data, provincial tables 7.3.2.3 potato, 7.1.8.3 grain maize, 7.4.5.2 sugar beet):
+- *Found by*: web agents could not parse the PDFs, and no PDF tool was installed; the text came from macOS PDFKit (`osascript -l JavaScript`) read in 2.5 pt horizontal strips, which rebuilt the table rows that plain text extraction had scrambled column by column.
+- Spain-wide rainfed/irrigated yield: potato 16.0/38.4 t/ha = 0.42 (25% of the area rainfed), maize 6.1/13.2 = 0.47 (5%), sugar beet 39.7/92.6 = 0.43 (14%, all autumn-sown in Andalusia). Threshold 0.40, just below all three.
+- Provinces below 0.40: rainfed is 10% of their potato area and 3% of their maize area; 23 potato, 21 maize and 16 sugar beet provinces have no rainfed area at all.
+- Model vs MAPA: Tarragona potato 0.31 vs 0.26 (5 of 229 ha rainfed); Valladolid sugar beet 0.25 vs 0 rainfed ha of 5,925; Toledo maize 0.03 vs 0 of 5,002; Sevilla/Córdoba maize 0.01 vs 2% rainfed in Sevilla. Unflagged: Galicia potato 0.55 vs 0.61 (24% rainfed); Oviedo maize 0.73 (Asturias maize all rainfed); Polish fields 0.64–0.86. The rainfed yields are not the error (MAPA's Tarragona rainfed potato is 6.4 t/ha, lower than the model's 12.2); the comparison with a farm that does not exist is.
+
+**Built**:
+- `core/model.py`: `rainfed_share` per crop, `irrigation_practically_required`, `system_choice`, per scenario `running_cost_eur_mean`, `lost_harvest_eur_mean`, `yearly_cost_eur_per_field_ha`, per system `unwatered_ha`, `best_system_by_field_cost`; `expected_verdict`, `code_best_system`, `without_upper_estimate`; a calculator warning in both flagged modes. Threshold `economics.practical_rainfed_share` in `data/defaults.yaml` with its source.
+- Verdict `SYSTEM_CHOICE` (schema, tool enum, `check_consistency`: required when `system_choice`, with a named system). The agent's calculator view in this mode has costs and yields but no NPV, payback, net benefit or rule verdict; `grounding_sources` leaves the profit fields out, so no farmer-facing text can quote them.
+- Grounding: an amount after "lose"/"lost" may match a positive lost-harvest value ("its corners lose a harvest worth EUR 17,717"); found when the scripted answer was refused for exactly that.
+- System prompt (logged spec change, invalidates the cache once): the SYSTEM_CHOICE rule and the fixed first reason. Judge rubric: one paragraph on the exception.
+- UI: blue "Which system, not whether" box with the sentence; metrics investment, running cost, yearly cost per ha of field, water, "Waters 23.4 of 30 ha (78%)"; "The systems compared" table with coverage and harvest lost on unwatered area; "For your advisor: profit as an upper estimate" expander with the scenario table and season chart. The escalation screen and the handoff Markdown show the same comparison and label the profit as an upper estimate.
+- Eval checks: `verdict_matches_rule` uses `expected_verdict`; `SYSTEM_CHOICE` is a known verdict. Scripted client answers SYSTEM_CHOICE from the cost view.
+
+**Effect on the cases** (dry run 21/21): 3, 12, 17, 21 (Valladolid sugar beet) YES → SYSTEM_CHOICE, drip; 5 (Toledo 0.3 ha) stays NO with the upper-estimate caveat; 6 (Andalusia 2,000 ha) still escalates, with the comparison in the handoff; all others unchanged. Offline suite 697 passed, 1 xfailed.
+
+**New ranking** (offline, historical climate, yearly cost per ha of the whole field):
+- Valladolid sugar beet 30 ha, canal, 37.73 EUR/t: drip 1,201; centre pivot 1,288 (waters 23.4 of 30 ha, corners lose 16,880 EUR/yr); hose-reel 1,639. At 61 EUR/t (case 21's web price) the pivot's corners lose 27,291 and it rises to 1,635.
+- Tarragona potato 100 ha, well, 325.77 EUR/t: drip 870; hose-reel 937; centre pivot 2,416 (waters 78 of 100 ha, corners lose 199,013 EUR/yr).
+- The same first system as the annualised-NPV ranking in all four fields (Galicia, unflagged: hose-reel both ways): every system reaches the same irrigated yield, so the cost ranking differs from the NPV ranking only through the per-tonne harvest cost of the corner tonnes (lost harvest is valued at the full approved price, as asked). Unlike the NPV, it does not depend on the rainfed baseline except through the pivot corners.
+
+**Not done**: no paid run; Haiku's behaviour under the new prompt rule is untested. The replay file for case 12 is a frozen v2 run and still shows YES (the saved calculator has no `system_choice`).

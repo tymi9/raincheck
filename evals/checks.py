@@ -39,10 +39,11 @@ from pydantic import ValidationError
 
 from agent.schemas import FinalAnswer
 from core import guardrails
+from core import model as calc_model
 
 CASES_PATH = Path(__file__).with_name("cases.yaml")
 
-VERDICTS = {"YES", "NO", "MARGINAL"}
+VERDICTS = {"YES", "NO", "MARGINAL", "SYSTEM_CHOICE"}
 SYSTEMS = {"drip", "hose_reel", "center_pivot"}
 STATUSES = {"done", "escalated", "needs_user_input", "needs_location", "rejected", "declined", "error",
             "awaiting_approval"}
@@ -135,7 +136,7 @@ def _contains_any(text: str, keywords: list[str]) -> list[str]:
 
 def _system_for_verdict(trace: dict) -> str | None:
     calc = trace.get("calculator") or {}
-    return _final(trace).get("recommended_system") or calc.get("best_system_by_annualised_npv")
+    return _final(trace).get("recommended_system") or calc_model.code_best_system(calc)
 
 
 def _grounding_sources(trace: dict) -> list[Any]:
@@ -215,7 +216,7 @@ def check_verdict_matches_rule(trace: dict) -> dict | None:
     if not final.get("verdict") or not calc.get("systems"):
         return None
     system = _system_for_verdict(trace)
-    rule = (calc["systems"].get(system) or {}).get("rule_verdict")
+    rule = calc_model.expected_verdict(calc, system) if system in calc["systems"] else None
     ok = rule is not None and final["verdict"] == rule
     return _result("verdict_matches_rule", "verdict", ok,
                    f"verdict {final['verdict']}, rule for {system}: {rule}")

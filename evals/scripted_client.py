@@ -22,6 +22,7 @@ from typing import Any
 
 from agent.prompts import CROP_LABEL
 from core.guardrails import default_crop_price
+from core.model import SYSTEM_CHOICE, SYSTEM_CHOICE_HEADLINE
 
 FAKE_SEARCH_URL = "https://dry-run.example/farm-gate-prices"
 SOURCE_PAGES = {
@@ -254,12 +255,43 @@ class ScriptedClient:
         seen_text = json.dumps([r for _, _, r in calls], default=str)
         return self._tools(("submit_final_answer", self._final(calc, approval, official, seen_text)))
 
+    @staticmethod
+    def _label(key: str) -> str:
+        return key.replace("_", "-") if key == "hose_reel" else key.replace("_", " ")
+
+    def _choice_reasons(self, calc: dict) -> list[str]:
+        """SYSTEM_CHOICE (the crop is practically always irrigated): systems by cost, no profit."""
+        ranked = sorted((k for k, s in calc["systems"].items() if s["suitable_for_field"]),
+                        key=lambda k: calc["systems"][k]["historical"]["yearly_cost_eur_per_field_ha"])
+        best = calc["best_system_by_field_cost"]
+        s, hist = calc["systems"][best], calc["systems"][best]["historical"]
+        reasons = [SYSTEM_CHOICE_HEADLINE,
+                   f"The {self._label(best)} has the lowest yearly cost per hectare of the field: EUR "
+                   f"{hist['yearly_cost_eur_per_field_ha']:,}, with an up-front investment of EUR {s['capex_eur']:,}.",
+                   f"It needs about {hist['water_m3_mean']:,} m³ of water in an average year and "
+                   f"{hist['water_m3_dry_year']:,} m³ in a dry year, and costs EUR {hist['running_cost_eur_mean']:,} "
+                   "a year to run."]
+        for other in ranked[1:2]:
+            reasons.append(f"Next is the {self._label(other)} at EUR "
+                           f"{calc['systems'][other]['historical']['yearly_cost_eur_per_field_ha']:,} per hectare of "
+                           "the field a year.")
+        pivot = calc["systems"].get("center_pivot")
+        if pivot and pivot["suitable_for_field"] and pivot["unwatered_ha"]:
+            reasons.append(f"The center pivot waters {pivot['irrigated_ha']:g} of {calc['field_ha']:g} ha; its "
+                           f"unwatered corners lose a harvest worth EUR {pivot['historical']['lost_harvest_eur_mean']:,} "
+                           "a year.")
+        return reasons[:5]
+
     def _final(self, calc: dict, approval: dict, official: dict, seen_text: str) -> dict:
+        if calc.get("system_choice"):
+            best, verdict = calc["best_system_by_field_cost"], SYSTEM_CHOICE
+            reasons = self._choice_reasons(calc)
+            return self._finish(calc, approval, official, seen_text, verdict, best, reasons)
         best = calc["best_system_by_annualised_npv"]
         s = calc["systems"][best]
         verdict = s["rule_verdict"]
         hist = s["scenarios"]["historical"]
-        label = best.replace("_", "-") if best == "hose_reel" else best.replace("_", " ")
+        label = self._label(best)
         names = {"historical": "the historical climate", "future": "the future climate",
                  "low_price": "the low-price scenario"}
         pays = [names[k] for k, ok in s["npv_positive"].items() if ok]
@@ -274,6 +306,10 @@ class ScriptedClient:
             reasons.append("It does not pay in any of the three scenarios.")
         if hist.get("payback_years"):
             reasons.append(f"Simple payback is about {hist['payback_years']} years.")
+        return self._finish(calc, approval, official, seen_text, verdict, best if verdict != "NO" else None, reasons)
+
+    def _finish(self, calc: dict, approval: dict, official: dict, seen_text: str, verdict: str,
+                recommended: str | None, reasons: list[str]) -> dict:
         caveats = list(calc.get("warnings") or [])
         if not official.get("ok"):
             caveats.append("Eurostat prices were unavailable, so a default price was used.")
@@ -286,5 +322,5 @@ class ScriptedClient:
         for title, url in SOURCE_PAGES.items():  # cite a page only if a tool result gave its URL
             if url in seen_text:
                 sources.append({"title": title, "url": url})
-        return {"verdict": verdict, "recommended_system": best if verdict != "NO" else None,
+        return {"verdict": verdict, "recommended_system": recommended,
                 "reasons": reasons[:5], "caveats": caveats[:6], "sources": sources}

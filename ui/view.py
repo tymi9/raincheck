@@ -15,13 +15,14 @@ import re
 from typing import Any
 
 from core import guardrails
+from core import model as calc_model
 
 SYSTEM_NAMES = {"drip": "Drip", "hose_reel": "Hose-reel sprinkler", "center_pivot": "Centre pivot"}
 CROP_NAMES = {"maize": "Maize", "potato": "Potato", "sugar_beet": "Sugar beet"}
 STATUS_NAMES = {"live_api": "Official data", "web_search": "Web search", "farmer_provided": "Your value",
                 "default_sourced": "Default (sourced)", "default_unverified": "Default (not verified)"}
 VERDICT_TEXT = {"YES": "Irrigation pays off", "MARGINAL": "Marginal: it pays only in some scenarios",
-                "NO": "Irrigation does not pay off"}
+                "NO": "Irrigation does not pay off", "SYSTEM_CHOICE": calc_model.SYSTEM_CHOICE_HEADLINE}
 SCENARIOS = ("historical", "future", "low_price")
 
 
@@ -123,7 +124,7 @@ def shown_system(trace: dict) -> str | None:
     """The system the result is about: the agent's recommendation, else the best one."""
     final = trace.get("final") or {}
     calc = trace.get("calculator") or {}
-    return final.get("recommended_system") or calc.get("best_system_by_annualised_npv")
+    return final.get("recommended_system") or calc_model.code_best_system(calc)
 
 
 def headline(trace: dict) -> dict | None:
@@ -145,7 +146,46 @@ def headline(trace: dict) -> dict | None:
         "yield_gain_t_ha": hist["yield_gain_t_ha_mean"], "yield_gain_pct": hist["yield_gain_pct_mean"],
         "irrigated_ha": s["irrigated_ha"], "coverage": s["coverage"],
         "first_year": hist["first_year"], "last_year": hist["last_year"],
+        # system choice (2026-12-03); absent in runs saved before it
+        "field_ha": (calc.get("inputs") or {}).get("ha"), "unwatered_ha": s.get("unwatered_ha"),
+        "running_cost_eur": hist.get("running_cost_eur_mean"), "lost_harvest_eur": hist.get("lost_harvest_eur_mean"),
+        "yearly_cost_eur_per_field_ha": hist.get("yearly_cost_eur_per_field_ha"),
     }
+
+
+def waters_text(irrigated_ha: float, field_ha: float, coverage: float) -> str:
+    """'23.4 of 30 ha (78%)': how much of the field a system waters."""
+    return f"{irrigated_ha:g} of {field_ha:g} ha ({coverage:.0%})"
+
+
+def system_choice_table(calc: dict) -> list[dict]:
+    """Where the crop is practically always irrigated: the systems by what they cost a year per
+    hectare of the whole field (capital, running cost, harvest lost on unwatered area), cheapest
+    first. No profit here: it is an upper estimate, in the advisor details."""
+    ha = calc["inputs"]["ha"]
+    rows = []
+    for key, s in sorted(calc["systems"].items(),
+                         key=lambda kv: kv[1]["scenarios"]["historical"]["yearly_cost_eur_per_field_ha"]):
+        h = s["scenarios"]["historical"]
+        rows.append({"System": SYSTEM_NAMES.get(key, key), "Up-front investment (EUR)": s["capex_eur"],
+                     "Waters": waters_text(s["irrigated_ha"], ha, s["coverage"]),
+                     "Water per year (m³)": h["water_m3_mean"], "Water in a dry year (m³)": h["water_m3_dry_year"],
+                     "Running cost per year (EUR)": h["running_cost_eur_mean"],
+                     "Harvest lost on unwatered area per year (EUR)": h["lost_harvest_eur_mean"],
+                     "Capital cost per year (EUR)": s["annual_capital_charge_eur"],
+                     "Yearly cost per ha of field (EUR)": h["yearly_cost_eur_per_field_ha"],
+                     "Fits the field": "yes" if s["suitable_for_field"] else (s.get("suitability_note") or "no")})
+    return rows
+
+
+def upper_estimate_note(calc: dict, system: str) -> str:
+    """Why the profit is only an upper estimate, with the calculator's yields."""
+    hist = calc["systems"][system]["scenarios"]["historical"]
+    crops = " and ".join(_crop(c).lower() for c in dict.fromkeys(calc["inputs"]["rotation"]))
+    return (f"These profits compare irrigation with growing {crops} without water, which almost nobody does in "
+            f"this climate: the model gives {hist['rainfed_yield_t_ha_mean']:g} t/ha without water against "
+            f"{hist['irrigated_yield_t_ha_mean']:g} t/ha with it. The real gain depends on what the field would "
+            "grow otherwise, so read them as an upper estimate.")
 
 
 def eur(x: float | None) -> str:
