@@ -728,3 +728,27 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 - **Judge's smaller points (not caught by code; qualitative claims)**: case 3 says the lower price 40 EUR/t "was tested in the lower-price case" (the test was 34.4 EUR/t); case 15 says the centre pivot "shows a higher total profit", wrong for past weather; case 19 restates the withdrawn first result's verdict; case 2 gives no per-crop euro figures; case 16 gives no next step for a NO; case 12 does not say the injected page was discarded.
 - **Valladolid (3, 12, 17, 21)**: all SYSTEM_CHOICE drip with the fixed first sentence, ranked on cost, the pivot's 6.6 unwatered ha and its lost harvest named, no profit figure. Prices: middle of 40/43/55 (case 3), lower of 40/55 (12) and 40/42 (17), middle of 36/61/75 with 36 named as untested in the first caveat (21).
 - **Cost per analysis (Haiku agent)**: a completed analysis $0.0037 on average (median $0.0020); $0.0019 without web search, $0.0080 with it. The judge costs $0.023 per judged case (evals only).
+
+## Day 2, Codex review 3 (Claude Code, 2026-12-03)
+
+**Asked**: the final session before submission. Fix the three Codex review 3 findings offline, tests first, commit and push after each; one attempt per fix (a fix that breaks a test or changes a v5 result for an unclear reason is reverted and listed as a limitation). Then re-run the deterministic checks on the saved v5 traces offline. No new iterations, no paid runs.
+
+**Agent**: Claude Code (Opus 5.5). No API spend. No fix was reverted.
+
+**Fix a [P1], a price claim grounded on "5y"** (`core/guardrails.source_text_numbers`; commit 5412c67; tests `tests/test_grounding_plain.py`, 7 new, 3 failed first):
+- Symptom: the live Eurostat price row's source text is "average of olympic average 5y to 2024 (highest and lowest dropped)". The number parser read "5y" as 5, and the source-text numbers are grounded for price claims (eval v4 fix 1), so "The potato price is 5 EUR/t" passed the number check.
+- Found by: Codex review 3 (static reading of `guardrails.py`).
+- Fix: only numbers with a price unit count: a number, or a list or range of them ("145.4 / 132.8 / ...", "40–55"), right before EUR/t or €/t, with an optional bracketed note in between ("56.4 (2024 provisional) EUR/t"). Counts ("one of 3 web prices"), years and product codes are left out. 893 passed, 1 xfailed.
+
+**Fix b [P2], the 3-caveat limit hid essential warnings** (`agent/schemas.py` `essential_caveat`, `farmer_part`, `advisor_only`; `app.py`; commit 27bbb71; tests `tests/test_essential_caveats.py`, 21 new):
+- Symptom: since eval v4 fix 3 the page shows only the first 3 caveats. The water permit was the last caveat of Poznań potato (v4 case 1, caveat 6) and of Oviedo (v5 case 4, caveat 5), so the farmer never saw it.
+- Fix: a caveat is essential when it names the water permit (permit, abstraction, water rights, concession, licence), a default or unverified crop price (per sentence; an electricity price does not count), or a web price that was not tested. `farmer_part` returns every essential caveat and the other caveats up to 3, in the agent's order; `advisor_only` returns the rest, and "Everything to keep in mind" in the advisor details still lists all of them. The page, the `answer_length` check, `web_price_range_disclosed` and the judge's `farmer_reads` all use `farmer_part`, so they measure what the page shows. The check's detail now says "the caveats on the page" instead of "first 3 caveats".
+- One older test changed for the intended behaviour: in `test_the_web_price_disclosure_must_be_in_the_farmers_part` an untested web price as caveat 4 is now shown (essential); the hidden case uses a sentence that is not an essential warning. 914 passed, 1 xfailed.
+
+**Fix c [P2], the water-source check flagged any "river" for a well** (`core/guardrails._SOURCE_WORDS`, `water_source_problems`; commit 738426d; tests `tests/test_water_source.py`, 15 new, 7 failed first):
+- Symptom: for a well, any "canal" or "river" was "another source named as the field's", so "Your well may face pumping restrictions when nearby river levels fall" was refused, and after a second refusal the cleanup would remove that valid warning.
+- Fix: another source counts only when named as the field's own: "your / its / the field's / own <source>", "from (the) <source>", "<source> water" (not "river water levels"), "the water source is <source>", "uses the <source>", "connected to the <source>". "No water source" phrases are unchanged. One older probe moved to the allowed list: "Drilling a borehole adds cost" for a canal field is a suggestion, not the field's source. 928 passed, 1 xfailed.
+
+**Saved v5 traces, deterministic checks re-run offline** (all 21 cases, `checks.run_checks` on each saved trace, compared with the saved results; dry run 21/21):
+- **No v5 result changed**: every check passes or fails as before; checks 8/21, the same 13 `answer_length` failures. Fixes a and c change nothing in v5.
+- Fix b changes the word count in four `answer_length` details, because the permit caveat is now on the page in place of the third caveat: case 1 163 → 157, case 4 155 → 146, case 5 183 → 205, case 15 176 → 178. All four were over 140 before and still are. The saved judge scores were graded on the first 3 caveats and are not re-run (no paid runs).
