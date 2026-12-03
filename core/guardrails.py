@@ -82,6 +82,11 @@ Real use, plain language (2026-12-03, fix 2; probes in tests/test_grounding_plai
   ("pays back within 14 months" grounded on a payback of 1.1 years).
 - A figure "per hectare" may only match a per-hectare field (capex per ha, yearly cost per ha
   of the field, yields); dividing by the field size stays refused.
+- A loss word reaches the later amounts of its list ("lose money with past weather: drip EUR
+  122,865, hose-reel EUR 67,179 and centre pivot EUR 66,905"; "loses EUR 66,905 with past weather
+  and EUR 46,378 with the future climate"), when only systems, cases and fillers stand between
+  (fix 2b, the Słupsk maize run). "losses" is a loss word. A gain, a cost or another metric word
+  ends the list, and the positive reading is always tried first.
 - Rounding: one significant figure is fine within 5% ("EUR 0.8 million" for 819,253), and after
   "about", "around", "roughly", "nearly", "almost" a money, unit or payback figure may be up to 5%
   off ("about EUR 4.7 million" for 4,773,218).
@@ -114,7 +119,14 @@ _PAYBACK = re.compile(r"pay\s?back|pays back|pay for itself|pays for itself|retu
 _PAYBACK_PLAIN = re.compile(r"\b(?:paid|paying|pays?)\s+(?:(?:it|itself|themselves|for\s+itself|the\s+\w+|its\s+\w+)\s+)?"
                             r"(?:back|off)\b|\bearn(?:s|ed|ing)?\s+(?:\w+\s+){0,3}?back\b|\brecover(?:s|ed|ing)?\b|"
                             r"\brecoup(?:s|ed|ing)?\b|\bbreaks?\s+even\b|\bpaid\s+for\s+itself\b", re.I)
-_NEGATIVE = re.compile(r"\b(?:minus|negative|loss|loses|lose|losing|lost)\b", re.I)
+_NEGATIVE = re.compile(r"\b(?:minus|negative|loss|losses|loses|lose|losing|lost)\b", re.I)
+# Words that may stand between a loss word and a later amount of the same list (fix 2b): systems,
+# cases, fillers. Anything else (a gain, a cost, another metric) ends the list.
+_LIST_WORDS = frozenset("""
+    and or for with the a an in on of by at to each respectively then also even still it its their they would will
+    is are be money over life lives today today's case cases climate weather past future lower price prices system
+    systems scenario scenarios best three both all about around roughly nearly almost eur drip hose reel hose-reel
+    sprinkler centre center pivot""".split())
 
 # Source-field name fragments a claim may match, by unit and by metric word.
 _UNIT_FIELDS = {
@@ -211,6 +223,21 @@ def _metric_fields(before: str) -> tuple[str, ...] | None:
     return fields
 
 
+def _negative_list(text: str, start: int) -> bool:
+    """A loss word earlier in the sentence, with only list words and other amounts between it and
+    the number at `start` ("The losses are EUR 122,865 for drip, EUR 67,179 for the hose-reel")."""
+    begin = 0
+    for m in _SENTENCE_END.finditer(text, 0, start):
+        begin = m.end()
+    last = None
+    for last in _NEGATIVE.finditer(text, begin, start):
+        pass
+    if last is None:
+        return False
+    rest = _NUMBER.sub(" ", text[last.end():start])
+    return all(w.lower() in _LIST_WORDS for w in re.findall(r"[A-Za-z][A-Za-z'’-]*", rest))
+
+
 def extract_numbers(text: str) -> list[dict]:
     """Numbers in text with their signed value (multipliers applied) and context.
     `strict`: carries money, %, a unit or a multiplier, or follows a payback phrase.
@@ -240,6 +267,10 @@ def extract_numbers(text: str) -> list[dict]:
             value = -value
         elif not (payback or years or months) and _last_in_clause(_NEGATIVE, before):
             value, sign_word = -value, True
+        # "lose money: drip EUR 122,865, hose-reel EUR 67,179 and ..." (fix 2b, Słupsk run): the loss word
+        # reaches the later amounts of its list; only tried when the positive amount matches nothing
+        list_negative = (money and not (sign_word or value < 0 or payback or years or months)
+                         and _negative_list(text, m.start()))
         per_ha = _PER_HA_AFTER.match(text, m.end()) is not None
         strict = bool(money or mult or unit in _STRICT_UNITS or payback or months or per_ha)
         if months:
@@ -258,7 +289,7 @@ def extract_numbers(text: str) -> list[dict]:
         out.append({"text": m.group(0).strip(), "value": value, "strict": strict, "unit": unit,
                     "payback": payback, "fields": fields, "bound": bound, "sign_word": sign_word,
                     "per_ha": per_ha, "months": months, "approx": bool(_APPROX_BEFORE.search(before)),
-                    "mult": bool(mult),
+                    "mult": bool(mult), "list_negative": list_negative,
                     "start": m.start(), "end": m.end()})
     return out
 
@@ -420,6 +451,8 @@ def ungrounded_spans(text: str, *sources: Any) -> list[dict]:
                                             and _candidate(n, key, systems, scenarios, pct, named_systems,
                                                            named_scenarios)}):
             continue  # "its corners lose a harvest worth EUR 51,713": a lost-harvest amount is positive
+        if n["list_negative"] and _matches(-x, candidates, approx=n["approx"], loose=loose):
+            continue  # a later amount of a list of losses (fix 2b)
         if n["bound"] and (n["payback"] or n["fields"]) and _within_bound(x, candidates, n["bound"]):
             continue  # a bound tied to a field, inside it (Galicia sub-year payback)
         bad.append(n)

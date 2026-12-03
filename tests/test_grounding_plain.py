@@ -138,3 +138,43 @@ def test_prompt_forbids_per_hectare_months_and_own_conversions():
     rules = SYSTEM_PROMPT.lower()
     assert "per-hectare" in rules and "months" in rules and "per year" in rules
     assert "never divide" in rules
+
+
+# ---------------------------------------------------------------- fix 2b: losses listed across systems or cases
+
+SLUPSK = {  # the Słupsk maize run of 2026-12-03 (20 ha, all NO; values from its advisor summary)
+    "inputs": {"ha": 20, "low_price_drop_pct": 20.0, "rotation": ["maize"]},
+    "systems": {
+        "drip": {"capex_eur": 44600, "scenarios": {"historical": {"npv_eur": -122865, "payback_years": None},
+                                                   "future": {"npv_eur": -102951}, "low_price": {"npv_eur": -129832}}},
+        "hose_reel": {"capex_eur": 56800, "scenarios": {"historical": {"npv_eur": -67179}, "future": {"npv_eur": -63122},
+                                                        "low_price": {"npv_eur": -75251}}},
+        "center_pivot": {"capex_eur": 61200, "scenarios": {"historical": {"npv_eur": -66905},
+                                                           "future": {"npv_eur": -46378},
+                                                           "low_price": {"npv_eur": -75192}}},
+    },
+}
+SLUPSK_FORM = {"lat": 54.246, "lon": 17.4683, "ha": 20, "crops": ["maize"], "water_source": "canal_river"}
+
+
+@pytest.mark.parametrize("text", [
+    "All three systems lose money with past weather: drip EUR 122,865, hose-reel EUR 67,179 and centre pivot "
+    "EUR 66,905.",
+    "The losses are EUR 122,865 for drip, EUR 67,179 for the hose-reel and EUR 66,905 for the centre pivot.",
+    "Even the best system, the centre pivot, loses EUR 66,905 with past weather and EUR 46,378 with the future "
+    "climate.",
+    "The centre pivot would lose EUR 66,905 over its life, and EUR 75,192 with lower prices.",
+])
+def test_a_loss_carries_along_a_list_of_amounts(text):
+    assert bad(text, SLUPSK_FORM, SLUPSK) == []
+
+
+@pytest.mark.parametrize("text, refused", [
+    # a gain word between the loss and the amount ends the list: the pivot's loss is no profit
+    ("Drip loses EUR 122,865, while the centre pivot makes EUR 66,905.", ["EUR 66,905"]),
+    ("Drip loses EUR 122,865 and the centre pivot earns EUR 66,905 over its life.", ["EUR 66,905"]),
+    # an investment is positive: the loss before it does not make it a loss
+    ("Drip loses EUR 122,865 and costs EUR 66,905 to install.", ["EUR 66,905"]),
+])
+def test_a_gain_or_another_metric_ends_the_loss_list(text, refused):
+    assert bad(text, SLUPSK_FORM, SLUPSK) == refused
