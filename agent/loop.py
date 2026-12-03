@@ -262,7 +262,13 @@ def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> R
             if (pause or location) and tu.name in ("request_user_approval", "geocode_location", "set_field_details"):
                 results.append(_tool_result(tu.id, {"ok": False, "error": "wait for the farmer first"}, True))
                 continue
-            outcome = tools.dispatch(ctx, tu.name, tu.input)
+            if tu.name in tools.DATA_TOOLS:  # a download can take a while: the step log says so meanwhile
+                trace["working_on"] = tu.name
+                _notify(on_step, trace)
+            try:
+                outcome = tools.dispatch(ctx, tu.name, tu.input)
+            finally:
+                trace.pop("working_on", None)
             _notify(on_step, trace)
             if outcome.control == "location":
                 location = tu.id

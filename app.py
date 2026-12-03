@@ -20,9 +20,9 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-from agent import loop, schemas
+from agent import loop, schemas, tools
 from core import budget, guardrails
-from ui import access, charts, demo_runs, runtime, view
+from ui import access, charts, demo_runs, ready, runtime, view
 
 st.set_page_config(page_title="RainCheck", page_icon="💧", layout="wide")
 budget.load_settings()
@@ -127,6 +127,18 @@ def on_about() -> None:
     SS.started = False
 
 
+def on_ready_location(lat: float, lon: float) -> None:
+    """The weather service's free limit is used up: a new analysis at a pin whose weather is already
+    downloaded, with the farmer's own field size, crops, water source, yields and notes."""
+    if access.live_runs_left(SS.live_runs) <= 0:
+        SS.flash_error = "This session has used all its live analyses. Replays are still open."
+        return
+    form = {k: v for k, v in (SS.run.trace["input"] if SS.run else _form_from_state()).items() if k != "place_name"}
+    form["lat"], form["lon"] = lat, lon
+    _prefill(form)
+    _queue({"action": "start", "form": form})
+
+
 def on_correct_in_form() -> None:
     form = SS.run.trace["input"] if SS.run else {}
     _prefill(form)
@@ -159,7 +171,7 @@ def run_pending() -> None:
 
     def on_step(trace: dict) -> None:
         lines = view.step_log(trace)
-        log.markdown("\n".join(f"{'✅' if x['ok'] else '⚠️'} {x['text']}" for x in lines) or "Reading your field…")
+        log.markdown("\n".join(f"{_icon(x)} {x['text']}" for x in lines) or "Reading your field…")
 
     if not access.LIVE_LOCK.acquire(blocking=False):
         SS.pending, SS.busy = None, False
@@ -278,13 +290,17 @@ def field_form() -> None:
 
 # ---------------------------------------------------------------- run screens
 
+def _icon(line: dict) -> str:
+    return "⏳" if line.get("pending") else "✅" if line["ok"] else "⚠️"
+
+
 def step_log_expander(trace: dict) -> None:
     lines = view.step_log(trace)
     if not lines:
         return
     with st.expander(f"What the assistant did ({len(lines)} steps)"):
         for x in lines:
-            st.markdown(f"{'✅' if x['ok'] else '⚠️'} {x['text']}"
+            st.markdown(f"{_icon(x)} {x['text']}"
                         + (f" — {view.md_escape(x['error'])}" if x["error"] else ""))
 
 
@@ -592,6 +608,21 @@ def location_screen(trace: dict, *, live: bool) -> None:
     st.button("Use this pin", type="primary", on_click=on_pin)
 
 
+def weather_limit_screen() -> None:
+    """Open-Meteo's free tier refused the download twice: the plain message and the ready pins as buttons."""
+    places = ready.ready_locations()
+    if not places:
+        st.error(ready.NOTHING_READY, icon=":material/cloud_off:")
+        return
+    st.error(tools.WEATHER_LIMIT, icon=":material/cloud_off:")
+    st.caption("The weather for these places is already downloaded, so they load at once. RainCheck keeps your "
+               "field size, crops and water source.")
+    cols = st.columns(3)
+    for i, p in enumerate(places):
+        cols[i % 3].button(p["name"], key=f"ready_{i}", on_click=on_ready_location, args=(p["lat"], p["lon"]),
+                           disabled=SS.busy, width="stretch")
+
+
 def render_run(trace: dict, series: dict | None, *, live: bool) -> None:
     status = trace["status"]
     step_log_expander(trace)
@@ -610,6 +641,8 @@ def render_run(trace: dict, series: dict | None, *, live: bool) -> None:
     elif status == "rejected":
         for m in trace.get("messages_to_user") or []:
             st.warning(view.md_escape(m))
+    elif status == "error" and live and trace.get("error_kind") == tools.WEATHER_RATE_LIMIT:
+        weather_limit_screen()
     elif status == "error":
         st.error(view.md_escape(view.error_text(trace)))
     else:

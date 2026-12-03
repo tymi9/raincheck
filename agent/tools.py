@@ -421,6 +421,8 @@ def _weather_history(ctx: RunContext, location_id: str | None = None) -> ToolOut
         return _error("no field location yet: call geocode_location and pass a candidate id as location_id")
     r = ctx.services.history(ctx.lat, ctx.lon)
     if not r.get("ok"):
+        if r.get("rate_limited"):
+            return _rate_limited(ctx, r.get("error", "weather history rate-limited"))
         return _error(r.get("error", "weather history failed"))
     ctx.history = r
     return ToolOutcome({
@@ -436,6 +438,8 @@ def _climate_projection(ctx: RunContext) -> ToolOutcome:
         return _error("call get_weather_history first")
     r = ctx.services.projection(ctx.lat, ctx.lon, ctx.history["monthly"])
     if not r.get("ok"):
+        if r.get("rate_limited"):
+            return _rate_limited(ctx, r.get("error", "climate projection rate-limited"))
         return _error(r.get("error", "climate projection failed"))
     ctx.projection = r
     ref = r["reference_years"]
@@ -846,6 +850,19 @@ ESCALATION_REFUSED = ("escalate_to_expert is only for RainCheck's own triggers (
 DATA_FAILED = ("RainCheck could not load or calculate the data for this field just now, so it cannot give a verdict. "
                "Please try again in a few minutes.")
 DATA_TOOLS = ("get_weather_history", "get_climate_projection")  # without them nothing can be calculated
+# Open-Meteo's free tier still refused after the one retry (61 s): the run stops at once, with no more model
+# turns and no more downloads; the page offers the locations already in the weather cache (ui/ready.py).
+WEATHER_RATE_LIMIT = "weather_rate_limit"
+WEATHER_LIMIT = ("The free weather service has reached its limit for now. Try one of the ready locations below, "
+                 "or try again later.")
+
+
+def _rate_limited(ctx: RunContext, error: str) -> ToolOutcome:
+    ctx.trace["status"] = "error"
+    ctx.trace["error"] = f"weather service rate limit: {error}"
+    ctx.trace["error_kind"] = WEATHER_RATE_LIMIT
+    ctx.trace["error_message"] = WEATHER_LIMIT
+    return ToolOutcome({"ok": False, "error": error}, is_error=True, control="done")
 
 
 def _failed_data_tools(ctx: RunContext) -> list[str]:

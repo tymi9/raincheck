@@ -669,7 +669,9 @@ def test_on_step_reports_each_turn_and_tool_call():
                            screen_notes_with_model=False,
                            on_step=lambda trace: seen.append((trace["turns"], len(trace["tool_calls"]))))
     assert state.status == "awaiting_approval"
-    assert len(seen) == state.trace["turns"] + len(state.trace["tool_calls"])
+    downloads = sum(c["name"] in tools.DATA_TOOLS for c in state.trace["tool_calls"])  # one more call before each
+    assert downloads == 2
+    assert len(seen) == state.trace["turns"] + len(state.trace["tool_calls"]) + downloads
     assert seen[-1] == (state.trace["turns"], len(state.trace["tool_calls"]))
 
 

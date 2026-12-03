@@ -128,3 +128,12 @@ def fetch_json(
         if 400 <= resp.status_code < 500 and resp.status_code != 429:
             break  # the request itself is wrong; retrying will not help
     return {"ok": False, "error": last_error, "status": last_status}
+
+
+def cache_only_fetch(url: str, params: Params | None = None, **_: Any) -> dict:
+    """`fetch_json` from the disk cache alone: never the network. A miss is a failure
+    (status None), so a caller can tell whether a request would need a download."""
+    cached = _read_cache(cache_key(url, params))
+    if cached is None:
+        return {"ok": False, "error": "not in the cache", "status": None}
+    return {"ok": True, "data": cached, "cached": True}

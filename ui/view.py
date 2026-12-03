@@ -98,8 +98,13 @@ def _step_text(call: dict) -> str:
     return "Asked for a tool that does not exist"
 
 
+# The line shown while a download runs (the loop sets `working_on` only for the call in progress).
+WORKING_ON = {"get_weather_history": "Downloading 30 years of weather for your field…",
+              "get_climate_projection": "Downloading the climate projections to 2050 for your field…"}
+
+
 def step_log(trace: dict) -> list[dict]:
-    """One line per tool call: {ok, text, error}."""
+    """One line per tool call: {ok, text, error}; while a download runs, a last line with `pending`."""
     out = []
     for call in trace.get("tool_calls") or []:
         summary = call.get("result_summary") if isinstance(call.get("result_summary"), dict) else {}
@@ -108,6 +113,8 @@ def step_log(trace: dict) -> list[dict]:
             error = (str(summary.get("error") or "failed")[:200] if call.get("name") in _SERVICE_ERRORS
                      else "refused by code; the assistant was told why")
         out.append({"ok": error is None, "text": _step_text(call), "error": error})
+    if trace.get("working_on") in WORKING_ON:
+        out.append({"ok": True, "pending": True, "text": WORKING_ON[trace["working_on"]], "error": None})
     return out
 
 

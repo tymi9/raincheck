@@ -37,6 +37,12 @@ FUTURE = (2035, 2050)
 FACTOR_BOUNDS = (0.5, 2.0)
 HEAVY_TIMEOUT_S = 30.0  # 30 years of daily ERA5 took 8.5 s in testing; 10 s was too tight
 RATE_LIMIT_WAIT_S = 61.0  # Open-Meteo free tier: multi-decade requests trip a per-minute 429
+
+
+def _failed(error: str, r: dict) -> dict:
+    """A failed download; `rate_limited` when Open-Meteo still answered 429 after the one retry (its free
+    tier counts a 30-year request as about 780 calls: one new location uses about 3,000 of 5,000 an hour)."""
+    return {"ok": False, "error": error, **({"rate_limited": True} if r.get("status") == 429 else {})}
 GRID_DEG = 0.1  # requests snap to 0.1 deg (ERA5 cells are 0.1-0.25 deg): nearby pins share the cache
 MIN_DAY_COVERAGE = 0.9
 MIN_FUTURE_YEAR_COVERAGE = 0.9  # at least 15 of 16 years for every calendar month
@@ -264,7 +270,7 @@ def get_history(lat: float, lon: float, *, today: date | None = None, fetch: Fet
         wait_on_429_s=RATE_LIMIT_WAIT_S,
     )
     if not r["ok"]:
-        return {"ok": False, "error": f"ERA5 history unavailable: {r['error']}"}
+        return _failed(f"ERA5 history unavailable: {r['error']}", r)
     daily = r["data"].get("daily") or {}
     try:
         monthly = daily_to_monthly(daily.get("time", []), daily.get("precipitation_sum", []),
@@ -401,12 +407,14 @@ def get_projection(lat: float, lon: float, historical: Monthly, *, fetch: Fetch 
     """
     r = _climate_request(lat, lon, list(CLIMATE_MODELS), "precipitation_sum,et0_fao_evapotranspiration_sum", fetch)
     if not r["ok"]:
-        return {"ok": False, "error": f"CMIP6 projection unavailable: {r['error']}"}
+        return _failed(f"CMIP6 projection unavailable: {r['error']}", r)
     daily = dict(r["data"].get("daily") or {})
     need_temps = [m for m in CLIMATE_MODELS
                   if daily.get(f"precipitation_sum_{m}") and _et0_coverage(daily, m) < MIN_DAY_COVERAGE]
     if need_temps:
         t = _climate_request(lat, lon, need_temps, "temperature_2m_max,temperature_2m_min", fetch)
+        if not t["ok"] and t.get("status") == 429:  # never silently fewer climate models
+            return _failed(f"CMIP6 projection unavailable: {t['error']}", t)
         if t["ok"]:
             temperature_daily = t["data"].get("daily") or {}
             if temperature_daily.get("time") != daily.get("time"):

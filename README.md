@@ -164,7 +164,7 @@ Details are in `docs/report.md` (sections 1 and 2) and `docs/HANDOFF.md` (known 
 
 **Deployment:**
 - **The deployed budget cap counts per container**, because the usage log is lost when the container restarts.
-- **No weather cache is seeded** on the deployed app, so live runs there call Open-Meteo directly.
+- **No weather cache is seeded** on the deployed app, so live runs there call Open-Meteo directly. Its free tier counts a 30-year request as about 780 calls, so a new location uses about 3,000 of the 5,000-an-hour limit. When a download is refused even after the retry, the run stops with a plain message. Locally the message offers the eval pins already in the cache as one-click buttons; on the deployed app there are none to offer until the cache is seeded.
 
 ## More
 
