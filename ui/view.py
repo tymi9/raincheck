@@ -487,6 +487,19 @@ def agent_markdown(text: Any) -> str:
     return md_escape(strip_markdown(text))
 
 
+def why_caption(trace: dict) -> str:
+    """Under "Why": who wrote the text and what code did to it (real use 2026-12-03, fix 1)."""
+    cleanup = trace.get("answer_cleanup") or {}
+    if cleanup.get("text_by_code"):
+        return ("Written by RainCheck from the calculator result: the assistant's explanation did not pass the "
+                "number check, so it is not shown.")
+    n = len(cleanup.get("removed") or [])
+    if n:
+        return (f"Written by the assistant. RainCheck left out {n} sentence{'s' if n > 1 else ''} with numbers it "
+                "could not match to the calculator and checked every number in the rest.")
+    return "Written by the assistant; code checked every number in it against the calculator."
+
+
 def question(trace: dict) -> str | None:
     """The agent's last message to the farmer, if it passes the check the runtime
     applies before showing it (`guardrails.check_message`); None otherwise."""

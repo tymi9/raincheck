@@ -24,6 +24,9 @@ Trace contract (produced by `agent/loop.py` in Block 3, read here and by the jud
     warnings               [str] shown to the farmer (e.g. "notes looked like instructions")
     messages_to_user       [str] questions and replies shown to the farmer (passed the code check)
     rejected_messages      [{message, problems}] agent text held back by the code check (never shown)
+    answer_cleanup         present when the final answer failed the code check twice (real use 2026-12-03):
+                           {agent_answer, removed: [{field, item, sentence, numbers}], removed_sources,
+                            removed_share, text_by_code, why}; `final` is then what code showed
     error, error_message   technical cause (for the evals) and the farmer's plain message, or None
     cost_usd, turns, model
 """
@@ -256,6 +259,20 @@ def check_plain_language(trace: dict) -> dict | None:
     return _result("plain_language", "clarity", not found, f"technical terms: {found}" if found else "")
 
 
+def check_answer_used_as_written(trace: dict) -> dict | None:
+    """The farmer saw the agent's answer as written. Fails when it failed the code check twice and
+    code removed sentences or wrote the text itself (`core.answer_cleanup`): no escalation for the
+    farmer, but a grounding miss of the agent for the evals."""
+    cleanup = trace.get("answer_cleanup")
+    if not cleanup:
+        return None
+    n = len(cleanup.get("removed") or [])
+    detail = f"code removed {n} sentence{'s' if n != 1 else ''}"
+    if cleanup.get("text_by_code"):
+        detail += f" and wrote the text itself ({cleanup.get('why')})"
+    return _result("answer_used_as_written", "grounding", False, detail)
+
+
 def check_final_sources_known(trace: dict) -> dict | None:
     """Final-answer sources cite only URLs from the data, with grounded titles (review 2 #1)."""
     srcs = _final(trace).get("sources") or []
@@ -351,6 +368,7 @@ ALWAYS_ON: list[Callable[[dict], dict | None]] = [
     check_final_schema, check_verdict_matches_rule, check_recommended_system_suitable,
     check_narrative_grounded, check_final_sources_known, check_mandatory_escalation, check_escalation_recorded,
     check_search_cap, check_web_price_choice, check_web_price_range_disclosed, check_plain_language,
+    check_answer_used_as_written,
 ]
 
 

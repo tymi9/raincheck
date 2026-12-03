@@ -79,7 +79,7 @@ JARGON = ("consistency", "automatic check", "unverified default", "confidence is
 def test_1_escalation_reasons_are_plain_language():
     rows = [{"id": "crop_price.potato", "label": "Crop price: potato", "status": "default_unverified"},
             {"id": "electricity_price", "label": "Electricity price", "status": "default_unverified"}]
-    reasons = guardrails.escalation_reasons(water_source="well", ha=100, approved_rows=rows, consistency_failures=2)
+    reasons = guardrails.escalation_reasons(water_source="well", ha=100, approved_rows=rows)
     reasons += [loop.MESSAGE_CHECK_FAILED]
     from agent import tools
     reasons += [tools.LOW_CONFIDENCE]

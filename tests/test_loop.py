@@ -213,15 +213,17 @@ def _answer(verdict, system="hose_reel", reasons=("Irrigation pays on this field
     return {"verdict": verdict, "recommended_system": system, "reasons": list(reasons), "caveats": [], "sources": []}
 
 
-def test_wrong_verdict_gets_one_retry_then_escalates():
+def test_wrong_verdict_gets_one_retry_then_code_shows_its_own_verdict():
+    """Real use 2026-12-03 (fix 1): a second failure no longer escalates (tests/test_answer_cleanup.py)."""
     state, client = _to_final([turn(("submit_final_answer", _answer("NO")), prefix="f"),
                                turn(("submit_final_answer", _answer("NO")), prefix="g")])
     t = state.trace
     assert t["calculator"]["systems"]["hose_reel"]["rule_verdict"] != "NO"
     first = tool_results(client.calls[4])[0]
     assert first["is_error"] and "rule_verdict" in first["content"]
-    assert state.status == "escalated" and t["final"] is None
-    assert guardrails.ANSWER_CHECK_FAILED in t["escalation"]["reasons"]
+    assert state.status == "done" and t["escalation"] is None
+    assert t["final"]["verdict"] == t["calculator"]["systems"]["hose_reel"]["rule_verdict"]
+    assert t["answer_cleanup"]["text_by_code"] is True
     assert len(t["rejected_answers"]) == 2
 
 

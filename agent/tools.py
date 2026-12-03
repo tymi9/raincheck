@@ -13,7 +13,8 @@ runs the calculator and keeps the trace the evals read (`evals/checks.py`).
   result, and a final answer is accepted only on the result of the approval in force
   (review 2 #2).
 - `submit_final_answer` goes through `core.guardrails.check_consistency`; one retry,
-  then the case escalates. Code escalation triggers override a final answer.
+  then code shows its own verdict and cleans the text (`core.answer_cleanup`, real use
+  2026-12-03). Code escalation triggers override a final answer.
 - Every external service is injected (`Services`), so tests and the eval dry run
   never touch the network or the Anthropic API.
 """
@@ -33,7 +34,7 @@ from pydantic import ValidationError
 from agent import search as search_mod
 from agent.schemas import ApprovalRequest, Assumption, CropPriceChoice
 from core import crops as crop_data
-from core import guardrails, prices, weather
+from core import answer_cleanup, guardrails, prices, weather
 from core import model as calc_model
 from core.guardrails import wrap_untrusted
 from core.http import fetch_json
@@ -290,8 +291,7 @@ def escalation_now(ctx: RunContext, system: str | None = None) -> list[str]:
     rows = approval.get("final") if approval.get("approved") else None
     ha = next((r["value"] for r in rows or [] if r["id"] == "field_ha"), ctx.form.get("ha"))
     return guardrails.escalation_reasons(
-        water_source=ctx.water_source, ha=ha, capex_eur=capex, system_label=label, approved_rows=rows,
-        consistency_failures=ctx.consistency_failures)
+        water_source=ctx.water_source, ha=ha, capex_eur=capex, system_label=label, approved_rows=rows)
 
 
 def escalate(ctx: RunContext, reasons: list[str], note: str | None) -> ToolOutcome:
@@ -842,20 +842,28 @@ def _escalate_tool(ctx: RunContext, note: str = "") -> ToolOutcome:
 
 
 def _submit(ctx: RunContext, **final: Any) -> ToolOutcome:
-    answer, problems = guardrails.check_consistency(final, ctx.trace.get("calculator"),
-                                                    guardrails.grounding_sources(ctx.trace))
+    """Check the final answer. Two failures no longer escalate (real use 2026-12-03, fix 1):
+    code shows its own verdict and removes the agent's sentences whose numbers it cannot match,
+    or writes the text itself (`core.answer_cleanup`). Nothing to show before a calculation on
+    the approval in force: that is refused without a fallback (the turn cap bounds it)."""
+    calc = ctx.trace.get("calculator")
+    sources = guardrails.grounding_sources(ctx.trace)
+    answer, problems = guardrails.check_consistency(final, calc, sources)
     approval = ctx.trace.get("approval") or {}
-    if ctx.trace.get("calculator") and not (approval.get("approved")
-                                            and ctx.calc_assumptions_id == approval.get("assumptions_id")):
+    current = bool(calc) and approval.get("approved") and ctx.calc_assumptions_id == approval.get("assumptions_id")
+    if calc and not current:
         problems.append("the calculator result is not from the assumptions the farmer approved last: call "
                         "calculate_irrigation_roi with the approved assumptions_id")
     if problems:
-        ctx.consistency_failures += 1
         ctx.trace["rejected_answers"].append({"answer": copy.deepcopy(final), "problems": problems})
-        if ctx.consistency_failures >= 2:
-            return _escalate(ctx, escalation_now(ctx), None)
-        return _error("the final answer was not accepted: " + "; ".join(problems)
-                      + ". Fix it and call submit_final_answer again; a second failure sends the case to an expert.")
+        if not current:
+            return _error("the final answer was not accepted: " + "; ".join(problems) + ".")
+        ctx.consistency_failures += 1
+        if ctx.consistency_failures < 2:
+            return _error("the final answer was not accepted: " + "; ".join(problems)
+                          + ". Fix it and call submit_final_answer again. After a second failure code shows the "
+                            "calculator's verdict and leaves out every sentence whose numbers do not match.")
+        answer, ctx.trace["answer_cleanup"] = answer_cleanup.clean_answer(final, calc, sources, ctx.trace)
     ctx.trace["final"] = answer
     reasons = escalation_now(ctx, answer["recommended_system"])
     if reasons:  # code triggers override the agent's choice to finish

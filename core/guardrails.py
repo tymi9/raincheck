@@ -328,6 +328,12 @@ def _candidate(n: dict, key: str, systems: frozenset, scenarios: frozenset, perc
 
 
 def ungrounded_numbers(text: str, *sources: Any) -> list[str]:
+    return [n["text"] for n in ungrounded_spans(text, *sources)]
+
+
+def ungrounded_spans(text: str, *sources: Any) -> list[dict]:
+    """The numbers of `text` that match no source value, with their offsets (`start`, `end`):
+    `core.answer_cleanup` removes the sentences that hold them."""
     text = text or ""
     pairs = _allowed_pairs(*sources)
     bad = []
@@ -348,7 +354,7 @@ def ungrounded_numbers(text: str, *sources: Any) -> list[str]:
             continue  # "its corners lose a harvest worth EUR 51,713": a lost-harvest amount is positive
         if n["bound"] and (n["payback"] or n["fields"]) and _within_bound(x, candidates, n["bound"]):
             continue  # a bound tied to a field, inside it (Galicia sub-year payback)
-        bad.append(n["text"])
+        bad.append(n)
     return bad
 
 
@@ -723,11 +729,6 @@ def check_consistency(final: Any, calculator: dict | None, sources: list[Any]) -
 
 # ---------------------------------------------------------------- layer 4: escalation
 
-ANSWER_CHECK_FAILED = ("RainCheck could not match every number in the assistant's answer to its own calculations, "
-                       "even after one correction, so the answer is not shown. An advisor should go through the "
-                       "calculated results with you.")
-
-
 def _plain_name(row: dict) -> str:
     """'Crop price: potato' -> 'The potato price' (escalation reasons are read by the farmer)."""
     rid = row["id"]
@@ -739,9 +740,11 @@ def _plain_name(row: dict) -> str:
 
 def escalation_reasons(*, water_source: str | None = None, ha: float | None = None,
                        capex_eur: float | None = None, system_label: str | None = None,
-                       approved_rows: list[dict] | None = None, consistency_failures: int = 0) -> list[str]:
+                       approved_rows: list[dict] | None = None) -> list[str]:
     """Code-enforced escalation triggers (SPEC section 8, layer 4), in plain words: the
-    farmer reads them on the escalation screen (real use 2026-12-03: no "consistency check")."""
+    farmer reads them on the escalation screen (real use 2026-12-03: no "consistency check").
+    A final answer that fails the code check twice is no trigger since 2026-12-03 (fix 1):
+    code shows its verdict and cleans the text instead (`core.answer_cleanup`)."""
     limits = _limits()
     reasons = []
     if water_source == "none":
@@ -762,8 +765,6 @@ def escalation_reasons(*, water_source: str | None = None, ha: float | None = No
         if "price" in r["id"] and r.get("status") == "default_unverified":
             reasons.append(f"{_plain_name(r)} is only a rough standard value that RainCheck could not check "
                            "against a source, so an advisor should confirm it.")
-    if consistency_failures >= 2:
-        reasons.append(ANSWER_CHECK_FAILED)
     return reasons
 
 

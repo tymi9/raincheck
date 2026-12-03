@@ -211,10 +211,15 @@ def test_2_stale_answer_after_a_revised_approval_is_not_accepted():
     """Probe `stale_calculation`: finished `done` with the calculator still at 196.77."""
     s = _approve_then_reapprove(Reapprove())
     s = loop.resume_after_approval(s, approved=True, edits={"crop_price.potato": 393.54})
-    assert s.status != "done" and s.trace["final"] is None
-    assert len(s.trace["rejected_answers"]) == 2
+    assert len(s.trace["rejected_answers"]) == 2  # both stale answers refused
+    # Real use 2026-12-03 (fix 1): a stale answer is refused without the two-failure fallback, so the run
+    # goes on, calculates on the approval in force and only then finishes.
+    assert "answer_cleanup" not in s.trace
     assert s.trace["calculator"] is None or \
         s.trace["calculator"]["inputs"]["crop_prices_eur_t"]["potato"] == pytest.approx(393.54)
+    if s.status == "done":
+        calcs = [c for c in s.trace["tool_calls"] if c["name"] == "calculate_irrigation_roi" and c["ok"]]
+        assert calcs[-1]["input"]["assumptions_id"] == s.trace["approval"]["assumptions_id"]
 
 
 def test_2_rejected_revision_cannot_reuse_the_earlier_id():
@@ -398,8 +403,12 @@ def test_6_no_without_a_system_must_match_the_best_systems_rule():
     s = loop.auto_approve(loop.start_run(POZNAN, client=no, services=make_services()))
     rules = {k: v["rule_verdict"] for k, v in s.trace["calculator"]["systems"].items()}
     assert set(rules.values()) == {"YES"}
-    assert s.status == "escalated" and s.trace["final"] is None
     assert all("rule_verdict" in p for r in s.trace["rejected_answers"] for p in r["problems"][:1])
+    # Real use 2026-12-03 (fix 1): no escalation; code shows its own verdict and writes the text itself,
+    # since the agent's text argued for NO. The NO never reaches the farmer.
+    assert s.status == "done" and s.trace["final"]["verdict"] == "YES"
+    assert s.trace["answer_cleanup"]["text_by_code"] is True
+    assert "No irrigation system is profitable." not in s.trace["final"]["reasons"]
 
 
 @pytest.mark.parametrize("best_rule,verdict,ok", [

@@ -412,11 +412,11 @@ def verdict_box(verdict: str, h: dict | None, recommended: bool) -> None:
         box(f"**{view.VERDICT_TITLE[verdict]}**: {view.VERDICT_TEXT[verdict]}{line}", icon=icon)
 
 
-def why_section(final: dict) -> None:
+def why_section(trace: dict) -> None:
     st.markdown("#### Why")
-    for r in final["reasons"]:
+    for r in trace["final"]["reasons"]:
         agent_text(r)
-    st.caption("Written by the assistant; code checked every number in it against the calculator.")
+    st.caption(view.why_caption(trace))
 
 
 def system_choice_screen(trace: dict, series: dict | None) -> None:
@@ -435,7 +435,7 @@ def system_choice_screen(trace: dict, series: dict | None) -> None:
         m[1].metric("Water in a dry year", f"{h['water_m3_dry_year']:,.0f} m³")
         m[2].metric("Area watered", f"{h['coverage']:.0%}",
                     help=f"{view.waters_text(h['irrigated_ha'], h['field_ha'], h['coverage'])} of the field.")
-    why_section(final)
+    why_section(trace)
     system_comparison(trace)
     advisor_upper_estimate(trace, series)
     keep_in_mind(final)
@@ -473,7 +473,7 @@ def result_screen(trace: dict, series: dict | None) -> None:
         m[2].metric("Extra harvest", f"{h['yield_gain_t_ha']:g} t/ha",
                     delta=f"+{h['yield_gain_pct']:g}%" if h["yield_gain_pct"] else None,
                     help="Average extra yield per hectare from watering, against the same field without water.")
-    why_section(final)
+    why_section(trace)
     if h and series:
         st.markdown("#### Season by season")
         season_chart(trace, series, h["system"])
