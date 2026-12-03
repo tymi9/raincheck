@@ -76,8 +76,9 @@ Real use, plain language (2026-12-03, fix 2; probes in tests/test_grounding_plai
   ("pays back", "payback") keep working without it.
 - "costs EUR X" (or "cost of", "costs about") is a cost: it may match capex, running cost,
   prices and charges, lost harvest, never a profit ("uses 229,809 m³ of water and costs EUR
-  32,267 a year" was read as a water figure); with "a year" or "to run" in its clause it is a
-  yearly cost, never the investment.
+  32,267 a year" was read as a water figure); with "a year" or "to run" after it, before the next
+  number, it is a yearly cost, never the investment ("costs 498000 EUR and 1816 EUR per field hectare
+  a year" refused the investment until fix 2c).
 - Months are never in the data: a number followed by "month(s)" is refused, and it is no bound
   ("pays back within 14 months" grounded on a payback of 1.1 years).
 - A figure "per hectare" may only match a per-hectare field (capex per ha, yearly cost per ha
@@ -276,7 +277,9 @@ def extract_numbers(text: str) -> list[dict]:
         if months:
             fields = None  # refused in ungrounded_spans: months are the agent's own conversion (fix 2)
         elif money and _COST_BEFORE.search(before):
-            after = re.split(r"[.;,!?\n]", text[m.end():m.end() + 40], maxsplit=1)[0]
+            # up to the next number: in "costs 498000 EUR and 1816 EUR per field hectare a year" the
+            # "a year" is the second amount's (fix 2c, the 300 ha Spain run)
+            after = re.split(r"[.;,!?\n]|\d", text[m.end():m.end() + 40], maxsplit=1)[0]
             # a yearly cost ("costs EUR X a year to run") is never the investment (fix 2)
             fields = _YEARLY_COST_FIELDS if _YEARLY_IN_CLAUSE.search(after) else _COST_FIELDS
         else:

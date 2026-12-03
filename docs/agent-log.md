@@ -639,3 +639,14 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 - **Broke, caught in the browser screenshot**: each table showed a "--- --- ---" row (the markdown rule was escaped before it was filtered out), and the cut source URL `https://www.fao.org/4/x0490e/x` (sources are cut at 120 characters) was auto-linked; Streamlit's markdown links bare URLs even when escaped. Fixed: the rule is filtered before escaping, and a zero-width space after "https:" / "www" keeps URLs plain text. Both have tests now.
 - **Tests**: `tests/test_summary_download.py` (the box test replaced; 9 now): headings, bullets and every line of the file on the page, tables with one line per assumption, untrusted text literal, a failing note left out, no URL linked, and the order heading → summary → download button with no `st.code`. **Browser check** (`tests/browser/summary_download.js`, Chromium, replay and the scripted live screen on :8503; :8501 was the user's own app and was left alone): `raincheck-summary.txt`, `text/plain; charset=utf-8`, no code box, every text line and table cell of the file visible on the page, one font for all bullets (Source Sans). Screenshot `docs/screenshots/ui_escalation_summary.png` replaced.
 - **Result**: 787 passed, 1 xfailed; dry run 21/21. No API spend.
+
+## Day 2, two problems in the user's live runs of 2026-12-03 afternoon (Claude Code, 2026-12-03)
+
+**Asked**: "Yes, fix both": the false rejection and the escalation without a trigger found in the user's three saved live runs (`evals/results/live-ui/live_20261203T143823Z.json`, `…144830Z`, `…145122Z`, saved by the user's own app with `RAINCHECK_SAVE_RUNS`; not committed). Tests first, offline, commit and push after each fix.
+
+**Agent**: Claude Code (Opus 5.5).
+
+### Fix 2c: "costs EUR X and EUR Y … a year" refused the investment
+- **Found**: the 300 ha Spain rotation (canal, SYSTEM_CHOICE, 14:51 UTC) had both answers refused and code removed one true sentence (fix 1 worked, no escalation): "A centre pivot costs 498000 EUR and 1816 EUR per field hectare a year, …". The fix 2 rule "costs EUR X … a year/to run = a yearly cost, never the investment" looked 40 characters past the amount, so the second amount's "a year" made the 498,000 investment a yearly cost. My own fix 2 introduced it.
+- **Fix** (`core/guardrails.py`): the yearly marker counts only up to the next number. "The centre pivot costs EUR 498,000 a year" stays refused.
+- **Tests**: 5 in `tests/test_grounding_plain.py` (the run's sentence failed first; one other phrasing passed by luck, the comma in "1,816" cut the window; three refusals pass before and after). Replay: the only change is that both refused answers of the 14:51 run now ground, so its first answer would have been shown as written. **Result**: offline suite and dry run 21/21 pass. No API spend.

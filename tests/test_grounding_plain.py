@@ -178,3 +178,31 @@ def test_a_loss_carries_along_a_list_of_amounts(text):
 ])
 def test_a_gain_or_another_metric_ends_the_loss_list(text, refused):
     assert bad(text, SLUPSK_FORM, SLUPSK) == refused
+
+
+# ---------------------------------------------------------------- fix 2c: a yearly marker belongs to the amount before it
+
+PIVOT_300 = {  # the 300 ha Spain rotation run of 2026-12-03 14:51 UTC (SYSTEM_CHOICE; values from its trace)
+    "inputs": {"ha": 300},
+    "systems": {"center_pivot": {"capex_eur": 498000, "unwatered_ha": 66.0, "scenarios": {"historical": {
+        "yearly_cost_eur_per_field_ha": 1816, "lost_harvest_eur_mean": 368313}}}},
+}
+
+
+@pytest.mark.parametrize("text", [
+    # the sentence code removed in that run: "a year" belongs to 1816, not to the investment
+    "A centre pivot costs 498000 EUR and 1816 EUR per field hectare a year, and it leaves 66 ha unwatered, "
+    "which loses about 368313 EUR of harvest a year on average.",
+    "The centre pivot costs EUR 498,000 and EUR 1,816 per hectare of the field a year.",
+])
+def test_a_yearly_marker_after_a_later_amount_does_not_make_the_investment_yearly(text):
+    assert bad(text, PIVOT_300) == []
+
+
+@pytest.mark.parametrize("text, refused", [
+    ("The centre pivot costs EUR 498,000 a year.", ["EUR 498,000"]),               # the investment is no yearly cost
+    ("The centre pivot costs EUR 498,000 a year to run.", ["EUR 498,000"]),
+    ("It costs EUR 498,000 to run, and EUR 1,816 per hectare.", ["EUR 498,000"]),
+])
+def test_a_yearly_marker_right_after_the_amount_still_counts(text, refused):
+    assert bad(text, PIVOT_300) == refused
