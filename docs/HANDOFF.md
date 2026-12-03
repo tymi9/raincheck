@@ -1,6 +1,6 @@
 # Handoff
 
-Updated by: Claude Code at 2026-12-03, fixes from real use of the app (one live re-run, user go-ahead, $0.002). Total API spend $2.00 ($7.00 left of $9.00), including the user's own live app runs of 2026-12-03.
+Updated by: Claude Code at 2026-12-03, fixes from real use of the app (one live re-run, user go-ahead, $0.002). Total API spend $2.00 ($7.00 left of $9.00), including the user's own live app runs of 2026-12-03 and two live checks ($0.002 Galicia, $0.003 Tarragona chat).
 
 Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
 
@@ -45,7 +45,7 @@ Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully m
 
 ## In progress
 - Nothing running. Block 4 "done when" (deployed link runs cases 1 and 2) still needs only the deploy.
-- The chat path (`set_field_details`), the map-pin screen and the new prompt rules have not run on Haiku yet (no paid runs allowed today). A live chat run of the Tarragona case (~$0.01, ask first) would show whether Haiku calls `set_field_details` and stops asking for a yield.
+- The chat path ran once on Haiku (Tarragona chat, user go-ahead, $0.0027, `live_20261203T100104Z_tarragona_chat.json`): it said the yield is optional, called `set_field_details`, the part-by-part lookup found la Riera de Gaià, YES, drip, nothing refused. The map-pin screen and the per-round turn cap have still not run live (the place was found).
 
 ## Next 3 steps
 1. **Full v4 run** (~$0.45, ask first): `.venv/bin/python -m evals.run_evals --version v4 --live-search`, all 21 cases, to confirm every fix since v3 (grounding, case 19 channel, web price rule, the 2026-12-03 prompt rules) together; compare with v3 + v3.1–v3.4. Before it, consider eval case 22 for the chat path (needs harness support for scripted farmer replies and a map pin), so the Tarragona failure is in the suite.
@@ -56,6 +56,7 @@ Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully m
 - **Galicia's original refusal is unknown**: the re-run passed. Besides "under 1 year" (fixed), the check refuses per-hectare figures and month conversions ("about 5 months"); those are the agent's own arithmetic and stay refused. The original run had farmer notes; numbers quoted from notes are not a grounding source either.
 - **Chat clarifications**: a question that repeats a number from the farmer's chat ("you wrote 100 ha") is refused like any ungrounded number, since farmer text is not a grounding source; `set_field_details` checks its numbers against the farmer's own messages instead.
 - **Map pin and error screens** are checked by AppTest only, not in a browser (live mode needs the passcode).
+- **Rainfed baseline in dry Spain**: Tarragona potato is modelled at 12.2 t/ha rainfed vs 40 t/ha irrigated, so irrigation looks enormously profitable (NPV EUR 6.4 million on EUR 123,000, payback 0.2 years). Where a crop is never grown rainfed, the comparison overstates the gain; a report limitation, or a reason to compare against the farmer's current practice.
 - **`.venv/bin/streamlit` and `.venv/bin/pytest` have a stale shebang** (they point to the old `Farmers app` folder): use `.venv/bin/python -m streamlit run app.py` and `.venv/bin/python -m pytest`.
 - **Live mode needs `RAINCHECK_DEMO_PASSCODE`**: unset or empty means replay only (fails closed). Tests force it empty and point `RAINCHECK_ENV_FILE` at a missing file, so a developer's `.env` never leaks into them.
 - **Live runs are cheap but the screen check is manual**: `RAINCHECK_SAVE_RUNS` writes the trace; the comparison with the page text was a one-off script, not a test.
