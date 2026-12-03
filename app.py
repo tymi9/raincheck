@@ -445,7 +445,7 @@ def system_choice_screen(trace: dict, series: dict | None) -> None:
 
 
 def keep_in_mind(final: dict) -> None:
-    _, caveats = schemas.farmer_part(final)  # the first 3, most important first; all in the advisor details
+    _, caveats = schemas.farmer_part(final)  # essential warnings + the first others up to 3; all in the advisor details
     if caveats:
         st.markdown("#### Keep in mind")
         for c in caveats:
@@ -459,7 +459,8 @@ def advisor_more_text(final: dict | None) -> None:
         st.markdown("**More reasons from the assistant**")
         st.markdown("\n".join("- " + view.agent_markdown(r) for r in more_reasons))
     if more_caveats:
-        st.markdown(f"**Everything to keep in mind** (the first {schemas.FARMER_CAVEATS} are shown above)")
+        st.markdown(f"**Everything to keep in mind** ({len(final['caveats']) - len(more_caveats)} of them "
+                    "are shown above under Keep in mind)")
         st.markdown("\n".join("- " + view.agent_markdown(c) for c in final["caveats"]))
 
 

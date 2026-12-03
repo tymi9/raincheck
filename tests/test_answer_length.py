@@ -147,6 +147,9 @@ def test_the_web_price_disclosure_must_be_in_the_farmers_part():
     [(_, _, found)] = checks._approved_web_prices(t)
     named = f"The lowest web price found, {min(found):g} EUR/t, was not tested."
     shown = {**t, "final": {**t["final"], "caveats": [named] + t["final"]["caveats"][:2]}}
-    hidden = {**t, "final": {**t["final"], "caveats": ["a", "b", "c", named]}}
+    # an untested web price is an essential warning (Codex review 3): the page shows it even as caveat 4
+    essential = {**t, "final": {**t["final"], "caveats": ["a", "b", "c", named]}}
+    hidden = {**t, "final": {**t["final"], "caveats": ["a", "b", "c", f"Prices as low as {min(found):g} EUR/t exist."]}}
     assert checks.check_web_price_range_disclosed(shown)["passed"]
+    assert checks.check_web_price_range_disclosed(essential)["passed"]
     assert checks.check_web_price_range_disclosed(hidden)["passed"] is False

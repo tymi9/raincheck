@@ -262,7 +262,8 @@ def check_plain_language(trace: dict) -> dict | None:
 
 def check_answer_length(trace: dict) -> dict | None:
     """What the farmer reads is short (eval v4: about 250 words, clarity 3): at most 3 reasons, and the
-    reasons with the first 3 caveats about 120 words (at most 140). Later caveats are advisor details."""
+    reasons with the caveats on the page (`schemas.farmer_part`: the first 3, an essential warning in place
+    of a later one) about 120 words (at most 140). The other caveats are advisor details."""
     final = _final(trace)
     if not final:
         return None
@@ -271,7 +272,7 @@ def check_answer_length(trace: dict) -> dict | None:
     if n_reasons > schemas.FARMER_REASONS:
         problems.append(f"{n_reasons} reasons (at most {schemas.FARMER_REASONS})")
     if words > schemas.FARMER_WORDS_MAX:
-        problems.append(f"{words} words in the reasons and first {schemas.FARMER_CAVEATS} caveats "
+        problems.append(f"{words} words in the reasons and the caveats on the page "
                         f"(about {schemas.FARMER_WORDS}, at most {schemas.FARMER_WORDS_MAX})")
     return _result("answer_length", "clarity", not problems,
                    "; ".join(problems) if problems else f"{n_reasons} reasons, {words} words")
