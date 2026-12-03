@@ -287,7 +287,7 @@ class ScriptedClient:
             best, verdict = calc["best_system_by_field_cost"], SYSTEM_CHOICE
             reasons = self._choice_reasons(calc)
             return self._finish(calc, approval, official, seen_text, verdict, best, reasons)
-        best = calc["best_system_by_annualised_npv"]
+        best = calc["best_system"]  # the agent's view (agent.tools.calc_view)
         s = calc["systems"][best]
         verdict = s["rule_verdict"]
         hist = s["scenarios"]["historical"]

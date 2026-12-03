@@ -718,10 +718,12 @@ REVISION_REQUEST = ('Code: the farmer pressed "Change assumptions" after seeing 
                     "assumption before you answer. Call request_user_approval again with the same price choices and "
                     "wait for the farmer.")
 
-HIST_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benefit_eur", "share_years_pays",
+# The agent's view names nothing the farmer must not read (eval v4 case 1 wrote "best annualised result"): no
+# annualised total profit (it only ranks the systems: `best_system`), "investment per year" for the capital charge.
+HIST_FIELDS = ("npv_eur", "payback_years", "mean_net_benefit_eur", "share_years_pays",
                "wet_year", "wet_year_p10_eur", "dry_year", "dry_year_p90_eur", "water_m3_mean", "water_m3_dry_year",
                "rainfed_yield_t_ha_mean", "irrigated_yield_t_ha_mean", "yield_gain_t_ha_mean", "yield_gain_pct_mean")
-OTHER_FIELDS = ("npv_eur", "annualised_npv_eur", "payback_years", "mean_net_benefit_eur")
+OTHER_FIELDS = ("npv_eur", "payback_years", "mean_net_benefit_eur")
 CHOICE_FIELDS = ("water_m3_mean", "water_m3_dry_year", "running_cost_eur_mean", "lost_harvest_eur_mean",
                  "yearly_cost_eur_per_field_ha", "rainfed_yield_t_ha_mean", "irrigated_yield_t_ha_mean")
 
@@ -733,8 +735,9 @@ def system_choice_view(summary: dict) -> dict:
     systems = {}
     for key, s in summary["systems"].items():
         systems[key] = {
-            **{k: s[k] for k in ("capex_eur", "annual_capital_charge_eur", "lifetime_years", "coverage",
+            **{k: s[k] for k in ("capex_eur", "lifetime_years", "coverage",
                                  "irrigated_ha", "unwatered_ha", "suitable_for_field", "suitability_note")},
+            "investment_per_year_eur": s["annual_capital_charge_eur"],
             "historical": {f: s["scenarios"]["historical"][f] for f in CHOICE_FIELDS},
         }
     return {
@@ -770,7 +773,7 @@ def calc_view(summary: dict) -> dict:
             "scenarios": {"historical": hist, **{n: {f: sc[n][f] for f in OTHER_FIELDS} for n in ("future", "low_price")}},
         }
     return {
-        "best_system_by_annualised_npv": summary["best_system_by_annualised_npv"],
+        "best_system": summary["best_system_by_annualised_npv"],
         "low_price_drop_pct": summary["inputs"]["low_price_drop_pct"],
         "ym_t_ha": summary["ym_t_ha"],
         "yield_calibration": {c: v["status"] for c, v in summary["yield_calibration"].items()},

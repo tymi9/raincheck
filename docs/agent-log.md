@@ -693,3 +693,8 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 - A metric word right after an amount ("70,200 EUR investment") belongs to that amount: it no longer reaches the next amount, and it restricts its own amount when no word before it does ("1,639 EUR investment" is refused). A year before the word is no amount ("the 2020-2024 prices").
 - `grounding_sources` adds the numbers of each crop price row's source text (`source_text_numbers`, keyed under the row id, so only price claims and bare numbers use them; years and product codes left out): the Eurostat yearly prices behind a default, the web price range.
 - **Replay**: all 5 answers v4 refused (cases 14, 16 twice, 21 twice) now pass; every saved final answer still passes. 823 passed, 1 xfailed.
+
+**Fix 2, "annualised" out of the agent's view** (`agent/tools.calc_view`, `system_choice_view`; tests `tests/test_agent_view_plain.py`, 5, 4 failed first):
+- The calculator result the agent reads has `best_system` instead of `best_system_by_annualised_npv`, no `annualised_npv_eur` (it only ranks the systems; the value stays in the calculator output, the UI's advisor table and the grounding sources), and `investment_per_year_eur` instead of `annual_capital_charge_eur` in the SYSTEM_CHOICE view ("capital charge" is also a `plain_language` term). The calculator's own keys are unchanged.
+- Prompt rule (frozen text, logged here): "the calculator gives best_system, compared over each system's life". The forbidden-word list still names "annualised". The scripted agent reads `best_system`.
+- Not renamed: `npv_eur`, `capex_eur`, `scenarios`, `wet_year_p10_eur`, `ym_t_ha`, `rule_verdict`. The prompt refers to them and forbids writing them, and no v4 answer did. 828 passed, 1 xfailed.
