@@ -59,7 +59,8 @@ python -m evals.run_evals --dry-run
 ```
 
 - `python -m pytest` runs the offline unit tests (929, no network, no API). `pytest -m live` calls only free public data APIs.
-- `python -m evals.run_evals --dry-run` runs all 21 eval cases with a scripted agent and cached data, at no cost.
+- `python -m evals.run_evals --dry-run` runs all 21 eval cases with a scripted agent and cached data, at no cost. On a fresh clone it uses the weather seed and the recorded price fixtures.
+- `python -m ui.ready seed` rebuilds `data/weather_seed/`, the eval pins' weather that ships with the app, from the local cache.
 - `python -m evals.run_evals --version vN` runs the paid eval (agent and judge); `--rejudge vN` re-grades saved traces.
 - `python -m ui.demo_runs build --from v5` rebuilds the replay files. It is free and needs the local weather cache.
 
@@ -164,7 +165,8 @@ Details are in `docs/report.md` (sections 1 and 2) and `docs/HANDOFF.md` (known 
 
 **Deployment:**
 - **The deployed budget cap counts per container**, because the usage log is lost when the container restarts.
-- **No weather cache is seeded** on the deployed app, so live runs there call Open-Meteo directly. Its free tier counts a 30-year request as about 780 calls, so a new location uses about 3,000 of the 5,000-an-hour limit. When a download is refused even after the retry, the run stops with a plain message. Locally the message offers the eval pins already in the cache as one-click buttons; on the deployed app there are none to offer until the cache is seeded.
+- **Only the six eval pins' weather ships with the app** (`data/weather_seed/`, 1.7 MB), so live runs elsewhere call Open-Meteo directly. Its free tier counts a 30-year request as about 780 calls, so a new location uses about 3,000 of the 5,000-an-hour limit. When a download is refused even after the retry, the run stops with a plain message and offers the six pins (Poznań, Słupsk, Valladolid, Oviedo, Toledo, Andalusia) as one-click buttons that need no download.
+- **The seeded history expires on 15 January 2027**, when the 30-year window moves to 1997–2026. From then on the pins drop out of the offer until the seed is rebuilt (`python -m ui.ready seed` after an analysis at each pin).
 
 ## More
 

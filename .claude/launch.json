@@ -54,6 +54,26 @@
         "true"
       ],
       "port": 8504
+    },
+    {
+      "name": "raincheck-scripted-fresh",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "RAINCHECK_ENV_FILE=/nonexistent",
+        "RAINCHECK_DEMO_PASSCODE=local-screens",
+        "RAINCHECK_SIMULATE_WEATHER_LIMIT=1",
+        "RAINCHECK_CACHE_DIR=/private/tmp/claude-501/s/061088139199/scratchpad/empty_cache",
+        ".venv/bin/python",
+        "-m",
+        "streamlit",
+        "run",
+        "evals/scripted_app.py",
+        "--server.port",
+        "8505",
+        "--server.headless",
+        "true"
+      ],
+      "port": 8505
     }
   ]
 }

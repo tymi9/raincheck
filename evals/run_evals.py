@@ -33,7 +33,6 @@ triage, and refuses a version that already has a row.
 from __future__ import annotations
 
 import argparse
-import gzip
 import json
 import re
 import sys
@@ -71,15 +70,15 @@ def _fixture_for(url: str, params: dict | None) -> Path | None:
 
 
 def offline_fetch(url: str, params: dict | None = None, **_: Any) -> dict:
-    """Cache only (data/cache/), then recorded fixtures; never the network."""
-    path = http._cache_dir() / f"{http.cache_key(url, params)}.json.gz"
-    if path.exists():
-        with gzip.open(path, "rt") as stream:
-            return {"ok": True, "data": json.load(stream), "cached": True}
+    """Cache only (data/cache/, then the weather seed), then recorded fixtures; never the network."""
+    key = http.cache_key(url, params)
+    cached = http._read_cache(key)
+    if cached is not None:
+        return {"ok": True, "data": cached, "cached": True}
     fixture = _fixture_for(url, params)
     if fixture and fixture.exists():
         return {"ok": True, "data": json.loads(fixture.read_text()), "cached": True}
-    return {"ok": False, "error": f"not cached ({path.name}); the dry run makes no network calls"}
+    return {"ok": False, "error": f"not cached ({key}.json.gz); the dry run makes no network calls"}
 
 
 def select_cases(cases: list[dict], spec: str | None) -> list[dict]:

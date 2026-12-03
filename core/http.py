@@ -5,7 +5,9 @@ Every call returns a dict: `{"ok": True, "data": ..., "cached": bool}` or
 becomes a tool result the agent can react to instead of a crash (SPEC section 6).
 
 The cache key is the full request (URL + sorted params). Successful responses are
-stored gzipped in `data/cache/` (gitignored); errors are never cached.
+stored gzipped in `data/cache/` (gitignored); errors are never cached. A miss there falls
+back to `data/weather_seed/` (tracked, read only): the eval pins' weather, so a fresh
+deploy can offer them when the weather service's free limit is used up (`ui.ready`).
 Failure injection for evals happens one level up, in the agent's tool dispatch.
 """
 from __future__ import annotations
@@ -22,6 +24,7 @@ from urllib.parse import urlencode
 import requests
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / "data" / "cache"
+SEED_DIR = Path(__file__).resolve().parent.parent / "data" / "weather_seed"
 DEFAULT_TIMEOUT_S = 10.0
 RETRY_PAUSE_S = 1.0
 USER_AGENT = "RainCheck/0.1 (irrigation feasibility course project)"
@@ -52,15 +55,23 @@ def _cache_dir() -> Path:
     return Path(override) if override else CACHE_DIR
 
 
+def _seed_dir() -> Path:
+    override = os.environ.get("RAINCHECK_SEED_DIR")
+    return Path(override) if override else SEED_DIR
+
+
 def _read_cache(key: str) -> Any | None:
-    path = _cache_dir() / f"{key}.json.gz"
-    if not path.exists():
-        return None
-    try:
-        with gzip.open(path, "rt", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
+    """The cached response, else the seed's (read only), else None."""
+    for directory in (_cache_dir(), _seed_dir()):
+        path = directory / f"{key}.json.gz"
+        if not path.exists():
+            continue
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def _write_cache(key: str, data: Any) -> None:

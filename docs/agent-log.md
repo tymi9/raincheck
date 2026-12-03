@@ -774,3 +774,21 @@ Each grounding fix was checked against every saved text (v1, v2, v3, v3.1, live-
 - SPEC §6 has the change note. `core/model.py` is untouched. 944 passed, 1 xfailed; dry run 21/21.
 
 **Limits**: the deployed app has no weather cache (`data/cache/` is gitignored), so on Streamlit Cloud nothing is ready and the screen says "try again later" until the pins are seeded. The cache keys include the 30-year window, which moves on 15 January, so seeded pins need refreshing then. A daily or hourly 429 still waits 61 s before its one retry.
+
+## Day 2, the eval pins' weather in the repo (Claude Code, 2026-12-03)
+
+**Asked**: "Yes, add it", to my question whether to add the six eval pins' weather to the repo so the deployed app can offer them on the weather-limit screen.
+
+**Agent**: Claude Code (Opus 5.5). No API spend.
+
+**Why**: `data/cache/` is gitignored, so on Streamlit Cloud no pin was ready and the limit screen could only say "try again later" (the limit of the previous entry).
+
+**Changes** (tests `tests/test_weather_seed.py`, 11, written before the code):
+- `data/weather_seed/` (tracked): the 12 responses a run at the six pins reads, one ERA5 history (1996–2025) and one CMIP6 projection per pin, 1.66 MB, byte copies of the local cache. `README.md` there gives the source and licence (Open-Meteo, CC BY 4.0) and the expiry.
+- `core/http.py`: `_read_cache` tries `data/cache/`, then the seed (`RAINCHECK_SEED_DIR` overrides it). Downloads are still written to `data/cache/` only. `tests/conftest.py` points the seed at an empty tmp dir, so no test reads it unless it asks.
+- `ui/ready.py`: `pin_files` records the cache files a run at each ready pin reads (the real weather client on the cache alone, as the readiness check); `build_seed` / `python -m ui.ready seed` copies exactly those, removes the seed's others and refuses, changing nothing, when a pin is missing. The readiness memo is keyed by the seed dir too.
+- `evals/run_evals.offline_fetch` reads through `http._read_cache`, so the dry run and the scripted harnesses see the seed like the app. With an empty cache the dry run passes 21/21.
+- `.claude/launch.json` "raincheck-scripted-fresh" (port 8505): the simulated-limit harness with an empty cache. Checked in the browser: a Kraków pin showed the message and all six buttons; "Toledo, Spain" started a new analysis with the same 25 ha field and reached the approval table; the cache folder stayed empty; no server errors.
+- 955 passed, 1 xfailed; dry run 21/21 (with and without the local cache). No calculation or agent change.
+
+**Limits**: the history window moves on 15 January 2027, after which the seed's history no longer matches and the pins drop out of the offer until the seed is rebuilt (an analysis at each pin, then `python -m ui.ready seed`); a test pins both sides of that date. The climate request does not depend on the date. Locations other than the six pins still download on the deployed app.
