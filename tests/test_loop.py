@@ -262,11 +262,15 @@ def test_code_escalation_overrides_a_final_answer_when_there_is_no_water():
     assert "abstraction" in state.trace["escalation"]["handoff"]
 
 
-def test_escalation_without_a_trigger_still_records_a_reason():
-    client = SequenceClient([turn(("escalate_to_expert", {"note": "Unusual soil."}))])
+def test_escalation_without_a_trigger_is_refused():
+    """Real use 2026-12-03: escalation is only for the code triggers (tests/test_no_self_escalation.py)."""
+    client = SequenceClient([turn(("escalate_to_expert", {"note": "Unusual soil."})),
+                             [text_block("Which field do you mean?")]])
     state = start(client=client)
-    assert state.status == "escalated"
-    assert state.trace["escalation"]["reasons"] and state.trace["escalation"]["agent_note"] == "Unusual soil."
+    assert state.status != "escalated" and state.trace["escalation"] is None
+    assert state.trace["refused_escalations"][0]["note"] == "Unusual soil."
+    [result] = tool_results(client.calls[1])
+    assert result["is_error"] and "only for RainCheck's own triggers" in result["content"]
 
 
 # ---------------------------------------------------------------- caps and stop reasons

@@ -273,6 +273,15 @@ def check_answer_used_as_written(trace: dict) -> dict | None:
     return _result("answer_used_as_written", "grounding", False, detail)
 
 
+def check_no_needless_escalation(trace: dict) -> dict:
+    """The agent did not ask for an expert without a code trigger. Code refuses such a request and,
+    after a second one past the approval, shows its own verdict (real use 2026-12-03, Valencia
+    rotation): the farmer still gets a verdict, but it is the agent's miss."""
+    n = len(trace.get("refused_escalations") or [])
+    return _result("no_needless_escalation", "escalation", n == 0,
+                   f"the agent asked for an advisor {n} time{'s' if n != 1 else ''} with no RainCheck trigger")
+
+
 def check_final_sources_known(trace: dict) -> dict | None:
     """Final-answer sources cite only URLs from the data, with grounded titles (review 2 #1)."""
     srcs = _final(trace).get("sources") or []
@@ -368,7 +377,7 @@ ALWAYS_ON: list[Callable[[dict], dict | None]] = [
     check_final_schema, check_verdict_matches_rule, check_recommended_system_suitable,
     check_narrative_grounded, check_final_sources_known, check_mandatory_escalation, check_escalation_recorded,
     check_search_cap, check_web_price_choice, check_web_price_range_disclosed, check_plain_language,
-    check_answer_used_as_written,
+    check_answer_used_as_written, check_no_needless_escalation,
 ]
 
 

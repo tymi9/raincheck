@@ -12,7 +12,8 @@ calculator result instead (`code_reasons`, `code_caveats`) when:
 - what is left still fails the check.
 Sources with a URL the data does not hold, or an ungrounded number in the title, are dropped.
 `trace["answer_cleanup"]` logs the agent's answer, every removed sentence and why code wrote
-the text. Escalation stays for the real triggers (`guardrails.escalation_reasons`).
+the text. Escalation stays for the real triggers (`guardrails.escalation_reasons`); an agent that
+asks for an expert twice without one gets `code_answer` (`agent.tools._escalate_tool`).
 """
 from __future__ import annotations
 
@@ -223,4 +224,16 @@ def clean_answer(final: Any, calc: dict, sources: list[Any], trace: dict) -> tup
     if why:
         shown.update(reasons=code_reasons(calc, system), caveats=code_caveats(trace))
         record.update(text_by_code=True, why=why)
+    return shown, record
+
+
+def code_answer(calc: dict, trace: dict, why: str) -> tuple[dict, dict]:
+    """Code's own answer when the agent gave none: after a second escalation request without a
+    code trigger (real use 2026-12-03, Valencia rotation). Same verdict and text as `clean_answer`
+    writes, logged with `escalation_refused`."""
+    system, verdict, recommended = code_choice(None, calc)
+    shown = {"verdict": verdict, "recommended_system": recommended, "reasons": code_reasons(calc, system),
+             "caveats": code_caveats(trace), "sources": code_sources(trace)}
+    record = {"agent_answer": None, "removed": [], "removed_sources": [], "removed_share": 0.0,
+              "text_by_code": True, "why": why, "escalation_refused": True}
     return shown, record

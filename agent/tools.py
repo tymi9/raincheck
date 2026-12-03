@@ -118,8 +118,10 @@ TOOLS: list[dict] = [
     },
     {
         "name": "escalate_to_expert",
-        "description": "Stop the analysis and hand the case to a human expert (agronomist or cooperative advisor). "
-                       "Code adds its own triggers and a handoff summary. `note`: why, in plain words for the farmer.",
+        "description": "Only when code lists a required escalation (no or unknown water source, a field over 500 ha, "
+                       "an investment over EUR 250,000, an unverified default price): stop the analysis and hand the "
+                       "case to a human expert (agronomist or cooperative advisor) with code's reasons and a handoff "
+                       "summary. Without one, code refuses the call. `note`: why, in plain words for the farmer.",
         "input_schema": {"type": "object", "properties": {"note": {"type": "string"}},
                          "required": ["note"], "additionalProperties": False},
     },
@@ -226,6 +228,7 @@ class RunContext:
     calc_assumptions_id: str | None = None             # the approval the calculator result belongs to
     superseded_result: bool = False                    # the last request withdrew a calculator result
     consistency_failures: int = 0
+    escalation_refusals: int = 0                         # escalate_to_expert without a code trigger (refused)
     message_failures: int = 0
     code_notes: list = field(default_factory=list)      # code messages sent after the next tool results
     farmer_texts: list = field(default_factory=list)    # chat run: the farmer's own words (set_field_details numbers)
@@ -830,15 +833,96 @@ def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
 
 # ---------------------------------------------------------------- finishing
 
-LOW_CONFIDENCE = "The assistant was not sure enough about this field and asked for an advisor to check it."
+# Escalation is only for the code triggers (real use 2026-12-03, Valencia 30 ha rotation: the agent asked for an
+# expert after the approval, before any calculation, and the farmer got no verdict). A request without a trigger
+# is refused with the next step; a second one after the approval makes code finish with its own verdict.
+ESCALATION_REFUSED = ("escalate_to_expert is only for RainCheck's own triggers (no or unknown water source, a field over "
+                      "500 ha, an investment over EUR 250,000, an unverified default price), and none applies to this "
+                      "field, so the case was not handed over.")
+DATA_FAILED = ("RainCheck could not load or calculate the data for this field just now, so it cannot give a verdict. "
+               "Please try again in a few minutes.")
+DATA_TOOLS = ("get_weather_history", "get_climate_projection")  # without them nothing can be calculated
+
+
+def _failed_data_tools(ctx: RunContext) -> list[str]:
+    """Data tools whose last call in this run failed."""
+    last: dict[str, bool] = {}
+    for call in ctx.trace["tool_calls"]:
+        if call["name"] in DATA_TOOLS:
+            last[call["name"]] = bool(call["ok"])
+    return [name for name, ok in last.items() if not ok]
+
+
+def _data_failed(ctx: RunContext, failed: list[str]) -> ToolOutcome:
+    """The data the run needs did not load: an error the farmer can retry, not an expert case."""
+    ctx.trace["status"] = "error"
+    ctx.trace["error"] = f"data failed ({', '.join(failed)}); the agent asked for an expert"
+    ctx.trace["error_message"] = DATA_FAILED
+    return ToolOutcome({"ok": True, "status": "error"}, control="done")
+
+
+def _calc_current(ctx: RunContext) -> bool:
+    approval = ctx.trace.get("approval") or {}
+    return (bool(ctx.trace.get("calculator")) and bool(approval.get("approved"))
+            and ctx.calc_assumptions_id == approval.get("assumptions_id"))
+
+
+def _next_step(ctx: RunContext) -> str:
+    approval = ctx.trace.get("approval") or {}
+    if ctx.chat_only:
+        return "call set_field_details with the field the farmer described, or ask the farmer for what is missing"
+    if approval.get("approved"):
+        if _calc_current(ctx):
+            return "call submit_final_answer with the calculator's verdict"
+        return f"call calculate_irrigation_roi with assumptions_id {approval['assumptions_id']}"
+    return "gather the data and call request_user_approval"
+
+
+def _accept(ctx: RunContext, answer: dict) -> ToolOutcome:
+    """Show a checked final answer; code triggers still override it."""
+    ctx.trace["final"] = answer
+    reasons = escalation_now(ctx, answer["recommended_system"])
+    if reasons:  # code triggers override the agent's choice to finish
+        return _escalate(ctx, reasons, None)
+    ctx.trace["status"] = "done"
+    return ToolOutcome({"ok": True, "status": "done"}, control="done")
+
+
+def _code_finish(ctx: RunContext) -> ToolOutcome | None:
+    """After the second refused escalation: the calculator on the approved assumptions (run by code
+    if the agent did not) and code's own verdict and text. None before an approval."""
+    approval = ctx.trace.get("approval") or {}
+    if not approval.get("approved"):
+        return None
+    if not _calc_current(ctx):
+        if dispatch(ctx, "calculate_irrigation_roi", {"assumptions_id": approval["assumptions_id"]}).is_error:
+            return _data_failed(ctx, ["calculate_irrigation_roi"])
+    answer, ctx.trace["answer_cleanup"] = answer_cleanup.code_answer(
+        ctx.trace["calculator"], ctx.trace,
+        "the assistant asked for an advisor twice although none of RainCheck's triggers applies")
+    return _accept(ctx, answer)
 
 
 def _escalate_tool(ctx: RunContext, note: str = "") -> ToolOutcome:
     calc = ctx.trace.get("calculator")
     reasons = escalation_now(ctx, calc_model.code_best_system(calc) if calc else None)
-    if not reasons:
-        reasons = [LOW_CONFIDENCE]
-    return _escalate(ctx, reasons, str(note)[:1500] or None)
+    note = str(note)[:1500] or None
+    if reasons:
+        return _escalate(ctx, reasons, note)
+    failed = _failed_data_tools(ctx)
+    if failed:
+        return _data_failed(ctx, failed)
+    ctx.escalation_refusals += 1
+    step = _next_step(ctx)
+    ctx.trace["refused_escalations"].append({"note": note, "next_step": step})
+    if ctx.escalation_refusals >= 2:
+        finished = _code_finish(ctx)
+        if finished is not None:
+            return finished
+    return _error(f"{ESCALATION_REFUSED} Continue: {step}. Finish with submit_final_answer even when you are unsure, "
+                  "and put the doubt in the caveats in plain words (for example that an advisor can check the soil on "
+                  "site). A second request after the farmer's approval makes code show the calculator's verdict "
+                  "without your text.")
 
 
 def _submit(ctx: RunContext, **final: Any) -> ToolOutcome:
@@ -864,12 +948,7 @@ def _submit(ctx: RunContext, **final: Any) -> ToolOutcome:
                           + ". Fix it and call submit_final_answer again. After a second failure code shows the "
                             "calculator's verdict and leaves out every sentence whose numbers do not match.")
         answer, ctx.trace["answer_cleanup"] = answer_cleanup.clean_answer(final, calc, sources, ctx.trace)
-    ctx.trace["final"] = answer
-    reasons = escalation_now(ctx, answer["recommended_system"])
-    if reasons:  # code triggers override the agent's choice to finish
-        return _escalate(ctx, reasons, None)
-    ctx.trace["status"] = "done"
-    return ToolOutcome({"ok": True, "status": "done"}, control="done")
+    return _accept(ctx, answer)
 
 
 HANDLERS: dict[str, Callable[..., ToolOutcome]] = {
@@ -898,6 +977,8 @@ def _summary_for_trace(name: str, content: Any) -> Any:
         # withheld findings never reach the agent or the grounding sources
         return {"findings": [{"id": f["id"], "url": f["url"], "value_eur_t": f["value_eur_t"]}
                              for f in content.get("findings", [])]}
+    if name == "escalate_to_expert" and isinstance(content, dict):  # escalated, refused, error or code's verdict
+        return {"ok": content.get("ok"), "status": content.get("status")}
     if name in ("escalate_to_expert", "submit_final_answer", "calculate_irrigation_roi"):
         return {"ok": content.get("ok")} if isinstance(content, dict) else None  # calculator is in trace["calculator"]
     return content

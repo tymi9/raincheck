@@ -54,7 +54,7 @@ cases:
     input: {lat: 52.41, lon: 16.93, ha: 60, crops: [maize, potato, sugar_beet], water_source: well}
     harness: {approval: auto, live_search: false}
     expect:
-      status_in: [done, escalated]   # capex 94-144k, under the 250k trigger; the agent may still escalate on low confidence
+      status_in: [done]   # capex 94-144k, under the 250k trigger; code refuses an escalation without a trigger (2026-12-03)
       required_tools: [calculate_irrigation_roi]
       per_crop_dominant: potato
     hypothesis: true

@@ -84,7 +84,14 @@ def _step_text(call: dict) -> str:
         return "Prepared the assumptions for your approval"
     if name == "calculate_irrigation_roi":
         return "Calculated the three irrigation systems with past weather, the future climate and lower prices"
-    if name == "escalate_to_expert":
+    if name == "escalate_to_expert":  # only code triggers escalate (real use 2026-12-03)
+        status = summary.get("status")
+        if not ok:
+            return "Asked to pass the case to an expert; refused, as no RainCheck reason for one applies"
+        if status == "error":
+            return "Stopped: the data for this field could not be loaded (no expert review)"
+        if status == "done":
+            return "Asked again for an expert; RainCheck gave its own verdict instead"
         return "Passed the case to an expert"
     if name == "submit_final_answer":
         return "Wrote the answer; code checked it" if ok else "The answer failed the code check; the assistant retried"
@@ -590,6 +597,9 @@ def agent_markdown(text: Any) -> str:
 def why_caption(trace: dict) -> str:
     """Under "Why": who wrote the text and what code did to it (real use 2026-12-03, fix 1)."""
     cleanup = trace.get("answer_cleanup") or {}
+    if cleanup.get("escalation_refused"):
+        return ("Written by RainCheck from the calculator result: the assistant asked for an advisor, but none of "
+                "RainCheck's reasons for one applies to this field.")
     if cleanup.get("text_by_code"):
         return ("Written by RainCheck from the calculator result: the assistant's explanation did not pass the "
                 "number check, so it is not shown.")

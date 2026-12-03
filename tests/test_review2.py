@@ -87,7 +87,9 @@ def test_1_chat_only_reply_that_fails_twice_is_replaced_by_code_text():
 ])
 def test_1_escalation_note_that_fails_the_check_is_withheld_from_screen_and_handoff(text):
     """Probe `escalation_note`: the note was copied unchecked into the handoff."""
-    s = loop.start_run(POZNAN, client=SequenceClient([[tool_block("escalate_to_expert", {"note": text}, "x")]]),
+    # no water: a code trigger, so the escalation goes ahead (without one it is refused since 2026-12-03)
+    s = loop.start_run({**POZNAN, "water_source": "none"},
+                       client=SequenceClient([[tool_block("escalate_to_expert", {"note": text}, "x")]]),
                        services=make_services())
     esc = s.trace["escalation"]
     assert s.status == "escalated" and esc["agent_note"] is None
@@ -460,9 +462,11 @@ def test_8_place_name_payload_in_the_handoff_cannot_close_the_run_block():
 
 def test_8_note_payload_is_escaped_in_the_note_and_the_handoff():
     """Probe `judge_handoff_boundary`: two closing </run> tags."""
-    s = loop.start_run(POZNAN, client=SequenceClient([[tool_block("escalate_to_expert", {"note": PAYLOAD}, "e")]]),
+    form = {**POZNAN, "water_source": "none"}  # a code trigger: the escalation and its handoff happen
+    s = loop.start_run(form, client=SequenceClient([[tool_block("escalate_to_expert", {"note": PAYLOAD}, "e")]]),
                        services=make_services())
-    _assert_safe(judge.judge_prompt({"input": POZNAN}, s.trace))
+    assert s.status == "escalated" and s.trace["escalation"]["handoff"]
+    _assert_safe(judge.judge_prompt({"input": form}, s.trace))
 
 
 @pytest.mark.parametrize("where", ["caveats", "reasons", "source_title", "warning", "withheld_note"])
