@@ -467,7 +467,7 @@ SUMMARY_MIME = "text/plain"
 
 
 def summary_text(trace: dict) -> str:
-    """The advisor summary of an escalated run as plain text (download and copy box)."""
+    """The advisor summary of an escalated run as plain text (the download)."""
     handoff = (trace.get("escalation") or {}).get("handoff")
     return plain_text(handoff) if handoff else ""
 
@@ -495,6 +495,91 @@ def plain_text(md: str) -> str:
             out.append(_plain_line(lines[i]))
         i += 1
     return "\n".join(out).rstrip() + "\n"
+
+
+# Markdown on the page links bare URLs ("https://…", "www.…") even when escaped; a zero-width space
+# keeps them plain text. In the summary they are cut sources (a broken link) or web pages.
+_BARE_URL = re.compile(r"(?i)\b(https?|ftp)(\\?:)(?=//)|\b(www)(?=\\?\.)")
+
+
+def _no_autolink(md: str) -> str:
+    return _BARE_URL.sub(lambda m: (m.group(1) + m.group(2) if m.group(1) else m.group(3)) + "\u200b", md)
+
+
+def _summary_text(text: str) -> str:
+    return _no_autolink(md_escape(_plain_line(text).strip()))
+
+
+def _md_table(block: list[str]) -> str:
+    rows = [[c.strip() for c in r.strip().strip("|").split("|")] for r in block]
+    rows = [r for r in rows if not all(re.fullmatch(r":?-{2,}:?", c) for c in r)]  # the |---| rule, before escaping
+    rows = [[_summary_text(c) for c in r] for r in rows]
+    n = max(len(r) for r in rows)
+    rows = [r + [""] * (n - len(r)) for r in rows]
+    line = (lambda r: "| " + " | ".join(r) + " |")
+    return "\n".join([line(rows[0]), "|" + "|".join([" --- "] * n) + "|", *(line(r) for r in rows[1:])])
+
+
+NOTE_NOT_SHOWN = "The assistant's note did not pass the code check, so it is not shown."
+
+
+def summary_markdown(md: str, *, note_ok: bool = True) -> str:
+    """The advisor summary as normal page content (follow-up 2026-12-03: the monospace box was hard
+    to read): the same text as the .txt file, in the page's own font. The title is left out (the page
+    has its heading "Summary for your advisor"); sections become small headings (#####), bullets stay
+    bullets, tables stay tables. Every text is escaped (`md_escape`) and bare URLs are not linked
+    (`_no_autolink`), since the summary carries farmer input, approved sources and the assistant's
+    note, whose markdown is stripped as everywhere on the page. The note is shown only when it passes
+    the page's check (`note_ok`, see `agent_note`)."""
+    blocks: list[str] = []
+    bullets: list[str] = []
+    para: list[str] = []
+
+    def flush() -> None:
+        if bullets:
+            blocks.append("\n".join(bullets))
+            bullets.clear()
+        if para:
+            blocks.append("  \n".join(para))
+            para.clear()
+
+    lines = str(md or "").splitlines()
+    i, skip_note = 0, False
+    while i < len(lines):
+        line = lines[i]
+        heading = re.match(r"^\s{0,3}(#{1,6})\s+(.*)$", line)
+        if heading:
+            flush()
+            skip_note = False
+            if len(heading.group(1)) > 1:  # the title (#) is the page's own heading
+                blocks.append("##### " + _summary_text(heading.group(2)))
+        elif skip_note:
+            pass  # the note runs to the next section
+        elif line.startswith("Assistant's note") and not note_ok:
+            flush()
+            blocks.append(md_escape(NOTE_NOT_SHOWN))
+            skip_note = True
+        elif line.lstrip().startswith("|"):
+            flush()
+            block = []
+            while i < len(lines) and lines[i].lstrip().startswith("|"):
+                block.append(lines[i])
+                i += 1
+            blocks.append(_md_table(block))
+            continue
+        elif re.match(r"^\s*[-*+]\s+", line):
+            if para:
+                flush()
+            bullets.append("- " + _summary_text(re.sub(r"^\s*[-*+]\s+", "", line)))
+        elif not line.strip():
+            flush()
+        else:
+            if bullets:
+                flush()
+            para.append(_summary_text(line))
+        i += 1
+    flush()
+    return "\n\n".join(blocks)
 
 
 def agent_markdown(text: Any) -> str:

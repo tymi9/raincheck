@@ -2,9 +2,12 @@
 //
 // Opens an escalated run, clicks "Download the summary for your advisor (text file)" and prints
 // the file name Chromium would save (Playwright's suggestedFilename, taken from the
-// Content-Disposition header), the media response headers, the saved file's first line and the
-// copyable summary box. Exits 1 when the name is not raincheck-summary.txt, the type is not
-// "text/plain; charset=utf-8", or the box text differs from the file.
+// Content-Disposition header), the media response headers, the saved file's first line, and
+// whether the summary is on the page as normal content (no monospace box, every text line of the
+// file visible, its bullets in the same font as the "Why" bullets above it). Exits 1 when the name
+// is not raincheck-summary.txt, the type is not "text/plain; charset=utf-8", or the page check fails.
+// HA and WATER (the option's text) change the live field, e.g. HA=600 WATER=Well for an escalation
+// after the calculation, with tables in the summary.
 //
 // Replay (free):  streamlit run app.py --server.port 8501
 //                 node tests/browser/summary_download.js http://localhost:8501 <outdir>
@@ -45,10 +48,10 @@ async function runLiveNoWater(page) {
   await page.getByLabel("Longitude").fill("16.93");
   await page.getByLabel("Longitude").press("Tab");
   await page.waitForTimeout(2500);
-  await page.getByLabel("Field size (ha)").fill("50");
+  await page.getByLabel("Field size (ha)").fill(process.env.HA || "50");
   await page.getByLabel("Field size (ha)").press("Tab");
   await page.locator('[data-testid="stSelectbox"]').filter({ hasText: "Water source" }).click();
-  await page.keyboard.type("No water");
+  await page.keyboard.type(process.env.WATER || "No water");
   await page.keyboard.press("Enter");
   await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Check my field" }).click();
@@ -82,12 +85,19 @@ async function runLiveNoWater(page) {
   await download.saveAs(saved);
   await page.waitForTimeout(1000);
   const text = fs.readFileSync(saved, "utf8");
-  const box = page.locator('[data-testid="stCode"]').filter({ hasText: text.split("\n")[0] });
-  const boxText = (await box.count()) ? (await box.first().locator("code").innerText()) : null;
-  const copyButton = (await box.count()) ? await box.first().locator("button").count() : 0;
+  const main = page.locator('[data-testid="stMain"]');
+  const pageText = (await main.innerText()).replace(/\u200b/g, "").replace(/\s+/g, " ");  // the page keeps URLs unlinked with a zero-width space
+  const lines = text.split("\n").slice(2).map((x) => x.replace(/^• /, "").trim())
+    .filter((x) => x && !/^[-= ]+$/.test(x) && !x.includes("  "));  // table rows are checked cell by cell below
+  const cells = text.split("\n").filter((x) => x.includes("  ") && !/^[-= ]+$/.test(x))
+    .flatMap((x) => x.split(/ {2,}/)).map((x) => x.trim()).filter(Boolean);
+  const missing = [...lines, ...cells].filter((x) => !pageText.includes(x.replace(/\s+/g, " ")));
+  const fonts = await main.locator("li").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).fontFamily))]);
+  const headings = await main.locator("h5").allInnerTexts();
+  const codeBoxes = await page.locator('[data-testid="stCode"]').count();
   if (process.env.SHOT) {
-    await box.first().scrollIntoViewIfNeeded();
-    await page.screenshot({ path: process.env.SHOT });
+    await main.locator("h4", { hasText: "Summary for your advisor" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: process.env.SHOT, fullPage: !!process.env.FULL });
   }
   // the media response is fetched by the download; ask for it again for its headers if it was not seen
   if (!media.some((m) => m.url === download.url())) {
@@ -99,11 +109,11 @@ async function runLiveNoWater(page) {
   const result = {
     suggestedFilename: name, downloadUrl: download.url(), saved, firstLine: text.split("\n")[0],
     contentType: served.type, contentDisposition: served.disposition,
-    copyBox: boxText === null ? "missing" : boxText.trim() === text.trim() ? "same text as the file" : "differs",
-    copyButtons: copyButton,
+    codeBoxes, sectionHeadings: headings, fileTextMissingOnPage: missing, bulletFonts: fonts,
   };
   console.log(JSON.stringify(result, null, 2));
   await browser.close();
-  const ok = name === WANT_NAME && served.type === WANT_TYPE && result.copyBox === "same text as the file";
+  const ok = name === WANT_NAME && served.type === WANT_TYPE && codeBoxes === 0 && missing.length === 0
+    && fonts.length === 1 && headings.includes("Field");
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

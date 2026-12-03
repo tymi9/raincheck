@@ -1,14 +1,16 @@
-"""Real use 2026-12-03, fix 3: the advisor summary download and the copyable summary.
+"""Real use 2026-12-03, fix 3: the advisor summary download and the summary on the page.
 
 The farmer's file arrived named like "50d24c2b-d388-4451-8183-808f72ae51df". The app ran in
 the browser the Playwright MCP controls, which saves every download under a GUID; the
 app's file name was not the cause, but the name was also "raincheck-expert-review.txt".
 Now the file is "raincheck-summary.txt", served as "text/plain; charset=utf-8" with
 `Content-Disposition: attachment; filename="raincheck-summary.txt"`, and the escalation
-screen shows the same text in a read-only box with a copy button. These tests check what
+screen shows the same summary as normal page content (headings, bullets, tables; follow-up the
+same day: the monospace box that came first was hard to read). These tests check what
 Streamlit stores and what its own media route sends; tests/browser/summary_download.js
-checks the downloaded file name in Chromium. No API, no network."""
+checks the downloaded file name and the page in Chromium. No API, no network."""
 import asyncio
+import re
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,7 @@ from streamlit.runtime.media_file_storage import MediaFileKind
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest
 
+from core import guardrails
 from ui import demo_runs, view
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -95,11 +98,89 @@ def test_media_route_sends_the_name_and_text_plain_utf8(stored):
     assert body == file["data"]
 
 
-def test_escalation_screen_shows_the_summary_in_a_copyable_box():
+# ---------------------------------------------------------------- the summary as page content
+# (follow-up, 2026-12-03: the monospace box was hard to read; the summary is now normal page content)
+
+def unescape(md: str) -> str:
+    return re.sub(r"\\(.)", r"\1", md)
+
+
+def file_lines(trace: dict) -> list[str]:
+    """The lines of the downloaded file that carry text (no title, no underline rules)."""
+    lines = view.summary_text(trace).splitlines()[2:]
+    return [x.removeprefix("• ").strip() for x in lines if x.strip() and not set(x.strip()) <= {"-", "=", " "}]
+
+
+def walk(node):
+    yield node
+    for child in getattr(node, "children", {}).values():
+        yield from walk(child)
+
+
+def test_summary_markdown_has_headings_bullets_and_the_file_text():
+    trace = next(r["trace"] for r in demo_runs.load_demo_runs() if r["trace"]["status"] == "escalated")
+    md = view.summary_markdown(trace["escalation"]["handoff"])
+    assert "RainCheck: expert review needed" not in unescape(md)  # the page has its own heading
+    assert "##### Field" in md and "##### Why it needs an expert" in md and "##### Water permit" in md
+    assert re.search(r"^- Water source\\?: none$", md, re.M)  # a bullet, as on the rest of the page
+    page = unescape(md)
+    for line in file_lines(trace):  # the same text as the file
+        assert line in page, line
+
+
+def test_summary_markdown_keeps_tables():
+    trace = demo_runs.load_demo_runs()[0]["trace"]
+    handoff = guardrails.handoff_summary(trace, country="PL")
+    md = view.summary_markdown(handoff)
+    assert "| Assumption | Value | Unit | Status | Source |" in md
+    assert re.search(r"^\|(?: ?-{3,} ?\|){5}$", md, re.M)  # the header rule
+    assert "##### Assumptions" in md
+    rows = (trace.get("approval") or {}).get("final") or []
+    table = [x for x in md.split("##### Assumptions")[1].split("#####")[0].splitlines() if x.startswith("|")]
+    assert len(table) == 2 + len(rows)  # header, rule, one line per assumption: the |---| line is no data row
+    assert not [x for x in table if "\\-\\-" in x]
+
+
+def test_summary_markdown_does_not_link_urls():
+    """Sources are cut at 120 characters (a cut URL is a broken link) and may come from a web page."""
+    url = "https://evil.example/a-long-path"
+    trace = {"input": {"lat": 52.4, "lon": 16.9, "ha": 600, "crops": ["maize"], "water_source": "well"},
+             "escalation": {"reasons": ["Over 500 ha."]},
+             "approval": {"final": [{"label": "Maize price", "value": 180, "unit": "EUR/t", "status": "web",
+                                     "source": f"Web page {url}, see www.evil.example"}]}}
+    md = view.summary_markdown(guardrails.handoff_summary(trace))
+    assert "://" not in unescape(md) and "www." not in unescape(md)  # markdown links bare URLs
+    assert url in unescape(md).replace("\u200b", "") and "www.evil.example" in unescape(md).replace("\u200b", "")
+
+
+def test_summary_markdown_shows_untrusted_text_literally():
+    trace = {"input": {"place_name": "[win](https://evil.example) ![x](https://evil.example/t.png) <b>bold</b> # head",
+                       "ha": 600, "crops": ["maize"], "water_source": "well"},
+             "escalation": {"reasons": ["Over 500 ha."], "agent_note": "**Call** [me](https://evil.example)"}}
+    md = view.summary_markdown(guardrails.handoff_summary(trace))
+    assert "](" not in md.replace("\\]\\(", "") and "![" not in md and "<b>" not in md
+    assert "evil.example" not in md and "place name: win x <b>bold</b> # head" in unescape(md)  # as in the file
+    assert "Call me" in unescape(md)  # the assistant's markdown is stripped, as everywhere on the page
+
+
+def test_summary_markdown_leaves_out_a_note_that_fails_the_page_check():
+    trace = {"input": {"lat": 52.4, "lon": 16.9, "ha": 600, "crops": ["maize"], "water_source": "well"},
+             "escalation": {"reasons": ["Over 500 ha."], "agent_note": "It would make EUR 9,999,999."}}
+    handoff = guardrails.handoff_summary(trace)
+    assert "9,999,999" in handoff
+    md = view.summary_markdown(handoff, note_ok=False)
+    assert "9,999,999" not in unescape(md) and "##### Why it needs an expert" in md
+    assert "not shown" in unescape(md)
+
+
+def test_escalation_screen_shows_the_summary_as_page_content():
     at, trace = escalated_replay()
-    summary = view.summary_text(trace)
-    boxes = [c for c in at.code if c.value == summary.strip()]  # st.code drops the final line break
-    assert len(boxes) == 1  # st.code: read-only, with a copy button
-    assert boxes[0].language in (None, "", "text", "plaintext")
-    captions = " ".join(c.value for c in at.caption)
-    assert "copy" in captions.lower()
+    assert len(at.code) == 0  # no monospace box
+    md = view.summary_markdown(trace["escalation"]["handoff"], note_ok=view.agent_note(trace) is not None)
+    nodes = list(walk(at.main))
+    summary = [i for i, n in enumerate(nodes) if getattr(n, "type", "") == "markdown" and n.value == md]
+    heading = [i for i, n in enumerate(nodes) if getattr(n, "type", "") == "markdown"
+               and n.value == "#### Summary for your advisor"]
+    button = [i for i, n in enumerate(nodes) if getattr(n, "type", "") == "download_button"]
+    assert len(summary) == 1 and len(heading) == 1 and len(button) == 1
+    assert heading[0] < summary[0] < button[0]  # heading, summary, then the download below it

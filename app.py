@@ -522,12 +522,13 @@ def escalation_screen(trace: dict) -> None:
         advisor_upper_estimate(trace, None)
     elif trace.get("calculator"):
         scenario_section(trace)
-    summary = view.summary_text(trace)
+    # the summary as normal page content, then the same text as a .txt file (real use 2026-12-03, fix 3
+    # and its follow-up: the monospace box first used here was hard to read)
     st.markdown("#### Summary for your advisor")
-    st.caption("Copy it with the button at the top right of the box, or download it as a text file.")
-    # read-only, with a copy button; wrapped, so nothing scrolls sideways (real use 2026-12-03, fix 3)
-    st.code(summary, language=None, wrap_lines=True, height=320)
-    st.download_button("Download the summary for your advisor (text file)", data=summary.encode("utf-8"),
+    st.caption("The same summary is in the text file below.")
+    st.markdown(view.summary_markdown(esc.get("handoff") or "", note_ok=view.agent_note(trace) is not None))
+    st.download_button("Download the summary for your advisor (text file)",
+                       data=view.summary_text(trace).encode("utf-8"),
                        file_name=view.SUMMARY_FILE_NAME, mime=view.SUMMARY_MIME, on_click="ignore")
 
 
