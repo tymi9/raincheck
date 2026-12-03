@@ -101,7 +101,8 @@ Eval v4 false rejections (2026-12-03; probes in tests/test_grounding_plain.py):
   restricts its own amount when no word before it does ("1,639 EUR investment" is refused).
 - The numbers in a crop price row's source text are grounded for price claims: the Eurostat yearly
   prices behind a default ("2020-2024: 145.4 / 132.8 / ... EUR/t"), the range of web prices found.
-  Years and product codes in that text are not prices.
+  Years and product codes in that text are not prices, and only numbers with a price unit count
+  (Codex review 3: the "5y" of "olympic average 5y" grounded "the potato price is 5 EUR/t").
 """
 from __future__ import annotations
 
@@ -532,18 +533,28 @@ def grounding_sources(trace: dict) -> list[Any]:
     ]
 
 
+# a number, or a list or range of them ("145.4 / 132.8 / ...", "40–55", "132.8 to 276.3"), right before a
+# price unit; a note in brackets may sit between ("56.4 (2024 provisional) EUR/t")
+_PRICE_NUM = r"\d+(?:\.\d+)?"
+_PRICE_RUN = re.compile(
+    rf"(?<![\w.]){_PRICE_NUM}(?:\s*(?:/|–|-|\bto\b|\band\b)\s*{_PRICE_NUM})*"
+    r"(?:\s*\([^()]*\))?\s*(?:EUR|€)\s*(?:/\s*|per\s+)(?:t|tn|tonnes?|tons?)\b", re.I)
+
+
 def source_text_numbers(source: Any) -> list[float]:
-    """The numbers of a price row's source text, written by code from the data (eval v4, case 14:
+    """The prices of a price row's source text, written by code from the data (eval v4, case 14:
     "Eurostat ... 2020-2024: 145.4 / 132.8 / 192.8 / 252.1 / 276.3 EUR/t"). Keyed under the row id, so
-    only a price claim (or a bare number) may use them. Years and product codes ("05120000") are no prices."""
+    only a price claim (or a bare number) may use them. Only numbers with a price unit count (Codex
+    review 3: "olympic average 5y" grounded "the potato price is 5 EUR/t"); years and product codes
+    ("05120000") are no prices."""
     out = []
-    for n in extract_numbers(str(source or "")):
-        x = n["value"]
-        if abs(x).is_integer() and 1900 <= abs(x) <= 2100:
-            continue
-        if re.fullmatch(r"0\d+", n["text"]):
-            continue
-        out.append(x)
+    for m in _PRICE_RUN.finditer(str(source or "")):
+        run = re.sub(r"\([^()]*\)", " ", m.group(0))  # the bracketed note's numbers are no prices
+        for num in re.findall(_PRICE_NUM, run):
+            x = float(num)
+            if (x.is_integer() and 1900 <= x <= 2100) or re.fullmatch(r"0\d+", num):
+                continue
+            out.append(x)
     return out
 
 

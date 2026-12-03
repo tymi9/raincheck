@@ -293,3 +293,39 @@ def test_numbers_in_a_price_rows_source_text_ground_price_claims(text, refused):
 def test_a_year_before_a_metric_word_is_no_amount():
     n = guardrails.extract_numbers("The 2020-2024 prices ranged from 132.8 to 276.3 EUR/t.")
     assert next(x["fields"] for x in n if x["value"] == 132.8) == guardrails._METRIC_WORDS[3][1]  # price
+
+
+# Codex review 3 [P1]: the live Eurostat row's source text says "olympic average 5y to 2024"; its "5y"
+# read as the number 5 grounded "The potato price is 5 EUR/t". Only numbers with a price unit in the
+# source text (a list or range of them before "EUR/t" included) may ground a price claim.
+LIVE_POTATO_SOURCE = ("Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 "
+                      "(highest and lowest dropped)")
+
+
+def _price_trace(source, value=196.77):
+    return {"input": FORM, "calculator": POZ, "approval": {"final": [
+        {"id": "crop_price.potato", "label": "Crop price: potato", "value": value, "unit": "EUR/t",
+         "status": "sourced", "source": source, "url": None}]}}
+
+
+@pytest.mark.parametrize("source, value, text, refused", [
+    (LIVE_POTATO_SOURCE, 196.77, "The potato price is 5 EUR/t.", ["5 EUR"]),
+    (LIVE_POTATO_SOURCE, 196.77, "The potato price is 196.77 EUR/t.", []),       # the row's own value
+    ("Web search: www.azucarera.es (2027); one of 3 web prices found (40–55 EUR/t)", 43.0,
+     "The web prices found ranged from 40 to 55 EUR/t.", []),
+    ("Web search: www.azucarera.es (2027); one of 3 web prices found (40–55 EUR/t)", 43.0,
+     "The lowest web price was 3 EUR/t.", ["3 EUR"]),                           # a count is no price
+    ("Changed by the farmer at approval (proposed 196.77 EUR/t)", 393.54,
+     "Eurostat proposed 196.77 EUR/t.", []),
+    ("Eurostat apri_ap_crpouta, ES, code 02400000, 2020-2024: 28.4 / 27.1 / 30.3 / 54.5 / 56.4 "
+     "(2024 provisional) EUR/t", 37.7, "The 2024 price was 56.4 EUR/t and the 2021 price 27.1 EUR/t.", []),
+])
+def test_only_numbers_with_a_price_unit_in_the_source_text_ground_a_price(source, value, text, refused):
+    trace = _price_trace(source, value=value)
+    assert guardrails.ungrounded_numbers(text, *guardrails.grounding_sources(trace)) == refused
+
+
+def test_source_text_numbers_keep_only_prices():
+    assert guardrails.source_text_numbers(LIVE_POTATO_SOURCE) == []
+    assert guardrails.source_text_numbers(POTATO_ROW[0]["source"]) == [145.4, 132.8, 192.8, 252.1, 276.3]
+    assert guardrails.source_text_numbers("one of 3 web prices found (40–55 EUR/t)") == [40.0, 55.0]
