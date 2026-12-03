@@ -86,3 +86,209 @@ def test_1_escalation_reasons_are_plain_language():
     text = " ".join(reasons).lower()
     assert not [j for j in JARGON if j in text], reasons
     assert "potato price" in text and "electricity price" in text and "advisor" in text
+
+
+# ---------------------------------------------------------------- 2. Tarragona: place in a chat reply, turn budget
+
+import re  # noqa: E402
+
+from agent import tools  # noqa: E402
+from core import weather  # noqa: E402
+from evals.scripted_client import SequenceClient, text_block, tool_block  # noqa: E402
+from fakes import make_services  # noqa: E402
+from ui import view  # noqa: E402
+
+# What Open-Meteo returned on 2026-12-03 (data/cache): a name with its province finds nothing.
+OPEN_METEO = {
+    "la riera de gaia": {"name": "la Riera de Gaià", "admin1": "Catalonia", "admin2": "Tarragona", "country_code": "ES",
+                         "latitude": 41.16667, "longitude": 1.36667, "population": None, "feature_code": "PPL"},
+    "tarragona": {"name": "Tarragona", "admin1": "Catalonia", "admin2": "Tarragona", "country_code": "ES",
+                  "latitude": 41.11905, "longitude": 1.24544, "population": 141542, "feature_code": "PPLA2"},
+}
+LOOKUPS = []
+
+
+def open_meteo_fetch(url, params, **kw):
+    LOOKUPS.append(params["name"])
+    hit = OPEN_METEO.get(weather._norm(params["name"])) if params["countryCode"] == "ES" else None
+    return {"ok": True, "data": {"results": [hit]} if hit else {"generationtime_ms": 0.1}}
+
+
+def tarragona_services():
+    s = make_services()
+    s.geocode = lambda name: weather.geocode(name, fetch=open_meteo_fetch)
+    return s
+
+
+def turn(*calls, prefix="t"):
+    return [tool_block(name, inp, f"{prefix}{i}") for i, (name, inp) in enumerate(calls)]
+
+
+CHAT = {"message": "Does irrigation pay off on my potato field?"}
+REPLY = "Tarragona, La Riera de Gaià. 100 ha of potatoes, water from a well."
+FIELD = {"place_name": "Tarragona, La Riera de Gaià", "ha": 100, "crops": ["potato"], "water_source": "well"}
+ASK = [text_block("Where is the field, how many hectares is it, which crops and which water source?")]
+DATA = [("get_weather_history", {"location_id": "c1"}), ("get_climate_projection", {}),
+        ("get_official_crop_prices", {}), ("get_energy_price", {})]
+APPROVE = ("request_user_approval", {"crop_prices": [{"crop": "potato", "choice": "official", "finding_id": None}]})
+
+
+@pytest.mark.parametrize("name", ["Tarragona, La Riera de Gaià", "La Riera de Gaià, Tarragona",
+                                  "La Riera de Gaià (Tarragona)", "La Riera de Gaià"])
+def test_2_geocode_finds_a_place_written_with_its_province(name):
+    r = weather.geocode(name, fetch=open_meteo_fetch)
+    assert r["ok"] and [c["name"] for c in r["candidates"]] == ["la Riera de Gaià"], r
+    assert r["exact_match"] and not r["ambiguous"]
+
+
+def test_2_geocode_with_a_province_that_confirms_nothing_stays_ambiguous():
+    r = weather.geocode("Tarragona, Xyzzy", fetch=open_meteo_fetch)
+    assert [c["name"] for c in r["candidates"]] == ["Tarragona"]
+    assert weather.geocode("Xyzzy, Qwerty", fetch=open_meteo_fetch)["candidates"] == []
+
+
+def test_2_chat_reply_with_a_place_uses_the_form_lookup_and_reaches_approval():
+    """The real run: chat question, the agent asks, the farmer replies with the place and the
+    field. Before the fix a chat run had no way to set the field and the lookup missed the place."""
+    client = SequenceClient([ASK, turn(("set_field_details", FIELD)), turn(*DATA, prefix="d"), turn(APPROVE, prefix="a")])
+    state = loop.start_run(CHAT, client=client, services=tarragona_services())
+    assert state.status == "needs_user_input"
+    state = loop.resume_with_reply(state, REPLY)
+    assert state.status == "awaiting_approval", state.trace.get("error") or state.trace["tool_calls"]
+    assert (state.ctx.lat, state.ctx.lon, state.ctx.country) == (41.1667, 1.3667, "ES")
+    assert state.trace["input"]["ha"] == 100 and state.trace["input"]["crops"] == ["potato"]
+    assert state.trace["input"]["field_from_chat"] is True
+    assert any(r["id"] == "field_ha" and r["value"] == 100 for r in state.trace["approval"]["proposed"])
+    assert "from your messages" in state.trace["approval"]["notes"][0]
+    assert view.place_candidates(state.trace)[0]["name"] == "la Riera de Gaià"
+
+
+def test_2_chat_run_must_set_the_field_before_other_tools():
+    client = SequenceClient([turn(("get_weather_history", {})), ASK])
+    state = loop.start_run(CHAT, client=client, services=tarragona_services())
+    first = state.trace["tool_calls"][0]
+    assert not first["ok"] and "set_field_details" in first["result_summary"]["error"]
+
+
+def test_2_chat_field_numbers_must_be_written_by_the_farmer():
+    client = SequenceClient([ASK, turn(("set_field_details", {**FIELD, "ha": 150})), ASK])
+    state = loop.start_run(CHAT, client=client, services=tarragona_services())
+    state = loop.resume_with_reply(state, REPLY)
+    call = state.trace["tool_calls"][0]
+    assert not call["ok"] and state.ctx.chat_only and "ha" not in state.trace["input"]
+
+
+def test_2_form_field_cannot_be_replaced_from_chat():
+    form = {"lat": 41.17, "lon": 1.37, "ha": 20, "crops": ["maize"], "water_source": "well"}
+    client = SequenceClient([turn(("set_field_details", FIELD)), ASK])
+    state = loop.start_run(form, client=client, services=tarragona_services())
+    assert not state.trace["tool_calls"][0]["ok"] and state.ctx.form["ha"] == 20
+
+
+@pytest.mark.parametrize("start_form, first_turns", [
+    (CHAT, [ASK, turn(("set_field_details", {**FIELD, "place_name": "Xyzzy"}))]),
+    ({"place_name": "Xyzzy", "ha": 100, "crops": ["potato"], "water_source": "well"},
+     [turn(("geocode_location", {"place_name": "Xyzzy"}))]),
+])
+def test_2_place_not_found_asks_for_a_map_pin_instead_of_asking_again(start_form, first_turns):
+    data = [(n, {}) for n, _ in DATA]  # the pin is the location: no location_id
+    client = SequenceClient(first_turns + [turn(*data, prefix="d"), turn(APPROVE, prefix="a")])
+    state = loop.start_run(start_form, client=client, services=tarragona_services())
+    if state.status == "needs_user_input":
+        state = loop.resume_with_reply(state, "Xyzzy. 100 ha of potatoes, water from a well.")
+    assert state.status == "needs_location" and len(client.calls) == len(first_turns)  # no model turn spent
+    assert "map" in state.trace["messages_to_user"][-1]
+    with pytest.raises(ValueError):
+        loop.resume_with_pin(state, 48.85, 2.35)  # Paris: not Poland or Spain
+    assert state.status == "needs_location"
+    state = loop.resume_with_pin(state, 41.17, 1.37)
+    assert state.status == "awaiting_approval", state.trace.get("error") or state.trace["tool_calls"]
+    assert (state.ctx.lat, state.ctx.lon, state.ctx.country) == (41.17, 1.37, "ES")
+    assert state.trace["input"]["lat"] == 41.17
+
+
+def test_2_clarification_rounds_do_not_use_up_the_turn_budget():
+    """Three rounds of five turns each before the farmer answers (15 in all) used to hit the
+    12-turn cap; each round now has its own budget."""
+    refused = ("set_field_details", {**FIELD, "ha": 150})  # not what the farmer wrote: refused
+    responses = []
+    for r in range(3):
+        responses += [turn(refused, prefix=f"r{r}{i}") for i in range(4)] + [ASK]
+    client = SequenceClient(responses + [turn(("set_field_details", FIELD)), turn(*DATA, prefix="d"),
+                                         turn(APPROVE, prefix="a")])
+    state = loop.start_run(CHAT, client=client, services=tarragona_services())
+    for _ in range(3):
+        assert state.status == "needs_user_input", state.trace.get("error")
+        state = loop.resume_with_reply(state, REPLY)
+    assert state.status == "awaiting_approval", state.trace.get("error")
+    assert state.trace["turns"] == 18 > loop.MAX_TURNS
+
+
+def test_2_one_round_is_still_capped_and_the_error_is_plain_language():
+    client = SequenceClient([turn(("get_energy_price", {}), prefix=f"e{i}") for i in range(20)])
+    state = loop.start_run({"lat": 52.41, "lon": 16.93, "ha": 40, "crops": ["potato"], "water_source": "well"},
+                           client=client, services=make_services())
+    assert state.status == "error" and "turn limit" in state.trace["error"]  # technical, for the evals
+    shown = view.error_text(state.trace)
+    assert shown == state.trace["error_message"]
+    assert not re.search(r"turn limit|\d|max_tokens|Error\b", shown), shown
+
+
+@pytest.mark.parametrize("error", ["turn limit reached (12 turns)", "model call failed: APIStatusError: 529",
+                                   "the reply hit max_tokens (8000)", "budget cap: spent 9.01 of 9.00"])
+def test_2_saved_traces_without_a_plain_message_still_show_plain_language(error):
+    shown = view.error_text({"status": "error", "error": error})
+    assert not re.search(r"turn limit|\d|max_tokens|Error\b|budget cap", shown), shown
+
+
+def _live_app(monkeypatch, client, services):
+    from streamlit.testing.v1 import AppTest
+    from pathlib import Path
+    monkeypatch.setenv("RAINCHECK_DEMO_PASSCODE", "pw")
+    monkeypatch.setattr("ui.runtime.make_client", lambda: client)
+    monkeypatch.setattr("ui.runtime.make_services", lambda c: services)
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=30).run()
+    at.sidebar.radio(key="mode").set_value("Live analysis").run()
+    at.sidebar.text_input(key="f_passcode").input("pw").run()
+    at.sidebar.button[0].click().run()
+    return at
+
+
+def _texts(elements):
+    return " ".join(str(e.value) for e in elements)
+
+
+def test_2_app_chat_reply_place_not_found_shows_the_map_and_continues_with_the_pin(monkeypatch):
+    data = [(n, {}) for n, _ in DATA]
+    client = SequenceClient([ASK, turn(("set_field_details", {**FIELD, "place_name": "Xyzzy"})),
+                             turn(*data, prefix="d"), turn(APPROVE, prefix="a")])
+    at = _live_app(monkeypatch, client, tarragona_services())
+    at.text_area(key="f_question").input("Does irrigation pay off on my potato field?")
+    next(b for b in at.button if b.label == "Ask").click().run()
+    assert at.session_state.run.status == "needs_user_input"
+    at.text_input(key="f_reply").input("Xyzzy. 100 ha of potatoes, water from a well.")
+    next(b for b in at.button if b.label == "Send").click().run()
+    assert not at.exception and at.session_state.run.status == "needs_location"
+    assert "map" in _texts(at.markdown) and [b for b in at.button if b.label == "Use this pin"]
+    at.number_input(key="f_lat").set_value(48.85)  # Paris
+    at.number_input(key="f_lon").set_value(2.35)
+    next(b for b in at.button if b.label == "Use this pin").click().run()
+    assert at.session_state.run.status == "needs_location" and "Poland or Spain" in _texts(at.error)
+    at.number_input(key="f_lat").set_value(41.17)
+    at.number_input(key="f_lon").set_value(1.37)
+    next(b for b in at.button if b.label == "Use this pin").click().run()
+    assert not at.exception and at.session_state.run.status == "awaiting_approval"
+
+
+def test_2_app_shows_a_stopped_run_in_plain_language(monkeypatch):
+    client = SequenceClient([turn(("get_energy_price", {}), prefix=f"e{i}") for i in range(20)])
+    at = _live_app(monkeypatch, client, make_services())
+    at.number_input(key="f_lat").set_value(52.41)
+    at.number_input(key="f_lon").set_value(16.93)
+    at.number_input(key="f_ha").set_value(40.0)
+    at.selectbox(key="f_crop1").set_value("potato")
+    at.selectbox(key="f_water").set_value("well")
+    next(b for b in at.button if b.label == "Check my field").click().run()
+    assert at.session_state.run.status == "error"
+    shown = _texts(at.error)
+    assert "too many steps" in shown and "turn limit" not in shown and "12" not in shown

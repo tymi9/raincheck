@@ -13,6 +13,7 @@ cannot start a second run that spends again.
 """
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -110,6 +111,14 @@ def on_reply(text: str | None = None, confirm: bool = False) -> None:
     _queue({"action": "reply", "text": text, "confirm": confirm})
 
 
+def on_pin() -> None:
+    lat, lon = SS.get("f_lat"), SS.get("f_lon")
+    if lat is None or lon is None:
+        SS.flash_error = "Click your field on the map first, or type its coordinates."
+        return
+    _queue({"action": "pin", "lat": lat, "lon": lon})
+
+
 def on_unlock() -> None:
     SS.unlocked = access.passcode_ok(SS.get("f_passcode"))
     SS.flash_error = None if SS.unlocked else "Wrong passcode."
@@ -168,11 +177,15 @@ def run_pending() -> None:
                                                 on_step=on_step)
         elif action["action"] == "reply":
             SS.run = loop.resume_with_reply(SS.run, action["text"], confirm_yields=action["confirm"], on_step=on_step)
+        elif action["action"] == "pin":
+            SS.run = loop.resume_with_pin(SS.run, action["lat"], action["lon"], on_step=on_step)
         runtime.save_run(SS.run, SS.run_id or "unknown")
-    except ValueError as e:  # a bad edit at the approval gate: the run is unchanged, the table stays
+    except ValueError as e:  # a bad edit at the approval gate or a pin outside PL/ES: the run is unchanged
         SS.flash_error = str(e)
-    except Exception as e:  # missing key, network, anything else: shown, never silent
-        SS.flash_error = f"The analysis stopped: {type(e).__name__}: {str(e)[:300]}"
+    except Exception as e:  # missing key, network, anything else: shown in plain words, never silent
+        print(f"RainCheck run stopped: {type(e).__name__}: {e}", file=sys.stderr)
+        SS.flash_error = ("The analysis stopped because of a technical problem. Please start a new analysis; if it "
+                          "happens again, try later.")
     finally:
         access.LIVE_LOCK.release()
         SS.pending, SS.busy = None, False
@@ -423,6 +436,20 @@ def question_screen(trace: dict, *, live: bool) -> None:
         st.form_submit_button("Send", on_click=on_reply)
 
 
+def location_screen(trace: dict, *, live: bool) -> None:
+    """The place was not found: a map pin instead of another question (real use 2026-12-03)."""
+    with st.chat_message("assistant"):
+        st.markdown(view.md_escape(trace["messages_to_user"][-1] if trace.get("messages_to_user")
+                                   else "Please put a pin on your field on the map."))
+    if not live:
+        return
+    map_pin()
+    c1, c2 = st.columns(2)
+    c1.number_input("Latitude", key="f_lat", format="%.4f", placeholder="click the map", **_empty("f_lat"))
+    c2.number_input("Longitude", key="f_lon", format="%.4f", placeholder="click the map", **_empty("f_lon"))
+    st.button("Use this pin", type="primary", on_click=on_pin)
+
+
 def render_run(trace: dict, series: dict | None, *, live: bool) -> None:
     status = trace["status"]
     step_log_expander(trace)
@@ -432,6 +459,8 @@ def render_run(trace: dict, series: dict | None, *, live: bool) -> None:
         approval_table(trace, editable=True)
     elif status == "needs_user_input":
         question_screen(trace, live=live)
+    elif status == "needs_location":
+        location_screen(trace, live=live)
     elif status == "done":
         result_screen(trace, series)
     elif status == "escalated":
@@ -440,7 +469,7 @@ def render_run(trace: dict, series: dict | None, *, live: bool) -> None:
         for m in trace.get("messages_to_user") or []:
             st.warning(view.md_escape(m))
     elif status == "error":
-        st.error(f"The analysis stopped: {view.md_escape(trace.get('error') or 'unknown error')}")
+        st.error(view.md_escape(view.error_text(trace)))
     else:
         st.warning("This step was interrupted. Start a new analysis.")
     if status in ("done", "escalated") and trace.get("approval") and trace["approval"].get("final"):

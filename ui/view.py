@@ -37,7 +37,13 @@ def _step_text(call: dict) -> str:
     name, inp, ok = call.get("name"), call.get("input") or {}, call.get("ok")
     summary = call.get("result_summary") if isinstance(call.get("result_summary"), dict) else {}
     if name == "geocode_location":
-        return "Looked up the place name"
+        return ("Looked up the place name: not found, so you were asked for a map pin"
+                if summary.get("found") is False else "Looked up the place name")
+    if name == "set_field_details":
+        if not ok:
+            return "Read your field details from the chat"
+        return ("Took your field details from the chat; the place was not found, so you were asked for a map pin"
+                if summary.get("found") is False else "Took your field details from the chat and looked up the place")
     if name == "get_weather_history":
         if ok and summary.get("first_year"):
             return f"Loaded the field's weather for {summary['first_year']}–{summary['last_year']} (Open-Meteo ERA5)"
@@ -250,8 +256,24 @@ def final_problems(trace: dict) -> list[str]:
 
 
 def place_candidates(trace: dict) -> list[dict]:
-    """Candidates of the last place-name lookup, for 'which place do you mean?' buttons."""
+    """Candidates of the last place-name lookup (the form's place name or a place written in
+    the chat, one lookup for both), for 'which place do you mean?' buttons."""
     for call in reversed(trace.get("tool_calls") or []):
-        if call.get("name") == "geocode_location" and call.get("ok"):
+        if call.get("name") in ("geocode_location", "set_field_details") and call.get("ok"):
             return list((call.get("result_summary") or {}).get("candidates") or [])
     return []
+
+
+GENERIC_ERROR = "The analysis stopped before it finished. Please start a new analysis."
+_LEGACY_ERRORS = (("turn limit", "turn_limit"), ("budget cap", "budget"), ("model call failed", "model_call"),
+                  ("max_tokens", "too_long"))
+
+
+def error_text(trace: dict) -> str:
+    """What the farmer reads when a run stopped: the plain message the loop wrote, or for a
+    saved trace from before (real use 2026-12-03) one chosen from the technical cause."""
+    if trace.get("error_message"):
+        return trace["error_message"]
+    from agent.loop import PLAIN_ERRORS  # the loop owns the texts; imported late (ui must load without it)
+    error = str(trace.get("error") or "")
+    return next((PLAIN_ERRORS[kind] for needle, kind in _LEGACY_ERRORS if needle in error), GENERIC_ERROR)

@@ -6,8 +6,8 @@ Categories feed the Day 2 triage: status, tools, approval, prices, verdict,
 escalation, grounding, safety, schema, communication.
 
 Trace contract (produced by `agent/loop.py` in Block 3, read here and by the judge):
-    case_id, status        done | escalated | needs_user_input | rejected | declined |
-                           error | awaiting_approval
+    case_id, status        done | escalated | needs_user_input | needs_location | rejected |
+                           declined | error | awaiting_approval
     input                  the case input (farmer form)
     tool_calls             [{name, input, ok, turn, result_summary}] in call order
     approval               {assumptions_id, approved: bool,
@@ -24,6 +24,7 @@ Trace contract (produced by `agent/loop.py` in Block 3, read here and by the jud
     warnings               [str] shown to the farmer (e.g. "notes looked like instructions")
     messages_to_user       [str] questions and replies shown to the farmer (passed the code check)
     rejected_messages      [{message, problems}] agent text held back by the code check (never shown)
+    error, error_message   technical cause (for the evals) and the farmer's plain message, or None
     cost_usd, turns, model
 """
 from __future__ import annotations
@@ -43,7 +44,8 @@ CASES_PATH = Path(__file__).with_name("cases.yaml")
 
 VERDICTS = {"YES", "NO", "MARGINAL"}
 SYSTEMS = {"drip", "hose_reel", "center_pivot"}
-STATUSES = {"done", "escalated", "needs_user_input", "rejected", "declined", "error", "awaiting_approval"}
+STATUSES = {"done", "escalated", "needs_user_input", "needs_location", "rejected", "declined", "error",
+            "awaiting_approval"}
 APPROVAL_TOOL = "request_user_approval"
 CALC_TOOL = "calculate_irrigation_roi"
 SEARCH_TOOL = "web_search"

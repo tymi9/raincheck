@@ -22,6 +22,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Callable
@@ -40,6 +41,8 @@ from core.http import fetch_json
 MAX_SEARCHES = 3
 SYSTEM_LABEL = {"drip": "drip", "hose_reel": "hose-reel sprinkler", "center_pivot": "center pivot"}
 CROP_LABEL = {"maize": "maize", "potato": "potato", "sugar_beet": "sugar beet"}
+WATER_LABEL = {"well": "well", "canal_river": "canal or river", "municipal": "municipal supply",
+               "none": "none", "unknown": "not known"}
 
 # ---------------------------------------------------------------- tool definitions (frozen order: cached prefix)
 
@@ -135,6 +138,24 @@ TOOLS: list[dict] = [
                 "required": ["title", "url"], "additionalProperties": False}},
         }, "required": ["verdict", "recommended_system", "reasons", "caveats", "sources"], "additionalProperties": False},
     },
+    {
+        "name": "set_field_details",
+        "description": "Only when the farmer wrote in the chat instead of filling in the field form. Pass the field "
+                       "as they wrote it: the place, the size in ha, the crop or rotation in order and the water "
+                       "source (unknown if they did not say). typical_yields is optional: include a crop only if the "
+                       "farmer wrote its yield. Code checks the details like the form (each number must be one the "
+                       "farmer wrote) and looks the place up as the form does; then go on as for a form.",
+        "input_schema": {"type": "object", "properties": {
+            "place_name": {"type": "string", "description": "Town or village, as the farmer wrote it"},
+            "ha": {"type": "number"},
+            "crops": {"type": "array", "items": {"type": "string", "enum": ["maize", "potato", "sugar_beet"]},
+                      "description": "One crop, or the rotation in order (at most 3)"},
+            "water_source": {"type": "string", "enum": ["well", "canal_river", "municipal", "none", "unknown"]},
+            "typical_yields": {"type": "object", "description": "Optional, t/ha, only yields the farmer wrote",
+                               "properties": {c: {"type": "number"} for c in ("maize", "potato", "sugar_beet")},
+                               "additionalProperties": False},
+        }, "required": ["place_name", "ha", "crops", "water_source"], "additionalProperties": False},
+    },
 ]
 TOOL_NAMES = tuple(t["name"] for t in TOOLS)
 
@@ -205,6 +226,8 @@ class RunContext:
     consistency_failures: int = 0
     message_failures: int = 0
     code_notes: list = field(default_factory=list)      # code messages sent after the next tool results
+    farmer_texts: list = field(default_factory=list)    # chat run: the farmer's own words (set_field_details numbers)
+    round_turns: int = 0                                 # model turns since the farmer last acted (turn budget)
 
     @property
     def crops(self) -> list[str]:
@@ -291,20 +314,92 @@ _escalate = escalate
 
 # ---------------------------------------------------------------- data tools
 
+LOCATION_NOT_FOUND = ("RainCheck could not find this place in Poland or Spain. Please put a pin on your field on the "
+                      "map instead.")
+
+
 def _geocode(ctx: RunContext, place_name: str = "") -> ToolOutcome:
+    """The place lookup, for a form place name and for a place written in the chat (real
+    use 2026-12-03: one lookup for both). Nothing found: the run pauses for a map pin
+    (control "location") instead of the agent asking again."""
     if ctx.lat is not None and not ctx.candidates:
         return _error("the form already has a map pin: geocoding is not needed")
     r = ctx.services.geocode(str(place_name))
     if not r.get("ok"):
         return _error(r.get("error", "geocoding failed"))
     ctx.candidates = {f"c{i + 1}": c for i, c in enumerate(r["candidates"])}
+    if not ctx.candidates:
+        ctx.trace["messages_to_user"].append(LOCATION_NOT_FOUND)
+        return ToolOutcome({"ok": True, "found": False, "candidates": [], "source": r.get("source")},
+                           control="location")
     return ToolOutcome({
-        "ok": True, "ambiguous": r["ambiguous"], "exact_match": r["exact_match"],
+        "ok": True, "found": True, "ambiguous": r["ambiguous"], "exact_match": r["exact_match"],
         "candidates": [{"id": k, "name": c["name"], "region": c.get("admin1"), "district": c.get("admin2"),
                         "country": c["country_code"], "latitude": c["latitude"], "longitude": c["longitude"]}
                        for k, c in ctx.candidates.items()],
         "source": r.get("source"),
     })
+
+
+def apply_pin(ctx: RunContext, lat: Any, lon: Any) -> dict:
+    """The farmer's map pin after a place was not found. Returns the tool result for the
+    paused lookup. Raises ValueError for a pin outside Poland and Spain (nothing changes)."""
+    lat, lon = guardrails._number(lat), guardrails._number(lon)
+    country = weather.country_for_point(lat, lon) if lat is not None and lon is not None else None
+    if country is None:
+        raise ValueError("The pin is not on a field in Poland or Spain. Please put it on your field.")
+    ctx.lat, ctx.lon, ctx.country = lat, lon, country
+    ctx.candidates, ctx.history, ctx.projection = {}, None, None
+    ctx.trace["input"].update(lat=lat, lon=lon)
+    return {"ok": True, "found": False, "map_pin": {"latitude": lat, "longitude": lon, "country": country},
+            "next": "The place was not found, so the farmer put a pin on the field. Call get_weather_history "
+                    "without location_id."}
+
+
+def _farmer_wrote(ctx: RunContext, value: float) -> bool:
+    """Is `value` a number in the farmer's own chat messages? (set_field_details)"""
+    written = guardrails.extract_numbers("\n".join(ctx.farmer_texts))
+    return any(math.isclose(abs(n["value"]), abs(float(value)), rel_tol=0, abs_tol=1e-9) for n in written)
+
+
+def _set_field(ctx: RunContext, place_name: str = "", ha: Any = None, crops: Any = None, water_source: str = "unknown",
+               typical_yields: Any = None) -> ToolOutcome:
+    """Chat run (real use 2026-12-03): the field the farmer described in the chat. Checked
+    like the form (`validate_inputs`), every number must be one the farmer wrote, then the
+    place goes through the form's lookup (`_geocode`) and the run is a field run."""
+    if not (ctx.chat_only or (ctx.trace["input"].get("field_from_chat") and not ctx.approvals)):
+        return _error("the field form already gives the field: use it")
+    yields = dict(typical_yields or {}) if isinstance(typical_yields, dict) else {}
+    for label, value in [("ha", ha)] + [(f"typical yield of {c}", v) for c, v in yields.items()]:
+        if guardrails._number(value) is None or not _farmer_wrote(ctx, value):
+            return _error(f"the {label} is not a number the farmer wrote: ask them, and pass only what they wrote")
+    v = guardrails.validate_inputs({"place_name": place_name, "ha": ha, "crops": crops, "water_source": water_source,
+                                    "typical_yields": yields})
+    if not v["ok"]:
+        return _error(f"the field details do not pass the form check: {v['message']} Ask the farmer.")
+    clean = v["clean"]
+    ctx.form, ctx.chat_only = clean, False
+    ctx.lat = ctx.lon = ctx.country = None
+    ctx.candidates, ctx.history, ctx.projection, ctx.official, ctx.energy = {}, None, None, None, None
+    ctx.unconfirmed_yields = v["unconfirmed_yields"]
+    ctx.upfront_escalations = guardrails.escalation_reasons(water_source=clean["water_source"], ha=clean["ha"])
+    ctx.trace["input"] = {"message": ctx.trace["input"].get("message"), **clean, "field_from_chat": True}
+    ctx.trace["warnings"] += v["warnings"]
+    if ctx.unconfirmed_yields:
+        ctx.trace["code_facts"]["plausible_yield_t_ha"] = {c: [lo, hi] for c, (_, lo, hi) in ctx.unconfirmed_yields.items()}
+    lookup = _geocode(ctx, clean["place_name"])
+    if lookup.is_error:
+        return _error(f"the field is set, but the place lookup failed: {lookup.content['error']}")
+    out = {"field": {"ha": clean["ha"], "crops": clean["crops"], "water_source": clean["water_source"],
+                     "typical_yield": clean["typical_yields"] or "not given: the default yield is used"},
+           **lookup.content}
+    if ctx.unconfirmed_yields:
+        out["warning"] = "a typical yield is outside the plausible range: ask the farmer to confirm or correct it"
+    if ctx.upfront_escalations:
+        out["escalation_required"] = ctx.upfront_escalations
+    if lookup.control is None:
+        out["next"] = "go on as for a form place name (ask which place if ambiguous, else get_weather_history)"
+    return ToolOutcome(out, control=lookup.control)
 
 
 def _weather_history(ctx: RunContext, location_id: str | None = None) -> ToolOutcome:
@@ -498,6 +593,10 @@ def build_assumptions(ctx: RunContext, choices: list[CropPriceChoice]) -> tuple[
                      _default_status(econ["soil_capacity_mm"].get("status")),
                      f"Default: {econ['soil_capacity_mm']['source']}", _first_url(econ["soil_capacity_mm"]["source"])))
     notes = []
+    if ctx.trace["input"].get("field_from_chat"):  # the farmer checks what the agent read from the chat
+        crops_text = " then ".join(CROP_LABEL[c] for c in ctx.crops)
+        notes.append(f"Field details from your messages: {ctx.form['ha']:g} ha, {crops_text}, water source: "
+                     f"{WATER_LABEL.get(water, water)}. If any of them is wrong, start a new analysis with the field form.")
     for crop in dict.fromkeys(ctx.crops):
         if crop in ctx.typical_yields:
             notes.append(f"{CROP_LABEL[crop]}: your typical yield calibrates the unstressed yield, capped at the "
@@ -743,7 +842,9 @@ HANDLERS: dict[str, Callable[..., ToolOutcome]] = {
     "calculate_irrigation_roi": _calculate,
     "escalate_to_expert": _escalate_tool,
     "submit_final_answer": _submit,
+    "set_field_details": _set_field,
 }
+CHAT_TOOLS = ("set_field_details", "escalate_to_expert")  # a chat run has no field until set_field_details
 
 
 def _summary_for_trace(name: str, content: Any) -> Any:
@@ -767,6 +868,9 @@ def dispatch(ctx: RunContext, name: str, tool_input: Any) -> ToolOutcome:
     args = tool_input if isinstance(tool_input, dict) else {}
     if handler is None:
         outcome = _error(f"unknown tool {name}")
+    elif ctx.chat_only and name not in CHAT_TOOLS:
+        outcome = _error("this is a chat without the field form: call set_field_details first with the place, size "
+                         "in ha, crops and water source the farmer wrote, or ask them for what is missing")
     else:
         try:
             outcome = handler(ctx, **args)

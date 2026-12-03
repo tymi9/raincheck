@@ -48,7 +48,7 @@ def test_request_uses_haiku_caching_and_low_effort():
     assert kw["output_config"] == {"effort": "low"}
     assert "thinking" not in kw  # Haiku 5.5: adaptive thinking is on by default
     assert [t["name"] for t in kw["tools"]] == list(tools.TOOL_NAMES)
-    assert len(tools.TOOL_NAMES) == 10
+    assert len(tools.TOOL_NAMES) == 11
 
 
 def test_system_prompt_states_the_new_verdict_rule_and_untrusted_rule():

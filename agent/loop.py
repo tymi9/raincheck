@@ -5,13 +5,21 @@
     state = resume_after_approval(state, approved=True, edits={"crop_price.potato": 400})
     state.status == "needs_user_input"   -> show the last message, then
     state = resume_with_reply(state, "Valencia city", confirm_yields=False)
+    state.status == "needs_location"     -> the place was not found: show the map, then
+    state = resume_with_pin(state, 41.17, 1.37)
 
 Each call takes an optional `on_step(trace)` callback, called after every model turn
 and tool call (the UI's live step log). It belongs to one call, is not stored on the
 state, and its errors are swallowed so a closed page never breaks a run.
 
 Statuses: rejected (invalid input, no model call) | awaiting_approval | needs_user_input
-| done | escalated | error. `state.trace` follows the contract in `evals/checks.py`.
+| needs_location | done | escalated | error. `state.trace` follows the contract in
+`evals/checks.py`. An error keeps its technical cause in `trace["error"]` and a plain
+message for the farmer in `trace["error_message"]` (real use 2026-12-03).
+
+Turn budget: `MAX_TURNS` model turns per round, a round being what runs after one action
+of the farmer (start, reply, approval, map pin), so clarification rounds never use up the
+budget of the analysis (real use 2026-12-03: a chat run hit the old 12-turn cap per run).
 
 A turn with text and no tool call is a message to the farmer: it is shown only if
 `guardrails.check_message` passes (it asks something, no verdict word, every number
@@ -44,6 +52,14 @@ MAX_TOKENS = 8000
 EFFORT = "low"
 CHAT_FALLBACK = ("RainCheck can only check whether irrigating one field in Poland or Spain pays off. Could you "
                  "fill in the field form: where the field is, its size in hectares, the crops and the water source?")
+PLAIN_ERRORS = {
+    "turn_limit": "The assistant took too many steps without finishing, so RainCheck stopped this analysis to keep "
+                  "its cost down. Please start a new analysis.",
+    "budget": "RainCheck has used up its budget for live analyses on this server. Saved runs can still be replayed.",
+    "model_call": "RainCheck could not reach the AI service just now. Please try again in a few minutes.",
+    "no_answer": "The assistant stopped without giving an answer. Please start a new analysis.",
+    "too_long": "The assistant's reply got too long and was cut off. Please start a new analysis.",
+}
 MESSAGE_CHECK_FAILED = ("RainCheck could not match the assistant's message to you against its data, even after one "
                         "correction, so the message is not shown. An advisor should take over from here.")
 
@@ -56,6 +72,7 @@ class RunState:
     messages: list = field(default_factory=list)
     pending_results: list = field(default_factory=list)  # tool results held while the farmer reviews
     pending_approval: tuple | None = None                 # (tool_use_id, assumptions_id)
+    pending_location: str | None = None                   # tool_use_id of the lookup that found nothing
 
     @property
     def trace(self) -> dict:
@@ -71,7 +88,7 @@ def new_trace(form: dict, *, case_id: str | None = None, model: str = DEFAULT_MO
             "approval": None, "approval_history": [], "search_findings": [], "calculator": None, "final": None, "escalation": None,
             "warnings": [], "messages_to_user": [], "agent_notes": [], "rejected_answers": [],
             "rejected_messages": [], "code_facts": {},
-            "error": None, "cost_usd": 0.0, "turns": 0, "model": model}
+            "error": None, "error_message": None, "cost_usd": 0.0, "turns": 0, "model": model}
 
 
 def request_kwargs(state: RunState) -> dict:
@@ -94,10 +111,12 @@ def _tool_result(tool_use_id: str, content: Any, is_error: bool = False) -> dict
     return block
 
 
-def _finish(state: RunState, status: str, error: str | None = None) -> RunState:
+def _finish(state: RunState, status: str, error: str | None = None, kind: str | None = None) -> RunState:
+    """`error` is the technical cause (evals, logs); `kind` picks the farmer's message."""
     state.trace["status"] = status
     if error:
         state.trace["error"] = error
+        state.trace["error_message"] = PLAIN_ERRORS[kind or "no_answer"]
     return state
 
 
@@ -124,7 +143,9 @@ def start_run(form: dict, *, client: Any = None, model: str = DEFAULT_MODEL, ser
         ctx.services = tools.live_services(search_client=client)
     if ctx.unconfirmed_yields:
         trace["code_facts"]["plausible_yield_t_ha"] = {c: [lo, hi] for c, (_, lo, hi) in ctx.unconfirmed_yields.items()}
-    if not ctx.chat_only:
+    if ctx.chat_only:
+        ctx.farmer_texts.append(clean["message"])
+    else:
         ctx.upfront_escalations = guardrails.escalation_reasons(water_source=ctx.water_source, ha=clean["ha"])
         screen = guardrails.screen_notes(clean.get("notes", ""), client=client if screen_notes_with_model else None)
         trace["cost_usd"] += screen["cost_usd"]
@@ -156,12 +177,26 @@ def resume_with_reply(state: RunState, reply: str, *, confirm_yields: bool = Fal
         raise ValueError(f"run is {state.status}, not waiting for the farmer")
     text = "The farmer replied:\n" + wrap_untrusted(reply, "farmer_message")
     ctx = state.ctx
+    ctx.farmer_texts.append(str(reply))
     if confirm_yields and ctx.unconfirmed_yields:
         confirmed = ", ".join(f"{c.replace('_', ' ')} {v:g} t/ha" for c, (v, _, _) in ctx.unconfirmed_yields.items())
         ctx.unconfirmed_yields = {}
         state.trace["warnings"].append(f"Typical yield confirmed by the farmer: {confirmed}.")
         text += f"\n\nCode: the farmer confirmed the typical yield ({confirmed}). Approval and the calculator are unlocked."
     state.messages.append({"role": "user", "content": text})
+    return _advance(state, on_step)
+
+
+def resume_with_pin(state: RunState, lat: float, lon: float,
+                    on_step: Callable[[dict], Any] | None = None) -> RunState:
+    """The farmer's map pin after a place lookup found nothing (status needs_location).
+    Raises ValueError for a pin outside Poland and Spain; the run is then unchanged."""
+    if state.status != "needs_location" or not state.pending_location:
+        raise ValueError(f"run is {state.status}, not waiting for a map pin")
+    content = tools.apply_pin(state.ctx, lat, lon)
+    results = state.pending_results + [_tool_result(state.pending_location, content)]
+    state.pending_results, state.pending_location = [], None
+    _user_turn(state, results)
     return _advance(state, on_step)
 
 
@@ -177,16 +212,18 @@ def _notify(on_step: Callable[[dict], Any] | None, trace: dict) -> None:
 def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> RunState:
     ctx, trace = state.ctx, state.trace
     trace["status"] = "running"
+    ctx.round_turns = 0  # every call here follows one action of the farmer: a new round
     while True:
-        if ctx.turn >= MAX_TURNS:
-            return _finish(state, "error", f"turn limit reached ({MAX_TURNS} turns)")
+        if ctx.round_turns >= MAX_TURNS:
+            return _finish(state, "error", f"turn limit reached ({MAX_TURNS} turns in one round)", "turn_limit")
         try:
             response, cost = state.client.create(**request_kwargs(state))
         except BudgetExceeded as e:
-            return _finish(state, "error", f"budget cap: {e}")
+            return _finish(state, "error", f"budget cap: {e}", "budget")
         except Exception as e:  # API or network error after the SDK's own retries
-            return _finish(state, "error", f"model call failed: {type(e).__name__}: {str(e)[:200]}")
+            return _finish(state, "error", f"model call failed: {type(e).__name__}: {str(e)[:200]}", "model_call")
         ctx.turn += 1
+        ctx.round_turns += 1
         trace["turns"] = ctx.turn
         trace["cost_usd"] += cost
         content = list(response.content or [])
@@ -194,16 +231,16 @@ def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> R
         _notify(on_step, trace)
         stop = response.stop_reason
         if stop == "refusal":
-            return _finish(state, "error", "the model refused to continue")
+            return _finish(state, "error", "the model refused to continue", "no_answer")
         if stop == "max_tokens":
-            return _finish(state, "error", f"the reply hit max_tokens ({MAX_TOKENS})")
+            return _finish(state, "error", f"the reply hit max_tokens ({MAX_TOKENS})", "too_long")
         if stop == "pause_turn":
             continue
         texts = [b.text for b in content if getattr(b, "type", "") == "text" and b.text.strip()]
         tool_uses = [b for b in content if getattr(b, "type", "") == "tool_use"]
         if not tool_uses:
             if not texts:
-                return _finish(state, "error", "empty reply")
+                return _finish(state, "error", "empty reply", "no_answer")
             message = "\n\n".join(texts).strip()
             problems = guardrails.check_message(message, guardrails.grounding_sources(trace))
             if not problems:
@@ -218,16 +255,18 @@ def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> R
             continue
         if texts:
             trace["agent_notes"].append("\n\n".join(texts))  # narration between tool calls: not shown as an answer
-        results, pause, ended = [], None, False
+        results, pause, location, ended = [], None, None, False
         for tu in tool_uses:
             if ended:
                 break
-            if pause and tu.name == "request_user_approval":
-                results.append(_tool_result(tu.id, {"ok": False, "error": "one approval request at a time"}, True))
+            if (pause or location) and tu.name in ("request_user_approval", "geocode_location", "set_field_details"):
+                results.append(_tool_result(tu.id, {"ok": False, "error": "wait for the farmer first"}, True))
                 continue
             outcome = tools.dispatch(ctx, tu.name, tu.input)
             _notify(on_step, trace)
-            if outcome.control == "pause":
+            if outcome.control == "location":
+                location = tu.id
+            elif outcome.control == "pause":
                 pause = (tu.id, outcome.content["assumptions_id"])
             elif outcome.control in ("done", "escalated"):
                 ended = True
@@ -235,6 +274,9 @@ def _advance(state: RunState, on_step: Callable[[dict], Any] | None = None) -> R
                 results.append(_tool_result(tu.id, outcome.content, outcome.is_error))
         if ended:
             return state  # status set by the tool
+        if location:  # the place was not found: the farmer puts a pin on the map, no question round
+            state.pending_results, state.pending_location = results, location
+            return _finish(state, "needs_location")
         if pause:
             state.pending_results, state.pending_approval = results, pause
             return _finish(state, "awaiting_approval")

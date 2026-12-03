@@ -27,6 +27,14 @@ def test_geocode_valladolid():
     assert weather.country_for_point(top["latitude"], top["longitude"]) == "ES"
 
 
+@pytest.mark.parametrize("name", ["Tarragona, La Riera de Gaià", "La Riera de Gaià, Tarragona"])
+def test_geocode_place_written_with_its_province(name):
+    """Real use 2026-12-03: Open-Meteo finds nothing for the whole name; the parts do."""
+    r = weather.geocode(name)
+    assert r["ok"] and [c["name"] for c in r["candidates"]] == ["la Riera de Gaià"], r
+    assert r["candidates"][0]["admin2"] == "Tarragona"
+
+
 def test_history_and_projection_poznan():
     h = weather.get_history(*POZNAN)
     assert h["ok"], h.get("error")

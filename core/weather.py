@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 import calendar
+import re
 import unicodedata
 from datetime import date
 from typing import Callable
@@ -108,16 +109,11 @@ def _km(a: dict, b: dict) -> float:
     return 6371.0 * math.hypot(dlat, dlon)
 
 
-def geocode(name: str, *, fetch: Fetch = fetch_json, countries: tuple[str, ...] = ("PL", "ES")) -> dict:
-    """Place name -> candidates in Poland and Spain.
+_NAME_PARTS = re.compile(r"[,;/()]")
 
-    `ambiguous` is True when two or more distinct places (more than 10 km apart)
-    have exactly this name, or when there is no exact match but several partial ones.
-    The agent decides whether to ask the farmer.
-    """
-    name = (name or "").strip()
-    if len(name) < 2:
-        return {"ok": False, "error": "place name is too short"}
+
+def _places(name: str, fetch: Fetch, countries: tuple[str, ...]) -> tuple[list[dict], list[str]]:
+    """Populated places in `countries` for one name, largest first (and the errors)."""
     results, errors = [], []
     for cc in countries:
         r = fetch(GEOCODE_URL, {"name": name, "count": 10, "language": "en", "format": "json", "countryCode": cc})
@@ -125,9 +121,6 @@ def geocode(name: str, *, fetch: Fetch = fetch_json, countries: tuple[str, ...] 
             errors.append(f"{cc}: {r['error']}")
             continue
         results.extend(r["data"].get("results") or [])
-    if errors and not results:
-        return {"ok": False, "error": "; ".join(errors)}
-
     places = [
         {
             "name": p.get("name"),
@@ -143,7 +136,49 @@ def geocode(name: str, *, fetch: Fetch = fetch_json, countries: tuple[str, ...] 
         if p.get("country_code") in countries and str(p.get("feature_code", "")).startswith("PPL")
     ]
     places.sort(key=lambda p: p["population"] or 0, reverse=True)
+    return places, errors
+
+
+def _by_parts(parts: list[str], fetch: Fetch, countries: tuple[str, ...]) -> tuple[list[dict], list[str], bool]:
+    """A name written with its province ("Tarragona, La Riera de Gaià"), which Open-Meteo
+    does not find as a whole (real use, 2026-12-03): look each part up and keep the exact
+    matches whose region or district is another part. With none confirmed, every part's
+    exact matches (or all its matches) are candidates. Returns (places, errors, exact)."""
+    found, errors = {}, []
+    for part in parts:
+        places, errs = _places(part, fetch, countries)
+        found[part], errors = places, errors + errs
+    confirmed = [p for part, places in found.items() for p in places
+                 if _norm(p["name"] or "") == _norm(part)
+                 and any(_norm(other) in (_norm(p["admin1"] or ""), _norm(p["admin2"] or ""))
+                         for other in parts if other != part)]
+    if confirmed:
+        return confirmed, errors, True
+    exact = [p for part, places in found.items() for p in places if _norm(p["name"] or "") == _norm(part)]
+    return exact or [p for places in found.values() for p in places], errors, bool(exact)
+
+
+def geocode(name: str, *, fetch: Fetch = fetch_json, countries: tuple[str, ...] = ("PL", "ES")) -> dict:
+    """Place name -> candidates in Poland and Spain.
+
+    `ambiguous` is True when two or more distinct places (more than 10 km apart)
+    have exactly this name, or when there is no exact match but several partial ones.
+    The agent decides whether to ask the farmer. A name with commas or brackets that
+    finds nothing is looked up part by part (`_by_parts`). No candidates: the run asks
+    the farmer for a map pin (agent.tools._geocode).
+    """
+    name = (name or "").strip()
+    if len(name) < 2:
+        return {"ok": False, "error": "place name is too short"}
+    places, errors = _places(name, fetch, countries)
     exact = [p for p in places if _norm(p["name"] or "") == _norm(name)]
+    parts = [p.strip() for p in _NAME_PARTS.split(name) if len(p.strip()) >= 2]
+    if not places and len(parts) > 1:
+        places, more, by_part_exact = _by_parts(parts, fetch, countries)
+        errors += more
+        exact = places if by_part_exact else []
+    if errors and not places:
+        return {"ok": False, "error": "; ".join(errors)}
     distinct: list[dict] = []
     for p in exact or places:
         if all(_km(p, q) > 10 for q in distinct):
