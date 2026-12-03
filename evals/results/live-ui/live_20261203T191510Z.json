@@ -1,0 +1,49 @@
+{
+ "run_id": "20261203T191510Z",
+ "trace": {
+  "case_id": null,
+  "status": "error",
+  "input": {
+   "lat": 52.7496,
+   "lon": 22.2803,
+   "ha": 30.0,
+   "crops": [
+    "maize",
+    "sugar_beet"
+   ],
+   "water_source": "well"
+  },
+  "tool_calls": [
+   {
+    "name": "get_weather_history",
+    "input": {},
+    "ok": false,
+    "turn": 1,
+    "result_summary": {
+     "ok": false,
+     "error": "ERA5 history unavailable: HTTP 429: Daily API request limit exceeded. Please try again tomorrow."
+    }
+   }
+  ],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "refused_escalations": [],
+  "code_facts": {},
+  "error": "weather service rate limit: ERA5 history unavailable: HTTP 429: Daily API request limit exceeded. Please try again tomorrow.",
+  "error_message": "The free weather service has reached its limit for now. Try one of the ready locations below, or try again later.",
+  "cost_usd": 0.00075,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "error_kind": "weather_rate_limit"
+ },
+ "series": null
+}

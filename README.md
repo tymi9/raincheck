@@ -1,6 +1,6 @@
 # RainCheck: should I irrigate this field?
 
-**Live app:** _TODO: Streamlit Community Cloud link_
+**Live app:** <https://rainchecks.streamlit.app/>
 
 RainCheck tells a farmer whether irrigating one field pays off, and which system suits it. It covers maize, potato and sugar beet in Poland and Spain. An AI agent (Claude Haiku 5.5) gathers the field's data and explains the result. A deterministic calculator does every calculation, and nothing is calculated before the farmer approves the assumptions.
 

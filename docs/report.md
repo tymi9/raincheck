@@ -2,7 +2,7 @@
 
 Report skeleton (Day 1, Block 2D). Limit: 4 pages. Sections follow SPEC section 14. Every number in this report comes from a file in the repo (named next to it) or a cited source; `TODO` marks what is filled in after the eval runs.
 
-Team: TODO · Live app: TODO · Repo: TODO
+Team: TODO · Live app: <https://rainchecks.streamlit.app/> · Repo: TODO
 
 ---
 

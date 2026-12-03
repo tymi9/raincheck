@@ -1,0 +1,2102 @@
+{
+ "run_id": "20261203T144830Z",
+ "trace": {
+  "case_id": null,
+  "status": "done",
+  "input": {
+   "lat": 51.3992,
+   "lon": 17.8418,
+   "ha": 50.0,
+   "crops": [
+    "potato"
+   ],
+   "water_source": "canal_river",
+   "typical_yields": {
+    "potato": 15.0
+   }
+  },
+  "tool_calls": [
+   {
+    "name": "get_weather_history",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "location": {
+      "latitude": 51.3992,
+      "longitude": 17.8418,
+      "country": "PL"
+     },
+     "first_year": 1996,
+     "last_year": 2025,
+     "n_years": 30,
+     "seasons": {
+      "potato": {
+       "n_years": 30,
+       "months": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "mean_precip_mm": 395,
+       "mean_et0_mm": 622,
+       "driest_year": {
+        "year": 2015,
+        "precip_mm": 229
+       },
+       "wettest_year": {
+        "year": 2001,
+        "precip_mm": 576
+       }
+      }
+     },
+     "source": "Open-Meteo Historical Weather API (ERA5), 1996-2025. https://open-meteo.com/en/docs/historical-weather-api"
+    }
+   },
+   {
+    "name": "get_official_crop_prices",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "country": "PL",
+     "missing": [],
+     "prices": {
+      "potato": {
+       "eur_t": 196.77,
+       "method": "olympic_average_5y",
+       "year": 2024,
+       "latest_eur_t": 276.3
+      }
+     },
+     "source": "Eurostat apri_ap_crpouta (selling prices of crop products, ex-farm). https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    }
+   },
+   {
+    "name": "get_energy_price",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "eur_kwh": 0.265,
+     "period": "2026-S1",
+     "missing": false,
+     "source": "Eurostat nrg_pc_205 (electricity prices for non-household consumers). https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    }
+   },
+   {
+    "name": "get_climate_projection",
+    "input": {},
+    "ok": true,
+    "turn": 2,
+    "result_summary": {
+     "ok": true,
+     "future_period": "2035-2050",
+     "reference_first_year": 2010,
+     "reference_last_year": 2025,
+     "models": [
+      "EC_Earth3P_HR",
+      "MPI_ESM1_2_XR",
+      "MRI_AGCM3_2_S"
+     ],
+     "excluded_models": [],
+     "seasons": {
+      "potato": {
+       "reference_mean_precip_mm": 408,
+       "reference_mean_et0_mm": 639,
+       "future_mean_precip_mm": 392,
+       "future_mean_et0_mm": 688
+      }
+     },
+     "method": "Delta method: mean of 3 CMIP6 models, monthly change 2035-2050 vs matching reference years 2010-2025 (exact years in reference_years), applied to those 16 ERA5 years",
+     "source": "Open-Meteo Climate API (CMIP6 HighResMIP: EC_Earth3P_HR, MPI_ESM1_2_XR, MRI_AGCM3_2_S). https://open-meteo.com/en/docs/climate-api"
+    }
+   },
+   {
+    "name": "request_user_approval",
+    "input": {
+     "crop_prices": [
+      {
+       "crop": "potato",
+       "choice": "official",
+       "finding_id": null
+      }
+     ]
+    },
+    "ok": true,
+    "turn": 3,
+    "result_summary": {
+     "assumptions_id": "A1-26f0898a21",
+     "status": "waiting for the farmer"
+    }
+   },
+   {
+    "name": "calculate_irrigation_roi",
+    "input": {
+     "assumptions_id": "A1-26f0898a21"
+    },
+    "ok": true,
+    "turn": 4,
+    "result_summary": {
+     "ok": true
+    }
+   },
+   {
+    "name": "submit_final_answer",
+    "input": {
+     "verdict": "YES",
+     "recommended_system": "center_pivot",
+     "reasons": [
+      "Yes, a centre pivot pays off on this field, and it still pays with the future climate and with lower prices.",
+      "The investment is 108,000 EUR and the total profit over its life with past weather is 423,601 EUR, in today's money, with payback in 2.6 years.",
+      "With the future climate the total profit is 552,490 EUR, and with potato prices 20% lower it is 276,288 EUR, so the result holds in all three cases tested.",
+      "The pivot waters 39 of the 50 ha and gives a profit per year of about 41,585 EUR on average; it was the best of the three systems by yearly value."
+     ],
+     "caveats": [
+      "The 15 t/ha potato yield is your figure and is used as the unwatered yield; the modelled watered yield averages 22.51 t/ha.",
+      "The pivot covers 78% of the field, so the corners outside its reach stay unwatered and give rainfed harvests.",
+      "Price used is the Eurostat Poland average of 196.77 EUR/t (latest year 276.30 EUR/t); no web price was searched.",
+      "Pivot investment (2,000 EUR per irrigated ha), fixed farm investment (30,000 EUR), water charge (0.013 EUR/m3) and the 6% discount rate are default values, not local quotes; check them with installers and the water authority.",
+      "Water use is about 69,060 m3 a year on average and about 108,533 m3 in a dry year; a water abstraction permit is needed for taking water from the canal or river, and you should confirm that your permit allows this volume.",
+      "Hose-reel and drip systems also pay off, but the centre pivot gives the highest total profit and profit per year."
+     ],
+     "sources": [
+      {
+       "title": "Eurostat apri_ap_crpouta (ex-farm crop selling prices)",
+       "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+      },
+      {
+       "title": "Eurostat nrg_pc_205 (non-household electricity prices)",
+       "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+      },
+      {
+       "title": "Open-Meteo Historical Weather API (ERA5), 1996-2025",
+       "url": "https://open-meteo.com/en/docs/historical-weather-api"
+      },
+      {
+       "title": "Open-Meteo Climate API (CMIP6 HighResMIP)",
+       "url": "https://open-meteo.com/en/docs/climate-api"
+      },
+      {
+       "title": "FAO-56 Crop evapotranspiration, chapter 8",
+       "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+      },
+      {
+       "title": "Fricke (2013), Wirtschaftlichkeit der Feldbewässerung, LfULG Sachsen",
+       "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+      }
+     ]
+    },
+    "ok": true,
+    "turn": 5,
+    "result_summary": {
+     "ok": true
+    }
+   }
+  ],
+  "approval": {
+   "assumptions_id": "A1-26f0898a21",
+   "approved": true,
+   "proposed": [
+    {
+     "id": "crop_price.potato",
+     "label": "Crop price: potato",
+     "value": 196.77,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "typical_yield.potato",
+     "label": "Typical yield: potato",
+     "value": 15.0,
+     "unit": "t/ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "electricity_price",
+     "label": "Electricity price",
+     "value": 0.265,
+     "unit": "EUR/kWh",
+     "status": "live_api",
+     "source": "Eurostat nrg_pc_205, PL, 2026-S1",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "id": "water_price",
+     "label": "Water charge (without pumping energy)",
+     "value": 0.013,
+     "unit": "EUR/m³",
+     "status": "default_sourced",
+     "source": "Default: Dz.U. 2023 poz. 2471 has no surface-water irrigation item; residual 'other purposes' rate § 5 ust. 1 pkt 36, 0.057 PLN/m3, assumed to apply, https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html",
+     "url": "https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"
+    },
+    {
+     "id": "field_ha",
+     "label": "Field size",
+     "value": 50.0,
+     "unit": "ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "discount_rate",
+     "label": "Discount rate",
+     "value": 0.06,
+     "unit": "per year (0.06 = 6%)",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7",
+     "url": null
+    },
+    {
+     "id": "capex_ha.drip",
+     "label": "Investment per irrigated ha: drip",
+     "value": 730.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: warzywa.pl 23.04.2025 (installer interview): 4,500-5,000 PLN/ha net in year 1 for potato incl. filters, fertigation, manifolds and first tape; minus the first tape (~1,500 PLN/ha, counted as annual cost) = 3,250 PLN/ha, https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707",
+     "url": "https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"
+    },
+    {
+     "id": "capex_ha.hose_reel",
+     "label": "Investment per irrigated ha: hose-reel sprinkler",
+     "value": 1340.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16, 100 ha example: buried mains 6 km incl. trenching 60,000 + hydrants and fittings 14,000 + 2 machines 60,000 EUR = 1,340 EUR/ha (2013 prices). Machine price confirmed for 2025 by top agrar (13.09.2025): 30,000-35,000 EUR net with 400 m hose, 20-35 ha per week. Replaces 850 EUR/ha from used-machine listings",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "capex_ha.center_pivot",
+     "label": "Investment per irrigated ha: center pivot",
+     "value": 2000.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Per irrigated ha (the model multiplies it by field ha x coverage). No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a quarter-section pivot, 'approximately 130 acres irrigated' (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end",
+     "url": null
+    },
+    {
+     "id": "fixed_capex",
+     "label": "Fixed investment per farm (water source, pump, connection)",
+     "value": 30000.0,
+     "unit": "EUR",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: pump unit with grid connection and controls 30,000 EUR; no well needed",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "s0_mm",
+     "label": "Soil water available at sowing",
+     "value": 50.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7 default (SoilGrids cut)",
+     "url": null
+    },
+    {
+     "id": "soil_capacity_mm",
+     "label": "Soil water store (capacity)",
+     "value": 90.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    }
+   ],
+   "final": [
+    {
+     "id": "crop_price.potato",
+     "label": "Crop price: potato",
+     "value": 196.77,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "typical_yield.potato",
+     "label": "Typical yield: potato",
+     "value": 15.0,
+     "unit": "t/ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "electricity_price",
+     "label": "Electricity price",
+     "value": 0.265,
+     "unit": "EUR/kWh",
+     "status": "live_api",
+     "source": "Eurostat nrg_pc_205, PL, 2026-S1",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "id": "water_price",
+     "label": "Water charge (without pumping energy)",
+     "value": 0.013,
+     "unit": "EUR/m³",
+     "status": "default_sourced",
+     "source": "Default: Dz.U. 2023 poz. 2471 has no surface-water irrigation item; residual 'other purposes' rate § 5 ust. 1 pkt 36, 0.057 PLN/m3, assumed to apply, https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html",
+     "url": "https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"
+    },
+    {
+     "id": "field_ha",
+     "label": "Field size",
+     "value": 50.0,
+     "unit": "ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "discount_rate",
+     "label": "Discount rate",
+     "value": 0.06,
+     "unit": "per year (0.06 = 6%)",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7",
+     "url": null
+    },
+    {
+     "id": "capex_ha.drip",
+     "label": "Investment per irrigated ha: drip",
+     "value": 730.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: warzywa.pl 23.04.2025 (installer interview): 4,500-5,000 PLN/ha net in year 1 for potato incl. filters, fertigation, manifolds and first tape; minus the first tape (~1,500 PLN/ha, counted as annual cost) = 3,250 PLN/ha, https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707",
+     "url": "https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"
+    },
+    {
+     "id": "capex_ha.hose_reel",
+     "label": "Investment per irrigated ha: hose-reel sprinkler",
+     "value": 1340.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16, 100 ha example: buried mains 6 km incl. trenching 60,000 + hydrants and fittings 14,000 + 2 machines 60,000 EUR = 1,340 EUR/ha (2013 prices). Machine price confirmed for 2025 by top agrar (13.09.2025): 30,000-35,000 EUR net with 400 m hose, 20-35 ha per week. Replaces 850 EUR/ha from used-machine listings",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "capex_ha.center_pivot",
+     "label": "Investment per irrigated ha: center pivot",
+     "value": 2000.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Per irrigated ha (the model multiplies it by field ha x coverage). No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a quarter-section pivot, 'approximately 130 acres irrigated' (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end",
+     "url": null
+    },
+    {
+     "id": "fixed_capex",
+     "label": "Fixed investment per farm (water source, pump, connection)",
+     "value": 30000.0,
+     "unit": "EUR",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: pump unit with grid connection and controls 30,000 EUR; no well needed",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "s0_mm",
+     "label": "Soil water available at sowing",
+     "value": 50.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7 default (SoilGrids cut)",
+     "url": null
+    },
+    {
+     "id": "soil_capacity_mm",
+     "label": "Soil water store (capacity)",
+     "value": 90.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    }
+   ],
+   "edits": {},
+   "flags": {},
+   "notes": [
+    "Potato: the model is tuned to your typical yield, up to the highest yield on record for the crop.",
+    "Soil water at sowing and the water the soil can hold are standard values; an advisor can check them on site."
+   ]
+  },
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": {
+   "inputs": {
+    "ha": 50.0,
+    "rotation": [
+     "potato"
+    ],
+    "s0_mm": 50.0,
+    "soil_capacity_mm": 90.0,
+    "practical_rainfed_share": 0.4,
+    "discount_rate": 0.06,
+    "om_rate": 0.03,
+    "low_price_factor": 0.8,
+    "low_price_drop_pct": 20.0,
+    "fixed_capex_eur": 30000.0,
+    "capex_eur_ha": {
+     "drip": 730.0,
+     "hose_reel": 1340.0,
+     "center_pivot": 2000.0
+    },
+    "typical_yields_t_ha": {
+     "potato": 15.0
+    },
+    "water_price_eur_m3": 0.013,
+    "electricity_price_eur_kwh": 0.265,
+    "crop_prices_eur_t": {
+     "potato": 196.77
+    },
+    "extra_cost_eur_t": {
+     "potato": 20.0
+    }
+   },
+   "ym_t_ha": {
+    "potato": 22.51
+   },
+   "ym_calibrated": {
+    "potato": true
+   },
+   "yield_calibration": {
+    "potato": {
+     "status": "calibrated",
+     "mean_rainfed_fraction": 0.6664,
+     "max_ym_t_ha": 80.0
+    }
+   },
+   "weather_years": {
+    "historical": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "wet": {
+      "year": 2010,
+      "climatic_deficit_mm": 23.92
+     },
+     "dry": {
+      "year": 2004,
+      "climatic_deficit_mm": 381.53
+     }
+    },
+    "future": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "wet": {
+      "year": 2042,
+      "climatic_deficit_mm": 194.83
+     },
+     "dry": {
+      "year": 2043,
+      "climatic_deficit_mm": 467.01
+     }
+    },
+    "low_price": {
+     "definition": "nearest-rank P10 (wet) / P90 (dry) of sum(ET0 - precipitation); ties by year",
+     "months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "wet": {
+      "year": 2010,
+      "climatic_deficit_mm": 23.92
+     },
+     "dry": {
+      "year": 2004,
+      "climatic_deficit_mm": 381.53
+     }
+    }
+   },
+   "warnings": [],
+   "rainfed_share": {
+    "potato": 0.666
+   },
+   "irrigation_practically_required": false,
+   "system_choice": false,
+   "systems": {
+    "drip": {
+     "capex_eur": 66500,
+     "annual_capital_charge_eur": 7932,
+     "lifetime_years": 12,
+     "efficiency": 0.9,
+     "kwh_per_m3": 0.25,
+     "labour_eur_m3": 0.0,
+     "annual_cost_eur_ha": 500,
+     "coverage": 1.0,
+     "irrigated_ha": 50.0,
+     "unwatered_ha": 0.0,
+     "suitable_for_field": true,
+     "suitability_note": null,
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 32740,
+       "wet_year": 2010,
+       "dry_year": 2004,
+       "wet_year_p10_eur": 1106,
+       "dry_year_p90_eur": 67887,
+       "share_years_pays": 0.87,
+       "payback_years": 2.0,
+       "npv_eur": 207990,
+       "annualised_npv_eur": 24808,
+       "water_m3_mean": 83620,
+       "water_m3_dry_year": 131414,
+       "running_cost_eur_mean": 33622,
+       "lost_harvest_eur_mean": 0,
+       "yearly_cost_eur_per_field_ha": 831,
+       "rainfed_yield_t_ha_mean": 15.0,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 7.51,
+       "yield_gain_pct_mean": 50.1,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": 32740,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 7.51
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": 46477,
+       "wet_year": 2042,
+       "dry_year": 2043,
+       "wet_year_p10_eur": 44220,
+       "dry_year_p90_eur": 70194,
+       "share_years_pays": 1.0,
+       "payback_years": 1.4,
+       "npv_eur": 323156,
+       "annualised_npv_eur": 38545,
+       "water_m3_mean": 113514,
+       "water_m3_dry_year": 165405,
+       "running_cost_eur_mean": 35991,
+       "lost_harvest_eur_mean": 0,
+       "yearly_cost_eur_per_field_ha": 878,
+       "rainfed_yield_t_ha_mean": 13.18,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 9.33,
+       "yield_gain_pct_mean": 70.8,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 16,
+         "mean_net_benefit_eur": 46477,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 9.33
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 17966,
+       "wet_year": 2010,
+       "dry_year": 2004,
+       "wet_year_p10_eur": -5761,
+       "dry_year_p90_eur": 44445,
+       "share_years_pays": 0.7,
+       "payback_years": 3.7,
+       "npv_eur": 84126,
+       "annualised_npv_eur": 10034,
+       "water_m3_mean": 83620,
+       "water_m3_dry_year": 131414,
+       "running_cost_eur_mean": 33622,
+       "lost_harvest_eur_mean": 0,
+       "yearly_cost_eur_per_field_ha": 831,
+       "rainfed_yield_t_ha_mean": 15.0,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 7.51,
+       "yield_gain_pct_mean": 50.1,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": 17966,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 7.51
+        }
+       }
+      }
+     },
+     "rule_verdict": "YES"
+    },
+    "hose_reel": {
+     "capex_eur": 97000,
+     "annual_capital_charge_eur": 9987,
+     "lifetime_years": 15,
+     "efficiency": 0.7,
+     "kwh_per_m3": 0.6,
+     "labour_eur_m3": 0.02,
+     "annual_cost_eur_ha": 0,
+     "coverage": 1.0,
+     "irrigated_ha": 50.0,
+     "unwatered_ha": 0.0,
+     "suitable_for_field": true,
+     "suitability_note": null,
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 42810,
+       "wet_year": 2010,
+       "dry_year": 2004,
+       "wet_year_p10_eur": 19384,
+       "dry_year_p90_eur": 69946,
+       "share_years_pays": 0.93,
+       "payback_years": 2.3,
+       "npv_eur": 318782,
+       "annualised_npv_eur": 32823,
+       "water_m3_mean": 107511,
+       "water_m3_dry_year": 168961,
+       "running_cost_eur_mean": 23552,
+       "lost_harvest_eur_mean": 0,
+       "yearly_cost_eur_per_field_ha": 671,
+       "rainfed_yield_t_ha_mean": 15.0,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 7.51,
+       "yield_gain_pct_mean": 50.1,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": 42810,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 7.51
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": 51536,
+       "wet_year": 2042,
+       "dry_year": 2043,
+       "wet_year_p10_eur": 51015,
+       "dry_year_p90_eur": 66556,
+       "share_years_pays": 1.0,
+       "payback_years": 1.9,
+       "npv_eur": 403533,
+       "annualised_npv_eur": 41549,
+       "water_m3_mean": 145947,
+       "water_m3_dry_year": 212663,
+       "running_cost_eur_mean": 30932,
+       "lost_harvest_eur_mean": 0,
+       "yearly_cost_eur_per_field_ha": 818,
+       "rainfed_yield_t_ha_mean": 13.18,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 9.33,
+       "yield_gain_pct_mean": 70.8,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 16,
+         "mean_net_benefit_eur": 51536,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 9.33
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 28036,
+       "wet_year": 2010,
+       "dry_year": 2004,
+       "wet_year_p10_eur": 12516,
+       "dry_year_p90_eur": 46504,
+       "share_years_pays": 0.93,
+       "payback_years": 3.5,
+       "npv_eur": 175292,
+       "annualised_npv_eur": 18049,
+       "water_m3_mean": 107511,
+       "water_m3_dry_year": 168961,
+       "running_cost_eur_mean": 23552,
+       "lost_harvest_eur_mean": 0,
+       "yearly_cost_eur_per_field_ha": 671,
+       "rainfed_yield_t_ha_mean": 15.0,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 7.51,
+       "yield_gain_pct_mean": 50.1,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": 28036,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 7.51
+        }
+       }
+      }
+     },
+     "rule_verdict": "YES"
+    },
+    "center_pivot": {
+     "capex_eur": 108000,
+     "annual_capital_charge_eur": 8448,
+     "lifetime_years": 25,
+     "efficiency": 0.85,
+     "kwh_per_m3": 0.33,
+     "labour_eur_m3": 0.0,
+     "annual_cost_eur_ha": 0,
+     "coverage": 0.78,
+     "irrigated_ha": 39.0,
+     "unwatered_ha": 11.0,
+     "suitable_for_field": true,
+     "suitability_note": null,
+     "scenarios": {
+      "historical": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 41585,
+       "wet_year": 2010,
+       "dry_year": 2004,
+       "wet_year_p10_eur": 17946,
+       "dry_year_p90_eur": 67989,
+       "share_years_pays": 0.93,
+       "payback_years": 2.6,
+       "npv_eur": 423601,
+       "annualised_npv_eur": 33137,
+       "water_m3_mean": 69060,
+       "water_m3_dry_year": 108533,
+       "running_cost_eur_mean": 10177,
+       "lost_harvest_eur_mean": 16252,
+       "yearly_cost_eur_per_field_ha": 698,
+       "rainfed_yield_t_ha_mean": 15.0,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 7.51,
+       "yield_gain_pct_mean": 50.1,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": 41585,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 7.51
+        }
+       }
+      },
+      "future": {
+       "n_seasons": 16,
+       "first_year": 2035,
+       "last_year": 2050,
+       "mean_net_benefit_eur": 51668,
+       "wet_year": 2042,
+       "dry_year": 2043,
+       "wet_year_p10_eur": 50126,
+       "dry_year_p90_eur": 69070,
+       "share_years_pays": 1.0,
+       "payback_years": 2.1,
+       "npv_eur": 552490,
+       "annualised_npv_eur": 43219,
+       "water_m3_mean": 93750,
+       "water_m3_dry_year": 136605,
+       "running_cost_eur_mean": 12657,
+       "lost_harvest_eur_mean": 20196,
+       "yearly_cost_eur_per_field_ha": 826,
+       "rainfed_yield_t_ha_mean": 13.18,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 9.33,
+       "yield_gain_pct_mean": 70.8,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 16,
+         "mean_net_benefit_eur": 51668,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 9.33
+        }
+       }
+      },
+      "low_price": {
+       "n_seasons": 30,
+       "first_year": 1996,
+       "last_year": 2025,
+       "mean_net_benefit_eur": 30062,
+       "wet_year": 2010,
+       "dry_year": 2004,
+       "wet_year_p10_eur": 12590,
+       "dry_year_p90_eur": 49704,
+       "share_years_pays": 0.93,
+       "payback_years": 3.6,
+       "npv_eur": 276288,
+       "annualised_npv_eur": 21613,
+       "water_m3_mean": 69060,
+       "water_m3_dry_year": 108533,
+       "running_cost_eur_mean": 10177,
+       "lost_harvest_eur_mean": 13001,
+       "yearly_cost_eur_per_field_ha": 633,
+       "rainfed_yield_t_ha_mean": 15.0,
+       "irrigated_yield_t_ha_mean": 22.51,
+       "yield_gain_t_ha_mean": 7.51,
+       "yield_gain_pct_mean": 50.1,
+       "per_crop": {
+        "potato": {
+         "n_seasons": 30,
+         "mean_net_benefit_eur": 30062,
+         "share_of_total_benefit": 1.0,
+         "yield_gain_t_ha_mean": 7.51
+        }
+       }
+      }
+     },
+     "rule_verdict": "YES"
+    }
+   },
+   "best_system_by_annualised_npv": "center_pivot",
+   "best_system_by_field_cost": "hose_reel"
+  },
+  "final": {
+   "verdict": "YES",
+   "recommended_system": "center_pivot",
+   "reasons": [
+    "Yes, a centre pivot pays off on this field, and it still pays with the future climate and with lower prices.",
+    "The investment is 108,000 EUR and the total profit over its life with past weather is 423,601 EUR, in today's money, with payback in 2.6 years.",
+    "With the future climate the total profit is 552,490 EUR, and with potato prices 20% lower it is 276,288 EUR, so the result holds in all three cases tested.",
+    "The pivot waters 39 of the 50 ha and gives a profit per year of about 41,585 EUR on average; it was the best of the three systems by yearly value."
+   ],
+   "caveats": [
+    "The 15 t/ha potato yield is your figure and is used as the unwatered yield; the modelled watered yield averages 22.51 t/ha.",
+    "The pivot covers 78% of the field, so the corners outside its reach stay unwatered and give rainfed harvests.",
+    "Price used is the Eurostat Poland average of 196.77 EUR/t (latest year 276.30 EUR/t); no web price was searched.",
+    "Pivot investment (2,000 EUR per irrigated ha), fixed farm investment (30,000 EUR), water charge (0.013 EUR/m3) and the 6% discount rate are default values, not local quotes; check them with installers and the water authority.",
+    "Water use is about 69,060 m3 a year on average and about 108,533 m3 in a dry year; a water abstraction permit is needed for taking water from the canal or river, and you should confirm that your permit allows this volume.",
+    "Hose-reel and drip systems also pay off, but the centre pivot gives the highest total profit and profit per year."
+   ],
+   "sources": [
+    {
+     "title": "Eurostat apri_ap_crpouta (ex-farm crop selling prices)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "title": "Eurostat nrg_pc_205 (non-household electricity prices)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "title": "Open-Meteo Historical Weather API (ERA5), 1996-2025",
+     "url": "https://open-meteo.com/en/docs/historical-weather-api"
+    },
+    {
+     "title": "Open-Meteo Climate API (CMIP6 HighResMIP)",
+     "url": "https://open-meteo.com/en/docs/climate-api"
+    },
+    {
+     "title": "FAO-56 Crop evapotranspiration, chapter 8",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    },
+    {
+     "title": "Fricke (2013), Wirtschaftlichkeit der Feldbewässerung, LfULG Sachsen",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    }
+   ]
+  },
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "code_facts": {},
+  "error": null,
+  "error_message": null,
+  "cost_usd": 0.001961,
+  "turns": 5,
+  "model": "claude-haiku-5-5"
+ },
+ "series": {
+  "historical": {
+   "drip": [
+    {
+     "year": 1996,
+     "crop": "potato",
+     "net_benefit_eur": 621
+    },
+    {
+     "year": 1997,
+     "crop": "potato",
+     "net_benefit_eur": -20977
+    },
+    {
+     "year": 1998,
+     "crop": "potato",
+     "net_benefit_eur": 33066
+    },
+    {
+     "year": 1999,
+     "crop": "potato",
+     "net_benefit_eur": 30482
+    },
+    {
+     "year": 2000,
+     "crop": "potato",
+     "net_benefit_eur": 18001
+    },
+    {
+     "year": 2001,
+     "crop": "potato",
+     "net_benefit_eur": -26995
+    },
+    {
+     "year": 2002,
+     "crop": "potato",
+     "net_benefit_eur": 34347
+    },
+    {
+     "year": 2003,
+     "crop": "potato",
+     "net_benefit_eur": 75985
+    },
+    {
+     "year": 2004,
+     "crop": "potato",
+     "net_benefit_eur": 67887
+    },
+    {
+     "year": 2005,
+     "crop": "potato",
+     "net_benefit_eur": 50405
+    },
+    {
+     "year": 2006,
+     "crop": "potato",
+     "net_benefit_eur": 65631
+    },
+    {
+     "year": 2007,
+     "crop": "potato",
+     "net_benefit_eur": 17531
+    },
+    {
+     "year": 2008,
+     "crop": "potato",
+     "net_benefit_eur": 57831
+    },
+    {
+     "year": 2009,
+     "crop": "potato",
+     "net_benefit_eur": 26115
+    },
+    {
+     "year": 2010,
+     "crop": "potato",
+     "net_benefit_eur": 1106
+    },
+    {
+     "year": 2011,
+     "crop": "potato",
+     "net_benefit_eur": 32769
+    },
+    {
+     "year": 2012,
+     "crop": "potato",
+     "net_benefit_eur": 29682
+    },
+    {
+     "year": 2013,
+     "crop": "potato",
+     "net_benefit_eur": 33413
+    },
+    {
+     "year": 2014,
+     "crop": "potato",
+     "net_benefit_eur": 24643
+    },
+    {
+     "year": 2015,
+     "crop": "potato",
+     "net_benefit_eur": 87521
+    },
+    {
+     "year": 2016,
+     "crop": "potato",
+     "net_benefit_eur": 41507
+    },
+    {
+     "year": 2017,
+     "crop": "potato",
+     "net_benefit_eur": 32103
+    },
+    {
+     "year": 2018,
+     "crop": "potato",
+     "net_benefit_eur": 61832
+    },
+    {
+     "year": 2019,
+     "crop": "potato",
+     "net_benefit_eur": 64875
+    },
+    {
+     "year": 2020,
+     "crop": "potato",
+     "net_benefit_eur": 15824
+    },
+    {
+     "year": 2021,
+     "crop": "potato",
+     "net_benefit_eur": 9559
+    },
+    {
+     "year": 2022,
+     "crop": "potato",
+     "net_benefit_eur": 27777
+    },
+    {
+     "year": 2023,
+     "crop": "potato",
+     "net_benefit_eur": 45586
+    },
+    {
+     "year": 2024,
+     "crop": "potato",
+     "net_benefit_eur": 17571
+    },
+    {
+     "year": 2025,
+     "crop": "potato",
+     "net_benefit_eur": 26513
+    }
+   ],
+   "hose_reel": [
+    {
+     "year": 1996,
+     "crop": "potato",
+     "net_benefit_eur": 19514
+    },
+    {
+     "year": 1997,
+     "crop": "potato",
+     "net_benefit_eur": 1913
+    },
+    {
+     "year": 1998,
+     "crop": "potato",
+     "net_benefit_eur": 44852
+    },
+    {
+     "year": 1999,
+     "crop": "potato",
+     "net_benefit_eur": 42414
+    },
+    {
+     "year": 2000,
+     "crop": "potato",
+     "net_benefit_eur": 32974
+    },
+    {
+     "year": 2001,
+     "crop": "potato",
+     "net_benefit_eur": -2910
+    },
+    {
+     "year": 2002,
+     "crop": "potato",
+     "net_benefit_eur": 44649
+    },
+    {
+     "year": 2003,
+     "crop": "potato",
+     "net_benefit_eur": 74615
+    },
+    {
+     "year": 2004,
+     "crop": "potato",
+     "net_benefit_eur": 69946
+    },
+    {
+     "year": 2005,
+     "crop": "potato",
+     "net_benefit_eur": 56444
+    },
+    {
+     "year": 2006,
+     "crop": "potato",
+     "net_benefit_eur": 66218
+    },
+    {
+     "year": 2007,
+     "crop": "potato",
+     "net_benefit_eur": 31883
+    },
+    {
+     "year": 2008,
+     "crop": "potato",
+     "net_benefit_eur": 61441
+    },
+    {
+     "year": 2009,
+     "crop": "potato",
+     "net_benefit_eur": 38803
+    },
+    {
+     "year": 2010,
+     "crop": "potato",
+     "net_benefit_eur": 19384
+    },
+    {
+     "year": 2011,
+     "crop": "potato",
+     "net_benefit_eur": 43616
+    },
+    {
+     "year": 2012,
+     "crop": "potato",
+     "net_benefit_eur": 41473
+    },
+    {
+     "year": 2013,
+     "crop": "potato",
+     "net_benefit_eur": 44131
+    },
+    {
+     "year": 2014,
+     "crop": "potato",
+     "net_benefit_eur": 37104
+    },
+    {
+     "year": 2015,
+     "crop": "potato",
+     "net_benefit_eur": 80997
+    },
+    {
+     "year": 2016,
+     "crop": "potato",
+     "net_benefit_eur": 49789
+    },
+    {
+     "year": 2017,
+     "crop": "potato",
+     "net_benefit_eur": 42971
+    },
+    {
+     "year": 2018,
+     "crop": "potato",
+     "net_benefit_eur": 62627
+    },
+    {
+     "year": 2019,
+     "crop": "potato",
+     "net_benefit_eur": 64868
+    },
+    {
+     "year": 2020,
+     "crop": "potato",
+     "net_benefit_eur": 30239
+    },
+    {
+     "year": 2021,
+     "crop": "potato",
+     "net_benefit_eur": 25478
+    },
+    {
+     "year": 2022,
+     "crop": "potato",
+     "net_benefit_eur": 38131
+    },
+    {
+     "year": 2023,
+     "crop": "potato",
+     "net_benefit_eur": 51412
+    },
+    {
+     "year": 2024,
+     "crop": "potato",
+     "net_benefit_eur": 30800
+    },
+    {
+     "year": 2025,
+     "crop": "potato",
+     "net_benefit_eur": 38525
+    }
+   ],
+   "center_pivot": [
+    {
+     "year": 1996,
+     "crop": "potato",
+     "net_benefit_eur": 17646
+    },
+    {
+     "year": 1997,
+     "crop": "potato",
+     "net_benefit_eur": 1303
+    },
+    {
+     "year": 1998,
+     "crop": "potato",
+     "net_benefit_eur": 42056
+    },
+    {
+     "year": 1999,
+     "crop": "potato",
+     "net_benefit_eur": 40059
+    },
+    {
+     "year": 2000,
+     "crop": "potato",
+     "net_benefit_eur": 30707
+    },
+    {
+     "year": 2001,
+     "crop": "potato",
+     "net_benefit_eur": -3240
+    },
+    {
+     "year": 2002,
+     "crop": "potato",
+     "net_benefit_eur": 42868
+    },
+    {
+     "year": 2003,
+     "crop": "potato",
+     "net_benefit_eur": 73873
+    },
+    {
+     "year": 2004,
+     "crop": "potato",
+     "net_benefit_eur": 67989
+    },
+    {
+     "year": 2005,
+     "crop": "potato",
+     "net_benefit_eur": 54855
+    },
+    {
+     "year": 2006,
+     "crop": "potato",
+     "net_benefit_eur": 66044
+    },
+    {
+     "year": 2007,
+     "crop": "potato",
+     "net_benefit_eur": 30263
+    },
+    {
+     "year": 2008,
+     "crop": "potato",
+     "net_benefit_eur": 60341
+    },
+    {
+     "year": 2009,
+     "crop": "potato",
+     "net_benefit_eur": 36748
+    },
+    {
+     "year": 2010,
+     "crop": "potato",
+     "net_benefit_eur": 17946
+    },
+    {
+     "year": 2011,
+     "crop": "potato",
+     "net_benefit_eur": 41706
+    },
+    {
+     "year": 2012,
+     "crop": "potato",
+     "net_benefit_eur": 39417
+    },
+    {
+     "year": 2013,
+     "crop": "potato",
+     "net_benefit_eur": 42192
+    },
+    {
+     "year": 2014,
+     "crop": "potato",
+     "net_benefit_eur": 35571
+    },
+    {
+     "year": 2015,
+     "crop": "potato",
+     "net_benefit_eur": 82221
+    },
+    {
+     "year": 2016,
+     "crop": "potato",
+     "net_benefit_eur": 48198
+    },
+    {
+     "year": 2017,
+     "crop": "potato",
+     "net_benefit_eur": 41189
+    },
+    {
+     "year": 2018,
+     "crop": "potato",
+     "net_benefit_eur": 63107
+    },
+    {
+     "year": 2019,
+     "crop": "potato",
+     "net_benefit_eur": 65379
+    },
+    {
+     "year": 2020,
+     "crop": "potato",
+     "net_benefit_eur": 28939
+    },
+    {
+     "year": 2021,
+     "crop": "potato",
+     "net_benefit_eur": 24242
+    },
+    {
+     "year": 2022,
+     "crop": "potato",
+     "net_benefit_eur": 37750
+    },
+    {
+     "year": 2023,
+     "crop": "potato",
+     "net_benefit_eur": 51070
+    },
+    {
+     "year": 2024,
+     "crop": "potato",
+     "net_benefit_eur": 30152
+    },
+    {
+     "year": 2025,
+     "crop": "potato",
+     "net_benefit_eur": 36973
+    }
+   ]
+  },
+  "future": {
+   "drip": [
+    {
+     "year": 2035,
+     "crop": "potato",
+     "net_benefit_eur": 12905
+    },
+    {
+     "year": 2036,
+     "crop": "potato",
+     "net_benefit_eur": 45965
+    },
+    {
+     "year": 2037,
+     "crop": "potato",
+     "net_benefit_eur": 42897
+    },
+    {
+     "year": 2038,
+     "crop": "potato",
+     "net_benefit_eur": 47760
+    },
+    {
+     "year": 2039,
+     "crop": "potato",
+     "net_benefit_eur": 37066
+    },
+    {
+     "year": 2040,
+     "crop": "potato",
+     "net_benefit_eur": 93805
+    },
+    {
+     "year": 2041,
+     "crop": "potato",
+     "net_benefit_eur": 52525
+    },
+    {
+     "year": 2042,
+     "crop": "potato",
+     "net_benefit_eur": 44220
+    },
+    {
+     "year": 2043,
+     "crop": "potato",
+     "net_benefit_eur": 70194
+    },
+    {
+     "year": 2044,
+     "crop": "potato",
+     "net_benefit_eur": 74664
+    },
+    {
+     "year": 2045,
+     "crop": "potato",
+     "net_benefit_eur": 32291
+    },
+    {
+     "year": 2046,
+     "crop": "potato",
+     "net_benefit_eur": 22895
+    },
+    {
+     "year": 2047,
+     "crop": "potato",
+     "net_benefit_eur": 39300
+    },
+    {
+     "year": 2048,
+     "crop": "potato",
+     "net_benefit_eur": 57166
+    },
+    {
+     "year": 2049,
+     "crop": "potato",
+     "net_benefit_eur": 31330
+    },
+    {
+     "year": 2050,
+     "crop": "potato",
+     "net_benefit_eur": 38650
+    }
+   ],
+   "hose_reel": [
+    {
+     "year": 2035,
+     "crop": "potato",
+     "net_benefit_eur": 28087
+    },
+    {
+     "year": 2036,
+     "crop": "potato",
+     "net_benefit_eur": 52492
+    },
+    {
+     "year": 2037,
+     "crop": "potato",
+     "net_benefit_eur": 50540
+    },
+    {
+     "year": 2038,
+     "crop": "potato",
+     "net_benefit_eur": 53917
+    },
+    {
+     "year": 2039,
+     "crop": "potato",
+     "net_benefit_eur": 45556
+    },
+    {
+     "year": 2040,
+     "crop": "potato",
+     "net_benefit_eur": 82713
+    },
+    {
+     "year": 2041,
+     "crop": "potato",
+     "net_benefit_eur": 56704
+    },
+    {
+     "year": 2042,
+     "crop": "potato",
+     "net_benefit_eur": 51015
+    },
+    {
+     "year": 2043,
+     "crop": "potato",
+     "net_benefit_eur": 66556
+    },
+    {
+     "year": 2044,
+     "crop": "potato",
+     "net_benefit_eur": 69837
+    },
+    {
+     "year": 2045,
+     "crop": "potato",
+     "net_benefit_eur": 41849
+    },
+    {
+     "year": 2046,
+     "crop": "potato",
+     "net_benefit_eur": 34927
+    },
+    {
+     "year": 2047,
+     "crop": "potato",
+     "net_benefit_eur": 45391
+    },
+    {
+     "year": 2048,
+     "crop": "potato",
+     "net_benefit_eur": 58345
+    },
+    {
+     "year": 2049,
+     "crop": "potato",
+     "net_benefit_eur": 39993
+    },
+    {
+     "year": 2050,
+     "crop": "potato",
+     "net_benefit_eur": 46659
+    }
+   ],
+   "center_pivot": [
+    {
+     "year": 2035,
+     "crop": "potato",
+     "net_benefit_eur": 26759
+    },
+    {
+     "year": 2036,
+     "crop": "potato",
+     "net_benefit_eur": 51454
+    },
+    {
+     "year": 2037,
+     "crop": "potato",
+     "net_benefit_eur": 49202
+    },
+    {
+     "year": 2038,
+     "crop": "potato",
+     "net_benefit_eur": 52807
+    },
+    {
+     "year": 2039,
+     "crop": "potato",
+     "net_benefit_eur": 44760
+    },
+    {
+     "year": 2040,
+     "crop": "potato",
+     "net_benefit_eur": 86546
+    },
+    {
+     "year": 2041,
+     "crop": "potato",
+     "net_benefit_eur": 56274
+    },
+    {
+     "year": 2042,
+     "crop": "potato",
+     "net_benefit_eur": 50126
+    },
+    {
+     "year": 2043,
+     "crop": "potato",
+     "net_benefit_eur": 69070
+    },
+    {
+     "year": 2044,
+     "crop": "potato",
+     "net_benefit_eur": 72407
+    },
+    {
+     "year": 2045,
+     "crop": "potato",
+     "net_benefit_eur": 41170
+    },
+    {
+     "year": 2046,
+     "crop": "potato",
+     "net_benefit_eur": 34153
+    },
+    {
+     "year": 2047,
+     "crop": "potato",
+     "net_benefit_eur": 46200
+    },
+    {
+     "year": 2048,
+     "crop": "potato",
+     "net_benefit_eur": 59516
+    },
+    {
+     "year": 2049,
+     "crop": "potato",
+     "net_benefit_eur": 40308
+    },
+    {
+     "year": 2050,
+     "crop": "potato",
+     "net_benefit_eur": 45935
+    }
+   ]
+  },
+  "low_price": {
+   "drip": [
+    {
+     "year": 1996,
+     "crop": "potato",
+     "net_benefit_eur": -6074
+    },
+    {
+     "year": 1997,
+     "crop": "potato",
+     "net_benefit_eur": -22443
+    },
+    {
+     "year": 1998,
+     "crop": "potato",
+     "net_benefit_eur": 18400
+    },
+    {
+     "year": 1999,
+     "crop": "potato",
+     "net_benefit_eur": 16407
+    },
+    {
+     "year": 2000,
+     "crop": "potato",
+     "net_benefit_eur": 7024
+    },
+    {
+     "year": 2001,
+     "crop": "potato",
+     "net_benefit_eur": -26995
+    },
+    {
+     "year": 2002,
+     "crop": "potato",
+     "net_benefit_eur": 19240
+    },
+    {
+     "year": 2003,
+     "crop": "potato",
+     "net_benefit_eur": 50379
+    },
+    {
+     "year": 2004,
+     "crop": "potato",
+     "net_benefit_eur": 44445
+    },
+    {
+     "year": 2005,
+     "crop": "potato",
+     "net_benefit_eur": 31274
+    },
+    {
+     "year": 2006,
+     "crop": "potato",
+     "net_benefit_eur": 42537
+    },
+    {
+     "year": 2007,
+     "crop": "potato",
+     "net_benefit_eur": 6594
+    },
+    {
+     "year": 2008,
+     "crop": "potato",
+     "net_benefit_eur": 36791
+    },
+    {
+     "year": 2009,
+     "crop": "potato",
+     "net_benefit_eur": 13091
+    },
+    {
+     "year": 2010,
+     "crop": "potato",
+     "net_benefit_eur": -5761
+    },
+    {
+     "year": 2011,
+     "crop": "potato",
+     "net_benefit_eur": 18070
+    },
+    {
+     "year": 2012,
+     "crop": "potato",
+     "net_benefit_eur": 15770
+    },
+    {
+     "year": 2013,
+     "crop": "potato",
+     "net_benefit_eur": 18557
+    },
+    {
+     "year": 2014,
+     "crop": "potato",
+     "net_benefit_eur": 11923
+    },
+    {
+     "year": 2015,
+     "crop": "potato",
+     "net_benefit_eur": 58804
+    },
+    {
+     "year": 2016,
+     "crop": "potato",
+     "net_benefit_eur": 24593
+    },
+    {
+     "year": 2017,
+     "crop": "potato",
+     "net_benefit_eur": 17555
+    },
+    {
+     "year": 2018,
+     "crop": "potato",
+     "net_benefit_eur": 39605
+    },
+    {
+     "year": 2019,
+     "crop": "potato",
+     "net_benefit_eur": 41886
+    },
+    {
+     "year": 2020,
+     "crop": "potato",
+     "net_benefit_eur": 5273
+    },
+    {
+     "year": 2021,
+     "crop": "potato",
+     "net_benefit_eur": 561
+    },
+    {
+     "year": 2022,
+     "crop": "potato",
+     "net_benefit_eur": 14138
+    },
+    {
+     "year": 2023,
+     "crop": "potato",
+     "net_benefit_eur": 27505
+    },
+    {
+     "year": 2024,
+     "crop": "potato",
+     "net_benefit_eur": 6507
+    },
+    {
+     "year": 2025,
+     "crop": "potato",
+     "net_benefit_eur": 13330
+    }
+   ],
+   "hose_reel": [
+    {
+     "year": 1996,
+     "crop": "potato",
+     "net_benefit_eur": 12819
+    },
+    {
+     "year": 1997,
+     "crop": "potato",
+     "net_benefit_eur": 447
+    },
+    {
+     "year": 1998,
+     "crop": "potato",
+     "net_benefit_eur": 30186
+    },
+    {
+     "year": 1999,
+     "crop": "potato",
+     "net_benefit_eur": 28339
+    },
+    {
+     "year": 2000,
+     "crop": "potato",
+     "net_benefit_eur": 21997
+    },
+    {
+     "year": 2001,
+     "crop": "potato",
+     "net_benefit_eur": -2910
+    },
+    {
+     "year": 2002,
+     "crop": "potato",
+     "net_benefit_eur": 29541
+    },
+    {
+     "year": 2003,
+     "crop": "potato",
+     "net_benefit_eur": 49009
+    },
+    {
+     "year": 2004,
+     "crop": "potato",
+     "net_benefit_eur": 46504
+    },
+    {
+     "year": 2005,
+     "crop": "potato",
+     "net_benefit_eur": 37313
+    },
+    {
+     "year": 2006,
+     "crop": "potato",
+     "net_benefit_eur": 43123
+    },
+    {
+     "year": 2007,
+     "crop": "potato",
+     "net_benefit_eur": 20945
+    },
+    {
+     "year": 2008,
+     "crop": "potato",
+     "net_benefit_eur": 40401
+    },
+    {
+     "year": 2009,
+     "crop": "potato",
+     "net_benefit_eur": 25780
+    },
+    {
+     "year": 2010,
+     "crop": "potato",
+     "net_benefit_eur": 12516
+    },
+    {
+     "year": 2011,
+     "crop": "potato",
+     "net_benefit_eur": 28918
+    },
+    {
+     "year": 2012,
+     "crop": "potato",
+     "net_benefit_eur": 27561
+    },
+    {
+     "year": 2013,
+     "crop": "potato",
+     "net_benefit_eur": 29276
+    },
+    {
+     "year": 2014,
+     "crop": "potato",
+     "net_benefit_eur": 24384
+    },
+    {
+     "year": 2015,
+     "crop": "potato",
+     "net_benefit_eur": 52281
+    },
+    {
+     "year": 2016,
+     "crop": "potato",
+     "net_benefit_eur": 32875
+    },
+    {
+     "year": 2017,
+     "crop": "potato",
+     "net_benefit_eur": 28423
+    },
+    {
+     "year": 2018,
+     "crop": "potato",
+     "net_benefit_eur": 40400
+    },
+    {
+     "year": 2019,
+     "crop": "potato",
+     "net_benefit_eur": 41879
+    },
+    {
+     "year": 2020,
+     "crop": "potato",
+     "net_benefit_eur": 19689
+    },
+    {
+     "year": 2021,
+     "crop": "potato",
+     "net_benefit_eur": 16481
+    },
+    {
+     "year": 2022,
+     "crop": "potato",
+     "net_benefit_eur": 24492
+    },
+    {
+     "year": 2023,
+     "crop": "potato",
+     "net_benefit_eur": 33332
+    },
+    {
+     "year": 2024,
+     "crop": "potato",
+     "net_benefit_eur": 19736
+    },
+    {
+     "year": 2025,
+     "crop": "potato",
+     "net_benefit_eur": 25341
+    }
+   ],
+   "center_pivot": [
+    {
+     "year": 1996,
+     "crop": "potato",
+     "net_benefit_eur": 12424
+    },
+    {
+     "year": 1997,
+     "crop": "potato",
+     "net_benefit_eur": 160
+    },
+    {
+     "year": 1998,
+     "crop": "potato",
+     "net_benefit_eur": 30617
+    },
+    {
+     "year": 1999,
+     "crop": "potato",
+     "net_benefit_eur": 29080
+    },
+    {
+     "year": 2000,
+     "crop": "potato",
+     "net_benefit_eur": 22146
+    },
+    {
+     "year": 2001,
+     "crop": "potato",
+     "net_benefit_eur": -3240
+    },
+    {
+     "year": 2002,
+     "crop": "potato",
+     "net_benefit_eur": 31084
+    },
+    {
+     "year": 2003,
+     "crop": "potato",
+     "net_benefit_eur": 53901
+    },
+    {
+     "year": 2004,
+     "crop": "potato",
+     "net_benefit_eur": 49704
+    },
+    {
+     "year": 2005,
+     "crop": "potato",
+     "net_benefit_eur": 39933
+    },
+    {
+     "year": 2006,
+     "crop": "potato",
+     "net_benefit_eur": 48030
+    },
+    {
+     "year": 2007,
+     "crop": "potato",
+     "net_benefit_eur": 21731
+    },
+    {
+     "year": 2008,
+     "crop": "potato",
+     "net_benefit_eur": 43930
+    },
+    {
+     "year": 2009,
+     "crop": "potato",
+     "net_benefit_eur": 26590
+    },
+    {
+     "year": 2010,
+     "crop": "potato",
+     "net_benefit_eur": 12590
+    },
+    {
+     "year": 2011,
+     "crop": "potato",
+     "net_benefit_eur": 30241
+    },
+    {
+     "year": 2012,
+     "crop": "potato",
+     "net_benefit_eur": 28566
+    },
+    {
+     "year": 2013,
+     "crop": "potato",
+     "net_benefit_eur": 30604
+    },
+    {
+     "year": 2014,
+     "crop": "potato",
+     "net_benefit_eur": 25650
+    },
+    {
+     "year": 2015,
+     "crop": "potato",
+     "net_benefit_eur": 59822
+    },
+    {
+     "year": 2016,
+     "crop": "potato",
+     "net_benefit_eur": 35005
+    },
+    {
+     "year": 2017,
+     "crop": "potato",
+     "net_benefit_eur": 29841
+    },
+    {
+     "year": 2018,
+     "crop": "potato",
+     "net_benefit_eur": 45770
+    },
+    {
+     "year": 2019,
+     "crop": "potato",
+     "net_benefit_eur": 47448
+    },
+    {
+     "year": 2020,
+     "crop": "potato",
+     "net_benefit_eur": 20709
+    },
+    {
+     "year": 2021,
+     "crop": "potato",
+     "net_benefit_eur": 17224
+    },
+    {
+     "year": 2022,
+     "crop": "potato",
+     "net_benefit_eur": 27112
+    },
+    {
+     "year": 2023,
+     "crop": "potato",
+     "net_benefit_eur": 36967
+    },
+    {
+     "year": 2024,
+     "crop": "potato",
+     "net_benefit_eur": 21522
+    },
+    {
+     "year": 2025,
+     "crop": "potato",
+     "net_benefit_eur": 26690
+    }
+   ]
+  }
+ }
+}
