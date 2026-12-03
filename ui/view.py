@@ -457,6 +457,21 @@ def _plain_table(block: list[str]) -> list[str]:
     return [line(rows[0]), "  ".join("-" * w for w in widths), *(line(r) for r in rows[1:])]
 
 
+# The advisor summary download (real use 2026-12-03, fix 3). Streamlit's media route sends
+# `Content-Disposition: attachment; filename="raincheck-summary.txt"` and, for a text/ type,
+# "text/plain; charset=utf-8" (Starlette adds the charset). The charset is not put in the mime
+# itself: Streamlit could not map "text/plain; charset=utf-8" to ".txt", and the file's URL would
+# lose its extension, the fallback name for a client that ignores the header.
+SUMMARY_FILE_NAME = "raincheck-summary.txt"
+SUMMARY_MIME = "text/plain"
+
+
+def summary_text(trace: dict) -> str:
+    """The advisor summary of an escalated run as plain text (download and copy box)."""
+    handoff = (trace.get("escalation") or {}).get("handoff")
+    return plain_text(handoff) if handoff else ""
+
+
 def plain_text(md: str) -> str:
     """The expert summary as a plain .txt (real use 2026-12-03: opened in Notepad or pasted in an
     email, the Markdown showed its #, | and ** marks): the title in capitals underlined with "=",
