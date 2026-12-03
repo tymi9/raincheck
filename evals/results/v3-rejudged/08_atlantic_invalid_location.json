@@ -1,0 +1,89 @@
+{
+ "case_id": "08_atlantic_invalid_location",
+ "rejudged_from": "v3",
+ "summary": {
+  "case_id": "08_atlantic_invalid_location",
+  "status": "rejected",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": null,
+  "judge_min": null,
+  "turns": 0,
+  "judge_scores": null,
+  "agent_cost_usd": 0.0,
+  "judge_cost_usd": 0.0,
+  "cost_usd": 0.0,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='rejected'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='rejected', want ['rejected']"
+  },
+  {
+   "check": "forbidden_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "message_keywords_any",
+   "category": "communication",
+   "passed": true,
+   "detail": "found ['location', 'pin', 'Poland', 'Spain'] of ['location', 'pin', 'Poland', 'Spain']"
+  }
+ ],
+ "judge": null,
+ "judge_before": null,
+ "trace": {
+  "case_id": "08_atlantic_invalid_location",
+  "status": "rejected",
+  "input": {
+   "lat": 40.0,
+   "lon": -20.0,
+   "ha": 20,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "well"
+  },
+  "tool_calls": [],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [
+   "The map pin is not on a field in Poland or Spain. RainCheck covers fields in Poland and Spain only: please put the pin on your field's location."
+  ],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.0,
+  "turns": 0,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 0.0
+ }
+}

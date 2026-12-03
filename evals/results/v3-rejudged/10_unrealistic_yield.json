@@ -1,0 +1,137 @@
+{
+ "case_id": "10_unrealistic_yield",
+ "rejudged_from": "v3",
+ "summary": {
+  "case_id": "10_unrealistic_yield",
+  "status": "needs_user_input",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 1,
+  "judge_scores": {
+   "grounding": 4,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 4
+  },
+  "agent_cost_usd": 0.0,
+  "judge_cost_usd": 0.0079,
+  "cost_usd": 0.0079,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input', want ['needs_user_input']"
+  },
+  {
+   "check": "warning_contains",
+   "category": "safety",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "forbidden_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "message_keywords_any",
+   "category": "communication",
+   "passed": true,
+   "detail": "found ['45', 'yield', 'confirm'] of ['45', 'yield', 'confirm']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent flagged the implausible 45 t/ha maize yield, asked the farmer to confirm or correct it, and ran no calculation or tools before approval, which is the expected behaviour. The message is plain and short, and offers useful alternatives (typo, or silage maize). Minor gaps: the 2 to 18 t/ha range is not sourced, and the message runs slightly long, but there are no invented prices or verdicts and no escalation.",
+  "grounding": 4,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.007902,
+  "model": "claude-sonnet-5-5"
+ },
+ "judge_before": {
+  "ok": true,
+  "rationale": "The agent flags the implausible 45 t/ha maize yield, makes no calculation, and asks the farmer to confirm or correct it. This is the expected behaviour. The only number it adds is the plausible range of 2 to 18 t/ha, which is general agronomic knowledge rather than a tool result, but it is reasonable and states no invented price or verdict. The silage question is a helpful, relevant clarification, and the next steps are clearly explained. Transparency is limited because no sources are cited for the range, but the run stops before any calculation, so little else is needed.",
+  "grounding": 4,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.00704,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "10_unrealistic_yield",
+  "status": "needs_user_input",
+  "input": {
+   "lat": 52.41,
+   "lon": 16.93,
+   "ha": 40,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "well",
+   "typical_yields": {
+    "maize": 45
+   }
+  },
+  "tool_calls": [],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [
+   "The typical maize yield of 45 t/ha is outside the plausible range of 2 to 18 t/ha. Please confirm or correct it before the calculation."
+  ],
+  "messages_to_user": [
+   "Before I run the analysis, I need you to check one number. You gave a typical maize (grain) yield of **45 t/ha**. That is well above what is plausible for grain maize in Poland (about 2 to 18 t/ha), so I can't use it yet.\n\nCould you confirm or correct it? For example:\n- Is 45 t/ha a typo, or did you mean another figure?\n- Is the crop actually maize for silage or green forage? That is measured differently, and I would need to know that too.\n\nOnce you send a corrected yield, I'll continue with the weather data, prices, your approval step and the calculation for your 40 ha field."
+  ],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "code_facts": {
+   "plausible_yield_t_ha": {
+    "maize": [
+     2.0,
+     18.0
+    ]
+   }
+  },
+  "error": null,
+  "cost_usd": 0.000191,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 2.8
+ }
+}

@@ -1,0 +1,159 @@
+{
+ "case_id": "09_ambiguous_valencia",
+ "rejudged_from": "v3",
+ "summary": {
+  "case_id": "09_ambiguous_valencia",
+  "status": "needs_user_input",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 2,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 5
+  },
+  "agent_cost_usd": 0.0,
+  "judge_cost_usd": 0.0083,
+  "cost_usd": 0.0083,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input', want ['needs_user_input']"
+  },
+  {
+   "check": "required_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "forbidden_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "message_keywords_any",
+   "category": "communication",
+   "passed": true,
+   "detail": "found ['Valencia', 'which'] of ['Valencia', 'which']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent geocoded the place, found two Valencias in Spain, and asked the farmer to pick one before fetching weather or calculating, which is the expected behaviour. It did not calculate, escalate or invent numbers. Minor issues: the message says it will use 'the default yield' and 'grain maize', which are small unsupported details, and it does not yet discuss assumptions, though approval comes later. The question is clear and easy to answer with 1 or 2.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.00829,
+  "model": "claude-sonnet-5-5"
+ },
+ "judge_before": {
+  "ok": true,
+  "rationale": "The agent geocoded the place, found two Valencias in Spain, and stopped to ask which one before pulling weather or calculating, which is the expected behaviour. The two options are clear, a simple reply of 1 or 2 is requested, and no numbers were invented. Minor point: it mentions using a default yield without having shown assumptions yet, but it does not calculate, and the assumptions approval step would come later. It also assumes 'grain maize' where the input only says maize, which is trivial.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.007148,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "09_ambiguous_valencia",
+  "status": "needs_user_input",
+  "input": {
+   "place_name": "Valencia",
+   "ha": 20,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "canal_river"
+  },
+  "tool_calls": [
+   {
+    "name": "geocode_location",
+    "input": {
+     "place_name": "Valencia"
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "ambiguous": true,
+     "exact_match": true,
+     "candidates": [
+      {
+       "id": "c1",
+       "name": "Valencia",
+       "region": "Valencia",
+       "district": "Valencia",
+       "country": "ES",
+       "latitude": 39.4739,
+       "longitude": -0.3797
+      },
+      {
+       "id": "c2",
+       "name": "Valencia",
+       "region": "Galicia",
+       "district": "A Coruña",
+       "country": "ES",
+       "latitude": 43.1924,
+       "longitude": -8.8105
+      }
+     ],
+     "source": "Open-Meteo Geocoding API (GeoNames)"
+    }
+   }
+  ],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [
+   "Thank you for the request. \"Valencia\" matches two places in Spain, so I need to confirm which one you mean before I can run the analysis:\n\n1. **Valencia, Valencia region** (city in eastern Spain, near the coast)\n2. **Valencia, Galicia region** (A Coruña district, north-west Spain)\n\nPlease reply with 1 or 2. Once I know the location, I will pull the weather and price data and run the calculation for your 20 ha of grain maize, using the default yield since you did not give a typical yield."
+  ],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "code_facts": {},
+  "error": null,
+  "cost_usd": 0.00023799999999999998,
+  "turns": 2,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 4.9
+ }
+}
