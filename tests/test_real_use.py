@@ -292,3 +292,27 @@ def test_2_app_shows_a_stopped_run_in_plain_language(monkeypatch):
     assert at.session_state.run.status == "error"
     shown = _texts(at.error)
     assert "too many steps" in shown and "turn limit" not in shown and "12" not in shown
+
+
+# ---------------------------------------------------------------- 3. Typical yield is optional
+
+from agent import prompts  # noqa: E402
+
+
+def test_3_system_prompt_says_the_typical_yield_is_optional():
+    """The Tarragona chat run said it could not calculate without a typical yield. The prompt
+    named the yield only as something that locks the calculator when implausible."""
+    p = prompts.SYSTEM_PROMPT
+    assert "The typical yield is optional" in p
+    rule = next(line for line in p.splitlines() if "The typical yield is optional" in line)
+    assert "default" in rule and "never ask for it" in rule and "never say" in rule
+    step0 = next(line for line in p.splitlines() if line.startswith("0. "))
+    assert "not the typical yield" in step0
+
+
+def test_3_code_never_asks_for_a_yield_it_does_not_need():
+    form = {"lat": 52.41, "lon": 16.93, "ha": 40, "crops": ["potato"], "water_source": "well"}
+    state = loop.start_run(form, client=SequenceClient([ASK]), services=make_services())
+    assert "typical yield: not given (default yields are used)" in state.messages[0]["content"]
+    schema = next(t for t in tools.TOOLS if t["name"] == "set_field_details")["input_schema"]
+    assert "typical_yields" not in schema["required"]
