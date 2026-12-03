@@ -369,6 +369,8 @@ def test_5_saved_v2_runs_pass_every_current_always_on_check(name, trace):
     failed = [r for r in checks.run_checks({"id": name, "expect": {}}, trace) if not r["passed"]]
     if name == "v2/14_eurostat_timeout":  # cited the Eurostat table before default rows carried its URL (#1)
         failed = [r for r in failed if r["check"] != "final_sources_known"]
+    # v2's prompt asked to explain the NPV; plain language (no NPV) is a 2026-12-03 rule (test_ui_plain)
+    failed = [r for r in failed if r["check"] != "plain_language"]
     assert failed == [], failed
 
 
@@ -560,6 +562,7 @@ def test_ui_live_run_with_an_injected_plain_text_answer_shows_only_code_text(mon
     at.sidebar.radio(key="mode").set_value("Live analysis").run()
     at.sidebar.text_input(key="f_passcode").input("pw").run()
     at.sidebar.button[0].click().run()
+    next(b for b in at.button if b.label == "Get started").click().run()
     at.number_input(key="f_lat").set_value(52.41)
     at.number_input(key="f_lon").set_value(16.93)
     at.number_input(key="f_ha").set_value(40.0)

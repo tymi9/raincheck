@@ -292,20 +292,21 @@ class ScriptedClient:
         verdict = s["rule_verdict"]
         hist = s["scenarios"]["historical"]
         label = self._label(best)
-        names = {"historical": "the historical climate", "future": "the future climate",
-                 "low_price": "the low-price scenario"}
+        names = {"historical": "past weather", "future": "the future climate", "low_price": "lower prices"}
         pays = [names[k] for k, ok in s["npv_positive"].items() if ok]
         fails = [names[k] for k, ok in s["npv_positive"].items() if not ok]
-        reasons = [f"Verdict {verdict} for the {label}: its net present value is EUR {hist['npv_eur']:,} "
-                   "in the historical climate."]
-        if pays and fails:
-            reasons.append(f"It pays in {' and '.join(pays)}, but not in {' and '.join(fails)}.")
-        elif pays:
-            reasons.append("It pays in all three scenarios.")
-        else:
-            reasons.append("It does not pay in any of the three scenarios.")
+        first = {"YES": f"Yes: irrigation pays off on this field with the {label}.",
+                 "MARGINAL": f"Only in some cases: the {label} pays off with past weather, but not with "
+                             f"{' or '.join(fails)}.",
+                 "NO": "No: irrigation does not pay off on this field."}[verdict]
+        reasons = [first, f"The {label} costs EUR {s['capex_eur']:,} to install.",
+                   f"Its total profit with past weather is EUR {hist['npv_eur']:,}."]
+        if verdict == "YES":
+            reasons.append("It still pays off with the future climate and with lower prices.")
+        elif verdict == "NO" and not pays:
+            reasons.append("It loses money with past weather, the future climate and lower prices.")
         if hist.get("payback_years"):
-            reasons.append(f"Simple payback is about {hist['payback_years']} years.")
+            reasons.append(f"Payback takes about {hist['payback_years']} years.")
         return self._finish(calc, approval, official, seen_text, verdict, best if verdict != "NO" else None, reasons)
 
     def _finish(self, calc: dict, approval: dict, official: dict, seen_text: str, verdict: str,

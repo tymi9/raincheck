@@ -103,9 +103,10 @@ _UNIT_FIELDS = {
     "kwh": ("kwh",),
 }
 _METRIC_WORDS = (
-    (re.compile(r"\bNPV\b|net present value", re.I), ("npv",)),
+    # "total profit" is the farmer's word for the NPV (UI plain language, 2026-12-03)
+    (re.compile(r"\bNPV\b|net present value|\btotal profits?\b", re.I), ("npv",)),
     (re.compile(r"\bcapex\b|\binvest(?:ment)?\b|up-?front|to install|to buy", re.I), ("capex",)),
-    (re.compile(r"\bbenefit|\bprofit", re.I), ("benefit", "p10_eur", "p90_eur")),  # wet/dry-year benefits
+    (re.compile(r"\bbenefit|(?<!total )\bprofit", re.I), ("benefit", "p10_eur", "p90_eur")),  # wet/dry-year benefits
     (re.compile(r"\bprices?\b", re.I), ("price", "eur_t", "eur_kwh", "eur_m3")),  # per-unit price keys
     (re.compile(r"\bwater\b", re.I), ("water", "m3")),
 )

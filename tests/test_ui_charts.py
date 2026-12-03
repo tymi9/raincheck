@@ -44,4 +44,4 @@ def test_captions_explain_each_scenario():
 
 def test_the_chart_also_comes_as_a_table():
     rows = charts.season_rows(fake_series(ROTATION), "drip", "historical")
-    assert len(rows) == 30 and rows[1] == {"Season": 1997, "Crop": "Potato", "Net benefit (EUR)": -4000.0}
+    assert len(rows) == 30 and rows[1] == {"Season": 1997, "Crop": "Potato", "Profit from watering (EUR)": -4000.0}

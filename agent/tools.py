@@ -812,7 +812,7 @@ def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
             if not ranges[crop]["lowest_tested"]:
                 summary["warnings"].append(
                     f"{CROP_LABEL[crop]}: the lowest web price found ({ranges[crop]['lowest_web_eur_t']:g} EUR/t) is "
-                    f"below the low-price scenario ({ranges[crop]['low_price_scenario_eur_t']:g} EUR/t), so the "
+                    f"below the lower-price test ({ranges[crop]['low_price_scenario_eur_t']:g} EUR/t), so the "
                     "verdict was not tested at that price.")
     if ranges:
         summary["web_price_range"] = ranges

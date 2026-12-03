@@ -62,9 +62,9 @@ def test_scenario_table_has_every_system_and_scenario_from_the_calculator():
     rows = view.scenario_table(T2["calculator"])
     assert {r["System"] for r in rows} == {"Drip", "Hose-reel sprinkler", "Centre pivot"}
     names = view.scenario_names(T2["calculator"])
-    assert names["low_price"] == "Crop prices 20% lower" and names["historical"].endswith("(1996–2025)")
+    assert names["low_price"] == "Prices 20% lower" and names["historical"] == "Past weather (1996–2025)"
     reel = next(r for r in rows if r["System"] == "Hose-reel sprinkler")
-    assert reel["NPV, future climate (EUR)"] == T2["calculator"]["systems"]["hose_reel"]["scenarios"]["future"]["npv_eur"]
+    assert reel["Total profit, future climate (EUR)"] == T2["calculator"]["systems"]["hose_reel"]["scenarios"]["future"]["npv_eur"]
 
 
 def test_per_crop_table_only_for_rotations():
@@ -72,12 +72,13 @@ def test_per_crop_table_only_for_rotations():
     rows = view.per_crop_table(T2["calculator"], "hose_reel")
     assert [r["Crop"] for r in rows] == ["Maize", "Potato", "Sugar beet"]
     per = T2["calculator"]["systems"]["hose_reel"]["scenarios"]["historical"]["per_crop"]
-    assert rows[1]["Share of total benefit"] == per["potato"]["share_of_total_benefit"]
+    assert rows[1]["Share of the profit"] == per["potato"]["share_of_total_benefit"]
 
 
 def test_approval_rows_and_edits():
     rows = view.approval_rows(T1)
-    assert rows[0]["id"] == "crop_price.potato" and rows[0]["Status"] == "Official data"
+    assert rows[0]["id"] == "crop_price.potato" and rows[0]["From"] == "Official data"
+    assert rows[0]["What"] == "Potato price"
     proposed = T1["approval"]["proposed"]
     values = {r["id"]: r["value"] for r in proposed}
     assert view.edits_from_table(proposed, values) == {}

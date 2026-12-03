@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from evals.scripted_client import ScriptedClient
 from fakes import make_services
-from ui import demo_runs
+from ui import demo_runs, view
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
@@ -22,7 +22,10 @@ def no_real_client(monkeypatch):
 
 
 def app():
-    return AppTest.from_file(APP, default_timeout=30).run()
+    """The page after the landing page's "Get started" (UI batch 2026-12-03)."""
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    next(b for b in at.button if b.label == "Get started").click().run()
+    return at
 
 
 def texts(elements):
@@ -34,8 +37,8 @@ def test_replay_shows_the_saved_result_with_calculator_numbers():
     assert not at.exception
     run = demo_runs.load_demo_runs()[0]
     capex = run["trace"]["calculator"]["systems"]["hose_reel"]["capex_eur"]
-    assert "YES" in texts(at.success)
-    assert at.metric[0].value == f"EUR {capex:,.0f}"
+    assert "Yes" in texts(at.success) and "irrigation pays off" in texts(at.success)
+    assert at.metric[0].label == "Investment" and at.metric[0].value == f"EUR {capex:,.0f}"
 
 
 def test_every_saved_run_replays_without_error():
@@ -91,7 +94,7 @@ def test_live_flow_form_approval_edit_and_result(monkeypatch, tmp_path):
     assert state.status == "done", state.trace.get("error")
     assert state.trace["approval"]["edits"] == {"crop_price.potato": 250.0}
     assert state.trace["approval"]["final"][0]["status"] == "farmer_provided"
-    assert state.trace["final"]["verdict"] in texts(at.success) + texts(at.warning) + texts(at.error)
+    assert view.VERDICT_TITLE[state.trace["final"]["verdict"]] in texts(at.success) + texts(at.warning) + texts(at.error)
     assert at.session_state.live_runs == 1 and at.session_state.busy is False
     saved = json.loads((tmp_path / "runs" / f"live_{at.session_state.run_id}.json").read_text())
     assert saved["trace"]["calculator"] == json.loads(json.dumps(state.trace["calculator"], default=str))

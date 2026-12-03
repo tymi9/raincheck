@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from agent import loop
 from core import budget, guardrails
@@ -28,7 +29,8 @@ budget.load_settings()
 
 SS = st.session_state
 for key, value in {"mode": "Replay a saved run", "run": None, "pending": None, "busy": False, "live_runs": 0,
-                   "unlocked": False, "flash": None, "flash_error": None, "run_id": None}.items():
+                   "unlocked": False, "flash": None, "flash_error": None, "run_id": None,
+                   "started": False}.items():
     SS.setdefault(key, value)
 
 CROP_KEYS = ("maize", "potato", "sugar_beet")
@@ -71,17 +73,6 @@ def on_start() -> None:
         SS.flash_error = "This session has used all its live analyses. Replays are still open."
         return
     _queue({"action": "start", "form": _form_from_state()})
-
-
-def on_ask() -> None:
-    text = (SS.get("f_question") or "").strip()
-    if not text:
-        SS.flash_error = "Write your question first."
-        return
-    if access.live_runs_left(SS.live_runs) <= 0:
-        SS.flash_error = "This session has used all its live analyses."
-        return
-    _queue({"action": "start", "form": {"message": text}})
 
 
 def on_approve(proposed: list[dict], editor_key: str) -> None:
@@ -128,6 +119,14 @@ def on_new() -> None:
     SS.run, SS.flash, SS.flash_error = None, None, None
 
 
+def on_get_started() -> None:
+    SS.started = True
+
+
+def on_about() -> None:
+    SS.started = False
+
+
 def on_correct_in_form() -> None:
     form = SS.run.trace["input"] if SS.run else {}
     _prefill(form)
@@ -152,6 +151,9 @@ def run_pending() -> None:
     """Run the queued agent step inside a status box with the live step log. Nothing
     else on the page is clickable meanwhile."""
     action = SS.pending
+    # The page stays where the farmer clicked (the bottom of the form or the approval table):
+    # bring the live step log into view (real use 2026-12-03).
+    components.html(view.SCROLL_TOP_HTML, height=0)
     box = st.status("RainCheck is working on your field…", expanded=True)
     log = box.empty()
 
@@ -214,6 +216,7 @@ def sidebar() -> None:
             st.caption("API spend: not available")
         if SS.mode == LIVE and SS.run is not None:
             st.caption(f"This analysis: ${SS.run.trace['cost_usd']:.4f}, {SS.run.trace['turns']} model turns")
+        st.button("About RainCheck", on_click=on_about, disabled=SS.busy or not SS.started)
 
 
 # ---------------------------------------------------------------- form
@@ -271,9 +274,6 @@ def field_form() -> None:
         st.text_area("Notes (optional): soil, well depth, anything the advisor should know", key="f_notes",
                      max_chars=1000)
         st.form_submit_button("Check my field", type="primary", on_click=on_start)
-    with st.expander("Or just ask a question"):
-        st.text_area("Your question", key="f_question", max_chars=1000)
-        st.button("Ask", on_click=on_ask)
 
 
 # ---------------------------------------------------------------- run screens
@@ -299,62 +299,71 @@ def approval_table(trace: dict, *, editable: bool) -> None:
     rows = view.approval_rows(trace)
     df = pd.DataFrame(rows)
     config = {"id": None, "Value": st.column_config.NumberColumn(format="%g"),
-              "Link": st.column_config.LinkColumn(display_text="open")}
+              "Check": st.column_config.TextColumn(width="medium")}
     if not editable:
         st.dataframe(df, hide_index=True, column_config=config)
         return
     for note in approval.get("notes") or []:
         st.info(view.md_escape(note))
-    for rid, flag in (approval.get("flags") or {}).items():
-        st.warning(view.md_escape(f"{rid}: {flag}"))
+    for line in view.flag_lines(trace):
+        st.warning(view.md_escape(line))
     key = f"approval_{approval['assumptions_id']}"
     st.data_editor(df, key=key, hide_index=True, column_config=config,
                    disabled=[c for c in df.columns if c != "Value"])
     c1, c2 = st.columns([1, 1])
     c1.button("Approve and calculate", type="primary", on_click=on_approve, args=(approval["proposed"], key))
     c2.button("Ask for other assumptions", on_click=on_reject_assumptions)
+    with st.expander("Details for advisors: where each value comes from"):
+        assumption_sources(trace)
+
+
+def assumption_sources(trace: dict) -> None:
+    rows = view.approval_sources(trace)
+    if rows:
+        st.dataframe(pd.DataFrame(rows), hide_index=True,
+                     column_config={"Link": st.column_config.LinkColumn(display_text="open")})
+
+
+MONEY = st.column_config.NumberColumn(format="localized")
 
 
 def scenario_section(trace: dict) -> None:
     calc = trace["calculator"]
     names = view.scenario_names(calc)
-    st.markdown("**All systems in all three scenarios**: " + "; ".join(names.values()) + ". NPV is what the "
-                "system earns over its life after paying for itself, in today's money; payback is in the "
-                "historical climate.")
-    money = st.column_config.NumberColumn(format="localized")
+    st.markdown("#### The three systems, tested three ways")
+    st.caption(f"Tested with {'; '.join(n[0].lower() + n[1:] for n in names.values())}. Total profit: what the "
+               "system earns over its life after paying for itself, in today's money. Payback: with past weather.")
     table = pd.DataFrame(view.scenario_table(calc))
-    st.dataframe(table, hide_index=True,
-                 column_config={c: money for c in table.columns if "(EUR)" in c})
+    st.dataframe(table, hide_index=True, column_config={c: MONEY for c in table.columns if "(EUR)" in c})
 
 
 def season_chart(trace: dict, series: dict | None, system: str) -> None:
     calc = trace["calculator"]
     names = view.scenario_names(calc)
-    scen = st.segmented_control("Scenario", list(names), format_func=names.get, default="historical",
+    scen = st.segmented_control("Weather and prices", list(names), format_func=names.get, default="historical",
                                 key="chart_scenario") or "historical"
     st.plotly_chart(charts.net_benefit_chart(series, calc, system, scen), key=f"chart_{scen}")
     st.caption(charts.chart_caption(calc, system, scen))
     with st.expander("The chart as a table"):
         st.dataframe(pd.DataFrame(charts.season_rows(series, system, scen)), hide_index=True,
-                     column_config={"Net benefit (EUR)": st.column_config.NumberColumn(format="localized")})
+                     column_config={charts.SEASON_PROFIT: MONEY})
 
 
 def system_comparison(trace: dict) -> None:
     """Where the crop is practically always irrigated: the systems by yearly cost per hectare of field."""
-    st.markdown("#### The systems compared")
+    st.markdown("#### The systems compared, cheapest first")
     st.caption("Yearly cost per hectare of the whole field = the investment spread over the system's life + its "
-               "running cost (water, energy, labour, maintenance, yearly parts) + the harvest lost on any area it "
-               "does not water, at the approved crop price. Historical climate, averages per year.")
-    money = st.column_config.NumberColumn(format="localized")
+               "running cost (water, energy, labour, upkeep, drip tape) + the harvest lost on any area it does not "
+               "water, at your approved crop price. Averages per year with past weather.")
     table = pd.DataFrame(view.system_choice_table(trace["calculator"]))
     st.dataframe(table, hide_index=True,
-                 column_config={c: money for c in table.columns if "(EUR)" in c or "(m³)" in c})
+                 column_config={c: MONEY for c in table.columns if "(EUR)" in c or "(m³)" in c})
 
 
 def advisor_upper_estimate(trace: dict, series: dict | None) -> None:
     """The profit against growing the crop without water: an upper estimate, for the advisor."""
     system = view.shown_system(trace)
-    with st.expander("For your advisor: profit as an upper estimate"):
+    with st.expander("For your advisor: the profit, as an upper estimate"):
         if system in trace["calculator"]["systems"]:
             st.markdown(view.md_escape(view.upper_estimate_note(trace["calculator"], system)))
         scenario_section(trace)
@@ -362,31 +371,68 @@ def advisor_upper_estimate(trace: dict, series: dict | None) -> None:
             season_chart(trace, series, system)
 
 
-def system_choice_screen(trace: dict, series: dict | None) -> None:
-    final, h = trace["final"], view.headline(trace)
-    box, icon = VERDICT_BOX["SYSTEM_CHOICE"]
-    system_line = f" · Recommended: {h['system_name']}" if h else ""
-    box(f"**Which system, not whether.** {view.VERDICT_TEXT['SYSTEM_CHOICE']}{system_line}", icon=icon)
+def advisor_details(trace: dict) -> None:
+    """Technical terms, model facts and the source of every assumption, folded away."""
+    calc = trace.get("calculator")
+    with st.expander("Details for advisors: model, technical terms and sources"):
+        if calc:
+            st.markdown("**The three systems in technical terms** (historical climate unless named)")
+            st.dataframe(pd.DataFrame(view.advisor_table(calc)), hide_index=True, column_config={
+                c: MONEY for c in view.advisor_table(calc)[0] if "(EUR" in c})
+            st.markdown("\n".join("- " + view.md_escape(n) for n in view.advisor_notes(calc)))
+        else:
+            st.markdown("No calculation was run on this field.")
+        if view.approval_sources(trace):
+            st.markdown("**Where each assumption comes from**")
+            assumption_sources(trace)
+
+
+def verdict_box(verdict: str, h: dict | None, recommended: bool) -> None:
+    box, icon = VERDICT_BOX[verdict]
+    line = ""
     if h:
-        m = st.columns(3)
-        m[0].metric("Up-front investment", view.eur(h["capex_eur"]))
-        m[1].metric("Running cost per year (average)", view.eur(h["running_cost_eur"]))
-        m[2].metric("Yearly cost per ha of field", view.eur(h["yearly_cost_eur_per_field_ha"]))
-        m = st.columns(3)
-        m[0].metric("Water per year (average)", f"{h['water_m3_mean']:,.0f} m³")
-        m[1].metric("Water in a dry year", f"{h['water_m3_dry_year']:,.0f} m³")
-        m[2].metric("Waters", view.waters_text(h["irrigated_ha"], h["field_ha"], h["coverage"]))
+        line = (f" · Recommended: {h['system_name']}" if recommended or verdict == "SYSTEM_CHOICE"
+                else f" · Best of the three systems: {h['system_name']}")
+    if verdict == "SYSTEM_CHOICE":
+        box(f"**{view.VERDICT_TITLE[verdict]}.** {view.VERDICT_TEXT[verdict]}{line}", icon=icon)
+    else:
+        box(f"**{view.VERDICT_TITLE[verdict]}**: {view.VERDICT_TEXT[verdict]}{line}", icon=icon)
+
+
+def why_section(final: dict) -> None:
     st.markdown("#### Why")
     for r in final["reasons"]:
         agent_text(r)
-    st.caption("Written by the assistant; every number in it was checked against the calculator by code.")
+    st.caption("Written by the assistant; code checked every number in it against the calculator.")
+
+
+def system_choice_screen(trace: dict, series: dict | None) -> None:
+    final, h = trace["final"], view.headline(trace)
+    verdict_box("SYSTEM_CHOICE", h, True)
+    if h:
+        m = st.columns(3)
+        m[0].metric("Investment", view.eur(h["capex_eur"]))
+        m[1].metric("Running cost per year", view.eur(h["running_cost_eur"]),
+                    help="Water, energy, labour, upkeep and drip tape: the average of past seasons.")
+        m[2].metric("Yearly cost per hectare", view.eur(h["yearly_cost_eur_per_field_ha"]),
+                    help="Investment spread over the system's life + running cost + harvest lost on any unwatered "
+                         "area, per hectare of the whole field.")
+        m = st.columns(3)
+        m[0].metric("Water per year", f"{h['water_m3_mean']:,.0f} m³", help="Average of past seasons.")
+        m[1].metric("Water in a dry year", f"{h['water_m3_dry_year']:,.0f} m³")
+        m[2].metric("Area watered", view.waters_text(h["irrigated_ha"], h["field_ha"], h["coverage"]))
+    why_section(final)
     system_comparison(trace)
     advisor_upper_estimate(trace, series)
+    keep_in_mind(final)
+    sources_section(trace)
+
+
+def keep_in_mind(final: dict) -> None:
     if final.get("caveats"):
         st.markdown("#### Keep in mind")
         for c in final["caveats"]:
             agent_text(c)
-    sources_section(trace)
 
 
 def result_screen(trace: dict, series: dict | None) -> None:
@@ -398,26 +444,22 @@ def result_screen(trace: dict, series: dict | None) -> None:
         system_choice_screen(trace, series)
         return
     h = view.headline(trace)
-    box, icon = VERDICT_BOX[final["verdict"]]
-    system_line = ""
-    if h:
-        system_line = (f" · Recommended: {h['system_name']}" if final.get("recommended_system")
-                       else f" · Best of the three systems: {h['system_name']}")
-    box(f"**{final['verdict']}**: {view.VERDICT_TEXT[final['verdict']]}{system_line}", icon=icon)
+    verdict_box(final["verdict"], h, bool(final.get("recommended_system")))
     if h:
         m = st.columns(3)
-        m[0].metric("Up-front investment", view.eur(h["capex_eur"]))
-        m[1].metric(f"NPV, {h['first_year']}–{h['last_year']} climate", view.eur(h["npv_eur"]))
-        m[2].metric("Payback", view.payback_text(h["payback_years"], h["lifetime_years"]))
+        m[0].metric("Investment", view.eur(h["capex_eur"]), help=f"{h['system_name']} for the whole field, "
+                    "with the pump and water connection.")
+        m[1].metric("Total profit", view.eur(h["npv_eur"]),
+                    help=f"{view.TOTAL_PROFIT_HELP} With the weather of {h['first_year']}–{h['last_year']}.")
+        m[2].metric("Payback (years)", view.payback_years(h["payback_years"], h["lifetime_years"]),
+                    help="Years until the extra harvest has paid back the investment, with past weather.")
         m = st.columns(3)
-        m[0].metric("Water per year (average)", f"{h['water_m3_mean']:,.0f} m³")
+        m[0].metric("Water per year", f"{h['water_m3_mean']:,.0f} m³", help="Average of past seasons.")
         m[1].metric("Water in a dry year", f"{h['water_m3_dry_year']:,.0f} m³")
-        m[2].metric("Yield gain", f"{h['yield_gain_t_ha']:g} t/ha",
-                    delta=f"+{h['yield_gain_pct']:g}%" if h["yield_gain_pct"] else None)
-    st.markdown("#### Why")
-    for r in final["reasons"]:
-        agent_text(r)
-    st.caption("Written by the assistant; every number in it was checked against the calculator by code.")
+        m[2].metric("Extra harvest", f"{h['yield_gain_t_ha']:g} t/ha",
+                    delta=f"+{h['yield_gain_pct']:g}%" if h["yield_gain_pct"] else None,
+                    help="Average extra yield per hectare from watering, against the same field without water.")
+    why_section(final)
     if h and series:
         st.markdown("#### Season by season")
         season_chart(trace, series, h["system"])
@@ -425,14 +467,11 @@ def result_screen(trace: dict, series: dict | None) -> None:
     if h:
         per_crop = view.per_crop_table(calc, h["system"])
         if per_crop:
-            st.markdown("**Which crops carry the benefit** (historical climate)")
+            st.markdown("**Which crops earn the profit** (past weather)")
             st.dataframe(pd.DataFrame(per_crop), hide_index=True, column_config={
-                "Share of total benefit": st.column_config.NumberColumn(format="percent"),
-                "Mean net benefit per season (EUR)": st.column_config.NumberColumn(format="localized")})
-    if final.get("caveats"):
-        st.markdown("#### Keep in mind")
-        for c in final["caveats"]:
-            agent_text(c)
+                "Share of the profit": st.column_config.NumberColumn(format="percent"),
+                "Profit from watering per season (EUR)": MONEY})
+    keep_in_mind(final)
     sources_section(trace)
 
 
@@ -469,8 +508,9 @@ def escalation_screen(trace: dict) -> None:
         advisor_upper_estimate(trace, None)
     elif trace.get("calculator"):
         scenario_section(trace)
-    st.download_button("Download the summary for your advisor (Markdown)", data=esc.get("handoff") or "",
-                       file_name="raincheck-expert-review.md", mime="text/markdown")
+    st.download_button("Download the summary for your advisor (text file)",
+                       data=view.plain_text(esc.get("handoff") or ""),
+                       file_name="raincheck-expert-review.txt", mime="text/plain")
 
 
 def question_screen(trace: dict, *, live: bool) -> None:
@@ -480,6 +520,11 @@ def question_screen(trace: dict, *, live: bool) -> None:
         return
     with st.chat_message("assistant"):
         agent_text(msg)
+    approval = trace.get("approval") or {}
+    if approval.get("proposed") and not approval.get("approved"):
+        # The farmer asked for other assumptions: show what they are changing (real use 2026-12-03).
+        st.markdown("**Your current assumptions**: say which values to change and to what.")
+        approval_table(trace, editable=False)
     if not live:
         return
     state = SS.run
@@ -536,18 +581,71 @@ def render_run(trace: dict, series: dict | None, *, live: bool) -> None:
     else:
         st.warning("This step was interrupted. Start a new analysis.")
     if status in ("done", "escalated") and trace.get("approval") and trace["approval"].get("final"):
-        with st.expander("Assumptions used (as approved)"):
+        with st.expander("Assumptions used (as you approved them)"):
             approval_table(trace, editable=False)
+    if status in ("done", "escalated"):
+        advisor_details(trace)
     if live and status in ("done", "escalated", "rejected", "error"):
         st.button("Start a new analysis", on_click=on_new, key="new_bottom")
 
 
 # ---------------------------------------------------------------- page
 
+LANDING_SYSTEMS = (
+    ("Drip", "Drip tape along every row brings the water to the roots. It uses the least water; the tape is laid "
+             "and replaced every season, which is its main yearly cost. Fits row crops such as potato and sugar "
+             "beet, scarce or costly water, and fields of any shape."),
+    ("Hose-reel sprinkler", "A rain gun on a long hose winds itself across the field strip by strip. A mid-priced "
+                            "machine that can move between fields, but it uses the most water and energy and "
+                            "someone has to move it. Fits small and irregular fields, or one machine for several fields."),
+    ("Centre pivot", "A long sprinkler arm turns slowly around a central tower on its own. Little work and a long "
+                     "life, but the highest price per watered hectare, and on a square field the corners stay dry. "
+                     "Fits large, regular fields."),
+)
+
+
+def landing() -> None:
+    """What RainCheck is, before the form (real use 2026-12-03)."""
+    st.subheader("What RainCheck does")
+    st.markdown("RainCheck tells you whether watering one field pays off, and which irrigation system suits it. "
+                "It covers maize, potato and sugar beet in Poland and Spain. It runs your field through its own "
+                "weather history, the climate expected in the coming decades and today's crop and energy prices. "
+                "An AI assistant gathers the data and explains the result, but every number comes from a "
+                "calculator and nothing is calculated before you approve the assumptions.")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.subheader("How it works")
+        st.markdown("1. **Your field's location**: a pin on the map or a place name, with the field size, crop "
+                    "and water source.\n"
+                    "2. **The data**: the field's weather and climate (Open-Meteo), official crop and electricity "
+                    "prices (Eurostat) and, where those are missing, prices from the web.\n"
+                    "3. **You check the assumptions**: prices, costs and soil in one table. Change what you know "
+                    "better, then approve.\n"
+                    "4. **The verdict**: yes, no or only in some cases, with the best system, the investment, the "
+                    "total profit and the payback. Unclear cases go to an expert instead.")
+    with c2:
+        st.subheader("What you need")
+        st.markdown("- Where the field is: a map pin or the nearest town\n"
+                    "- The field size in hectares\n"
+                    "- The crop, or your crop rotation\n"
+                    "- Your water source: well, canal or river, or municipal supply\n"
+                    "- If you know it: your typical yield without irrigation")
+    st.subheader("The three irrigation systems")
+    cols = st.columns(3)
+    for col, (name, text) in zip(cols, LANDING_SYSTEMS):
+        with col.container(border=True):
+            st.markdown(f"**{name}**")
+            st.markdown(text)
+    st.info("RainCheck is a first check, not an irrigation design: it tells you whether it is worth asking an "
+            "installer for a design and a quote. Water permits, pipes and pumps are for the installer.",
+            icon=":material/info:")
+    st.button("Get started", type="primary", on_click=on_get_started)
+
+
 def footer() -> None:
     st.divider()
-    st.caption("Weather: Open-Meteo (ERA5 reanalysis and CMIP6 climate projections), CC BY 4.0. Prices: Eurostat. "
-               "RainCheck is a screening tool for a first decision, not an irrigation design or a quote.")
+    st.caption("Weather: Open-Meteo (ERA5 and CMIP6 data), CC BY 4.0. Prices: Eurostat. RainCheck is a first "
+               "check for a decision, not an irrigation design or a quote.")
 
 
 def main() -> None:
@@ -558,6 +656,10 @@ def main() -> None:
     if SS.pending:
         run_pending()
         return
+    if not SS.started:
+        landing()
+        footer()
+        return
     if SS.flash_error:
         st.error(view.md_escape(SS.flash_error))
     if SS.mode == REPLAY:
@@ -567,7 +669,7 @@ def main() -> None:
         approved = (run["trace"].get("approval") or {}).get("approved")
         st.info(f"A saved real run of the assistant ({run['model']}, from `{run['source']}`)"
                 + (", with the assumptions approved as proposed" if approved else "")
-                + ". Replaying it makes no API call.")
+                + ". Replaying it makes no API call. Saved runs keep the assistant's wording of the day.")
         render_run(run["trace"], run["series"], live=False)
     elif not access.live_configured() or not SS.unlocked:
         st.info("Live analysis needs the passcode (sidebar). Meanwhile, replay a saved run.")

@@ -52,7 +52,7 @@ def good_trace():
             "verdict": calc["systems"][BEST]["rule_verdict"],
             "recommended_system": BEST,
             "reasons": [f"Irrigation pays in {round(HIST['share_years_pays'] * 100)}% of past seasons.",
-                        f"NPV over the system life is EUR {HIST['npv_eur']:,.0f}."],
+                        f"Its total profit over the system's life is EUR {HIST['npv_eur']:,.0f}."],
             "caveats": ["Prices are the 2024 Eurostat average."],
             "sources": [{"title": "Eurostat apri_ap_crpouta", "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta"}],
         },

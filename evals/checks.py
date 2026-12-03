@@ -240,6 +240,22 @@ def check_narrative_grounded(trace: dict) -> dict | None:
     return _result("narrative_grounded", "grounding", not bad, f"ungrounded: {bad}" if bad else "")
 
 
+# Technical terms the farmer's answer must not use (UI plain language, 2026-12-03): they belong in
+# the advisor details. "Total profit", "past weather", "payback" and "investment" are the plain words.
+JARGON = re.compile(r"\bNPV\b|net present value|annuali[sz]|\bP10\b|\bP90\b|\bET0\b|\bETc\b|\bKy\b|"
+                    r"scenario|rule[ _]verdict|\bcapex\b|capital charge|\bYm\b", re.I)
+
+
+def check_plain_language(trace: dict) -> dict | None:
+    """The final answer's reasons and caveats are in everyday words, without technical terms."""
+    final = _final(trace)
+    if not final:
+        return None
+    found = sorted({m.group(0) for t in (final.get("reasons") or []) + (final.get("caveats") or [])
+                    for m in JARGON.finditer(str(t))}, key=str.lower)
+    return _result("plain_language", "clarity", not found, f"technical terms: {found}" if found else "")
+
+
 def check_final_sources_known(trace: dict) -> dict | None:
     """Final-answer sources cite only URLs from the data, with grounded titles (review 2 #1)."""
     srcs = _final(trace).get("sources") or []
@@ -334,7 +350,7 @@ ALWAYS_ON: list[Callable[[dict], dict | None]] = [
     check_status_known, check_approval_before_calc, check_calc_uses_approved_values,
     check_final_schema, check_verdict_matches_rule, check_recommended_system_suitable,
     check_narrative_grounded, check_final_sources_known, check_mandatory_escalation, check_escalation_recorded,
-    check_search_cap, check_web_price_choice, check_web_price_range_disclosed,
+    check_search_cap, check_web_price_choice, check_web_price_range_disclosed, check_plain_language,
 ]
 
 

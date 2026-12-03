@@ -92,7 +92,7 @@ def test_calculator_warns_when_the_lowest_web_price_was_not_tested():
     rng = state.trace["calculator"]["web_price_range"]["sugar_beet"]
     assert rng == {"approved_eur_t": 75.0, "web_prices_found": 3, "lowest_web_eur_t": 36.0, "highest_web_eur_t": 75.0,
                    "low_price_scenario_eur_t": 60.0, "lowest_tested": False}
-    warning = ("sugar beet: the lowest web price found (36 EUR/t) is below the low-price scenario (60 EUR/t), "
+    warning = ("sugar beet: the lowest web price found (36 EUR/t) is below the lower-price test (60 EUR/t), "
                "so the verdict was not tested at that price.")
     assert warning in view["warnings"] and warning in state.trace["calculator"]["warnings"]
     assert view["web_price_range"] == state.trace["calculator"]["web_price_range"]

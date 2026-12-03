@@ -20,10 +20,28 @@ from core import model as calc_model
 SYSTEM_NAMES = {"drip": "Drip", "hose_reel": "Hose-reel sprinkler", "center_pivot": "Centre pivot"}
 CROP_NAMES = {"maize": "Maize", "potato": "Potato", "sugar_beet": "Sugar beet"}
 STATUS_NAMES = {"live_api": "Official data", "web_search": "Web search", "farmer_provided": "Your value",
-                "default_sourced": "Default (sourced)", "default_unverified": "Default (not verified)"}
-VERDICT_TEXT = {"YES": "Irrigation pays off", "MARGINAL": "Marginal: it pays only in some scenarios",
-                "NO": "Irrigation does not pay off", "SYSTEM_CHOICE": calc_model.SYSTEM_CHOICE_HEADLINE}
+                "default_sourced": "Standard value", "default_unverified": "Rough value, not checked"}
+VERDICT_TITLE = {"YES": "Yes", "MARGINAL": "Only in some cases", "NO": "No",
+                 "SYSTEM_CHOICE": "Which system, not whether"}
+VERDICT_TEXT = {"YES": "irrigation pays off on this field",
+                "MARGINAL": "irrigation pays off with past weather, but not if the climate changes or prices fall",
+                "NO": "irrigation does not pay off on this field",
+                "SYSTEM_CHOICE": calc_model.SYSTEM_CHOICE_HEADLINE}
+PAYS_OFF = {"YES": "Yes", "MARGINAL": "Not in every case", "NO": "No"}
 SCENARIOS = ("historical", "future", "low_price")
+TOTAL_PROFIT_HELP = "Over the system's life, in today's money: what it earns after paying for itself."
+
+# Scroll the page to the top when a calculation starts, so the live step log is in view (real use
+# 2026-12-03: after "Check my field" the farmer stayed at the bottom of the form). Runs in a
+# components.html iframe, which shares the page's origin.
+SCROLL_TOP_HTML = """<script>
+const d = window.parent.document;
+for (const sel of ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main', '.main']) {
+  const el = d.querySelector(sel);
+  if (el) { el.scrollTo({top: 0, behavior: 'instant'}); }
+}
+window.parent.scrollTo({top: 0, behavior: 'instant'});
+</script>"""
 
 
 def _crop(c: str) -> str:
@@ -65,7 +83,7 @@ def _step_text(call: dict) -> str:
     if name == "request_user_approval":
         return "Prepared the assumptions for your approval"
     if name == "calculate_irrigation_roi":
-        return "Calculated every irrigation system in every scenario"
+        return "Calculated the three irrigation systems with past weather, the future climate and lower prices"
     if name == "escalate_to_expert":
         return "Passed the case to an expert"
     if name == "submit_final_answer":
@@ -88,14 +106,49 @@ def step_log(trace: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- approval
 
-def approval_rows(trace: dict) -> list[dict]:
-    """The approval table: proposed rows (or the approved ones, once approved) with flags."""
+_PLAIN_IDS = {"electricity_price": "Electricity price", "water_price": "Water charge", "field_ha": "Field size",
+              "discount_rate": "Interest rate", "fixed_capex": "Pump and water connection",
+              "s0_mm": "Soil water at sowing", "soil_capacity_mm": "Water the soil can hold"}
+
+
+def plain_label(row: dict) -> str:
+    """A short everyday name for an approval row (the stored label stays for the advisor)."""
+    rid = row["id"]
+    kind, _, key = rid.partition(".")
+    if kind == "crop_price":
+        return f"{_crop(key)} price"
+    if kind == "typical_yield":
+        return f"Your {_crop(key).lower()} yield"
+    if kind == "capex_ha":
+        return f"{SYSTEM_NAMES.get(key, key)}: cost per ha"
+    return _PLAIN_IDS.get(rid, row["label"])
+
+
+def _approval_list(trace: dict) -> list[dict]:
     approval = trace.get("approval") or {}
-    rows = approval.get("final") or approval.get("proposed") or []
-    flags = approval.get("flags") or {}
-    return [{"id": r["id"], "Assumption": r["label"], "Value": r["value"], "Unit": r["unit"],
-             "Status": STATUS_NAMES.get(r["status"], r["status"]), "Source": r["source"], "Link": r.get("url"),
-             "Check": flags.get(r["id"], "")} for r in rows]
+    return approval.get("final") or approval.get("proposed") or []
+
+
+def approval_rows(trace: dict) -> list[dict]:
+    """The approval table: proposed rows (or the approved ones, once approved) with flags,
+    in plain words. Where each value comes from is in `approval_sources` (advisor details)."""
+    flags = (trace.get("approval") or {}).get("flags") or {}
+    return [{"id": r["id"], "What": plain_label(r), "Value": r["value"], "Unit": r["unit"],
+             "From": STATUS_NAMES.get(r["status"], r["status"]), "Check": flags.get(r["id"], "")}
+            for r in _approval_list(trace)]
+
+
+def approval_sources(trace: dict) -> list[dict]:
+    """Source text and link of every assumption, for the advisor details."""
+    return [{"What": plain_label(r), "Assumption (technical)": r["label"], "Source": r["source"],
+             "Link": r.get("url")} for r in _approval_list(trace)]
+
+
+def flag_lines(trace: dict) -> list[str]:
+    """The approval flags ("unusual price" ...) with the plain name of the value."""
+    by_id = {r["id"]: r for r in _approval_list(trace)}
+    flags = (trace.get("approval") or {}).get("flags") or {}
+    return [f"{plain_label(by_id[rid]) if rid in by_id else rid}: {flag}" for rid, flag in flags.items()]
 
 
 def edits_from_table(proposed: list[dict], edited: dict[str, Any]) -> dict[str, float]:
@@ -108,11 +161,11 @@ def edits_from_table(proposed: list[dict], edited: dict[str, Any]) -> dict[str, 
             continue
         value = edited[rid]
         if value is None or (isinstance(value, float) and math.isnan(value)) or value == "":
-            raise ValueError(f"{row['label']}: enter a value")
+            raise ValueError(f"{plain_label(row)}: enter a value")
         try:
             value = float(value)
         except (TypeError, ValueError):
-            raise ValueError(f"{row['label']}: {value!r} is not a number") from None
+            raise ValueError(f"{plain_label(row)}: {value!r} is not a number") from None
         if not math.isclose(value, float(row["value"]), rel_tol=1e-9, abs_tol=1e-12):
             edits[rid] = value
     return edits
@@ -167,13 +220,13 @@ def system_choice_table(calc: dict) -> list[dict]:
     for key, s in sorted(calc["systems"].items(),
                          key=lambda kv: kv[1]["scenarios"]["historical"]["yearly_cost_eur_per_field_ha"]):
         h = s["scenarios"]["historical"]
-        rows.append({"System": SYSTEM_NAMES.get(key, key), "Up-front investment (EUR)": s["capex_eur"],
-                     "Waters": waters_text(s["irrigated_ha"], ha, s["coverage"]),
+        rows.append({"System": SYSTEM_NAMES.get(key, key), "Investment (EUR)": s["capex_eur"],
+                     "Area watered": waters_text(s["irrigated_ha"], ha, s["coverage"]),
                      "Water per year (m³)": h["water_m3_mean"], "Water in a dry year (m³)": h["water_m3_dry_year"],
                      "Running cost per year (EUR)": h["running_cost_eur_mean"],
                      "Harvest lost on unwatered area per year (EUR)": h["lost_harvest_eur_mean"],
-                     "Capital cost per year (EUR)": s["annual_capital_charge_eur"],
-                     "Yearly cost per ha of field (EUR)": h["yearly_cost_eur_per_field_ha"],
+                     "Investment spread over its life, per year (EUR)": s["annual_capital_charge_eur"],
+                     "Yearly cost per hectare (EUR)": h["yearly_cost_eur_per_field_ha"],
                      "Fits the field": "yes" if s["suitable_for_field"] else (s.get("suitability_note") or "no")})
     return rows
 
@@ -194,6 +247,15 @@ def eur(x: float | None) -> str:
     return f"EUR {x:,.0f}".replace("EUR -", "EUR −")
 
 
+def payback_years(x: float | None, lifetime: int | None = None) -> str:
+    """The payback metric's value under the label "Payback (years)": the number alone."""
+    if x is None:
+        return "never"
+    if lifetime is not None and x > lifetime:
+        return f"over {lifetime} (its life)"
+    return f"{x:g}"
+
+
 def payback_text(x: float | None, lifetime: int | None = None) -> str:
     if x is None:
         return "never"
@@ -203,30 +265,84 @@ def payback_text(x: float | None, lifetime: int | None = None) -> str:
 
 
 def scenario_names(calc: dict) -> dict[str, str]:
+    """The three cases in plain words (the chart's switch and the page text)."""
     any_system = next(iter(calc["systems"].values()))
     sc = any_system["scenarios"]
     drop = calc.get("inputs", {}).get("low_price_drop_pct")
     return {
-        "historical": f"Historical climate ({sc['historical']['first_year']}–{sc['historical']['last_year']})",
+        "historical": f"Past weather ({sc['historical']['first_year']}–{sc['historical']['last_year']})",
         "future": f"Future climate ({sc['future']['first_year']}–{sc['future']['last_year']})",
-        "low_price": f"Crop prices {drop:g}% lower" if drop is not None else "Lower crop prices",
+        "low_price": f"Prices {drop:g}% lower" if drop is not None else "Lower prices",
     }
 
 
-SHORT_SCENARIO = {"historical": "historical climate", "future": "future climate", "low_price": "lower prices"}
+def _profit_columns(calc: dict) -> dict[str, str]:
+    drop = calc.get("inputs", {}).get("low_price_drop_pct")
+    return {"historical": "Total profit, past weather (EUR)", "future": "Total profit, future climate (EUR)",
+            "low_price": f"Total profit if prices fall {drop:g}% (EUR)" if drop is not None
+            else "Total profit if prices fall (EUR)"}
 
 
 def scenario_table(calc: dict) -> list[dict]:
-    """Short column names; the page explains the scenarios (`scenario_names`) above it."""
+    """The three systems in plain words; the technical version is `advisor_table`."""
+    cols = _profit_columns(calc)
     rows = []
     for key, s in calc["systems"].items():
         sc = s["scenarios"]
-        rows.append({"System": SYSTEM_NAMES.get(key, key), "Up-front cost (EUR)": s["capex_eur"],
-                     **{f"NPV, {SHORT_SCENARIO[n]} (EUR)": sc[n]["npv_eur"] for n in SCENARIOS},
+        rows.append({"System": SYSTEM_NAMES.get(key, key), "Investment (EUR)": s["capex_eur"],
+                     **{cols[n]: sc[n]["npv_eur"] for n in SCENARIOS},
                      "Payback (years)": sc["historical"]["payback_years"],
-                     "Life (years)": s["lifetime_years"], "Verdict": s["rule_verdict"],
+                     "Lasts (years)": s["lifetime_years"], "Pays off?": PAYS_OFF.get(s["rule_verdict"], s["rule_verdict"]),
                      "Fits the field": "yes" if s["suitable_for_field"] else (s.get("suitability_note") or "no")})
     return rows
+
+
+def advisor_table(calc: dict) -> list[dict]:
+    """Every system with the technical terms, for the advisor details."""
+    rows = []
+    for key, s in calc["systems"].items():
+        sc = s["scenarios"]
+        h = sc["historical"]
+        rows.append({"System": SYSTEM_NAMES.get(key, key), "Capex (EUR)": s["capex_eur"],
+                     "NPV historical (EUR)": h["npv_eur"], "NPV future (EUR)": sc["future"]["npv_eur"],
+                     "NPV low price (EUR)": sc["low_price"]["npv_eur"],
+                     "Annualised NPV (EUR/yr)": h["annualised_npv_eur"],
+                     "Capital charge (EUR/yr)": s["annual_capital_charge_eur"],
+                     "Mean net benefit (EUR/yr)": h["mean_net_benefit_eur"],
+                     f"Wet year P10, {h['wet_year']} (EUR)": h["wet_year_p10_eur"],
+                     f"Dry year P90, {h['dry_year']} (EUR)": h["dry_year_p90_eur"],
+                     "Share of years it pays": h["share_years_pays"],
+                     "Rainfed / irrigated yield (t/ha)": f"{h['rainfed_yield_t_ha_mean']:g} / "
+                                                        f"{h['irrigated_yield_t_ha_mean']:g}",
+                     "Rule verdict": s["rule_verdict"]})
+    return rows
+
+
+def advisor_notes(calc: dict) -> list[str]:
+    """Model facts for an advisor, read from the calculator result."""
+    inputs = calc.get("inputs") or {}
+    sc = next(iter(calc["systems"].values()))["scenarios"]
+    wy = (calc.get("weather_years") or {}).get("historical") or {}
+    notes = [f"Weather: ERA5 reanalysis (Open-Meteo), seasons {sc['historical']['first_year']}–"
+             f"{sc['historical']['last_year']}; future climate: CMIP6 change for {sc['future']['first_year']}–"
+             f"{sc['future']['last_year']} applied to those seasons (delta method).",
+             "Water balance: monthly FAO-56 bucket (ET0 × Kc, effective rain, soil store); yield response "
+             "FAO-33 (Ky); NPV at the discount rate over each system's life; verdict rule YES = NPV > 0 in all "
+             "three scenarios, MARGINAL = historical only."]
+    if wy:
+        notes.append(f"Representative years: wet {wy.get('wet', {}).get('year')}, dry {wy.get('dry', {}).get('year')} "
+                     "(P10 / P90 of the seasonal ET0 − rain deficit).")
+    if inputs:
+        notes.append(f"Soil: water at sowing {inputs.get('s0_mm')} mm, store {inputs.get('soil_capacity_mm')} mm; "
+                     f"discount rate {inputs.get('discount_rate')}; O&M {inputs.get('om_rate')} of capex a year.")
+    for c, cal in (calc.get("yield_calibration") or {}).items():
+        notes.append(f"Ym {_crop(c).lower()}: {calc.get('ym_t_ha', {}).get(c)} t/ha ({cal.get('status')}).")
+    if calc.get("rainfed_share"):
+        shares = ", ".join(f"{_crop(c).lower()} {v:.0%}" for c, v in calc["rainfed_share"].items())
+        notes.append(f"Rainfed yield as a share of irrigated: {shares} (threshold "
+                     f"{inputs.get('practical_rainfed_share', 0.4):.0%}, MAPA secano vs regadío).")
+    notes += [f"Calculator warning: {w}" for w in calc.get("warnings") or []]
+    return notes
 
 
 def per_crop_table(calc: dict, system: str) -> list[dict]:
@@ -234,9 +350,9 @@ def per_crop_table(calc: dict, system: str) -> list[dict]:
     if len(calc.get("inputs", {}).get("rotation") or []) < 2 or system not in calc["systems"]:
         return []
     per_crop = calc["systems"][system]["scenarios"]["historical"].get("per_crop") or {}
-    return [{"Crop": _crop(c), "Seasons": v["n_seasons"], "Mean net benefit per season (EUR)": v["mean_net_benefit_eur"],
-             "Share of total benefit": None if v["share_of_total_benefit"] is None else v["share_of_total_benefit"],
-             "Yield gain (t/ha)": v["yield_gain_t_ha_mean"]}
+    return [{"Crop": _crop(c), "Seasons": v["n_seasons"], "Profit from watering per season (EUR)": v["mean_net_benefit_eur"],
+             "Share of the profit": None if v["share_of_total_benefit"] is None else v["share_of_total_benefit"],
+             "Extra harvest (t/ha)": v["yield_gain_t_ha_mean"]}
             for c, v in per_crop.items()]
 
 
@@ -293,6 +409,46 @@ def strip_markdown(text: Any) -> str:
     for pattern, repl in _MD_STRIP:
         s = pattern.sub(repl, s)
     return s
+
+
+def _plain_line(text: str) -> str:
+    return strip_markdown(text).replace("**", "").replace("`", "").replace("|", "/")
+
+
+def _plain_table(block: list[str]) -> list[str]:
+    """A markdown table as columns aligned with spaces, a dashes rule under the header."""
+    rows = [[_plain_line(c.strip()) for c in r.strip().strip("|").split("|")] for r in block]
+    rows = [r for r in rows if not all(re.fullmatch(r":?-{2,}:?", c) for c in r)]  # the |---| separator
+    n = max(len(r) for r in rows)
+    rows = [r + [""] * (n - len(r)) for r in rows]
+    widths = [max(len(r[k]) for r in rows) for k in range(n)]
+    line = (lambda r: "  ".join(c.ljust(widths[k]) for k, c in enumerate(r)).rstrip())
+    return [line(rows[0]), "  ".join("-" * w for w in widths), *(line(r) for r in rows[1:])]
+
+
+def plain_text(md: str) -> str:
+    """The expert summary as a plain .txt (real use 2026-12-03: opened in Notepad or pasted in an
+    email, the Markdown showed its #, | and ** marks): the title in capitals underlined with "=",
+    sections underlined with "-", tables aligned in columns, bullets as "•"."""
+    out: list[str] = []
+    lines = str(md or "").splitlines()
+    i = 0
+    while i < len(lines):
+        if lines[i].lstrip().startswith("|"):
+            block = []
+            while i < len(lines) and lines[i].lstrip().startswith("|"):
+                block.append(lines[i])
+                i += 1
+            out += _plain_table(block)
+            continue
+        heading = re.match(r"^\s{0,3}(#{1,6})\s+(.*)$", lines[i])
+        if heading:
+            title = _plain_line(heading.group(2)).strip()
+            out += [title.upper(), "=" * len(title)] if len(heading.group(1)) == 1 else [title, "-" * len(title)]
+        else:
+            out.append(_plain_line(lines[i]))
+        i += 1
+    return "\n".join(out).rstrip() + "\n"
 
 
 def agent_markdown(text: Any) -> str:

@@ -257,13 +257,13 @@ def test_view_system_table_shows_coverage_and_lost_harvest(dry_trace):
     from ui import view
     calc = dry_trace["calculator"]
     rows = view.system_choice_table(calc)
-    costs = [r["Yearly cost per ha of field (EUR)"] for r in rows]
+    costs = [r["Yearly cost per hectare (EUR)"] for r in rows]
     assert costs == sorted(costs)
     assert rows[0]["System"] == view.SYSTEM_NAMES[calc["best_system_by_field_cost"]]
     pivot = next(r for r in rows if r["System"] == "Centre pivot")
     s = calc["systems"]["center_pivot"]
     ha = calc["inputs"]["ha"]
-    assert pivot["Waters"] == f"{s['irrigated_ha']:g} of {ha:g} ha ({s['coverage']:.0%})"
+    assert pivot["Area watered"] == f"{s['irrigated_ha']:g} of {ha:g} ha ({s['coverage']:.0%})"
     assert pivot["Harvest lost on unwatered area per year (EUR)"] == \
         s["scenarios"]["historical"]["lost_harvest_eur_mean"] > 0
     drip = next(r for r in rows if r["System"] == "Drip")
@@ -281,6 +281,7 @@ def test_app_shows_the_system_choice_page(monkeypatch):
     at.sidebar.radio(key="mode").set_value("Live analysis").run()
     at.sidebar.text_input(key="f_passcode").input("pw").run()
     at.sidebar.button[0].click().run()
+    next(b for b in at.button if b.label == "Get started").click().run()
     at.number_input(key="f_lat").set_value(41.65)
     at.number_input(key="f_lon").set_value(-4.72)
     at.number_input(key="f_ha").set_value(30.0)
@@ -294,13 +295,15 @@ def test_app_shows_the_system_choice_page(monkeypatch):
     assert HEADLINE in " ".join(str(e.value) for e in at.info)
     labels = [m.label for m in at.metric]
     assert not any("NPV" in lbl or "Payback" in lbl for lbl in labels), labels
-    assert "Running cost per year (average)" in labels and "Yearly cost per ha of field" in labels
+    assert "Running cost per year" in labels and "Yearly cost per hectare" in labels
     columns = [c for df in at.dataframe for c in df.value.columns]
-    assert "Waters" in columns and "Harvest lost on unwatered area per year (EUR)" in columns
+    assert "Area watered" in columns and "Harvest lost on unwatered area per year (EUR)" in columns
     advisor = [e for e in at.expander if "upper estimate" in e.label]
     assert advisor, [e.label for e in at.expander]
     inside = [c for df in advisor[0].dataframe for c in df.value.columns]
-    assert any("NPV" in c for c in inside)
+    assert any("Total profit" in c for c in inside)  # plain words; NPV is in "Details for advisors"
+    details = next(e for e in at.expander if e.label.startswith("Details for advisors"))
+    assert any("NPV" in c for df in details.dataframe for c in df.value.columns)
 
 
 # ---------------------------------------------------------------- the eval fields, real cached weather

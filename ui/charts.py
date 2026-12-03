@@ -15,6 +15,7 @@ from ui.view import CROP_NAMES, SYSTEM_NAMES
 CROP_COLORS = {"maize": "#257de0", "potato": "#f47230", "sugar_beet": "#00b894"}
 TEXT_SECONDARY = "#666666"
 GRID = "#e6e6e6"
+SEASON_PROFIT = "Profit from watering (EUR)"
 
 
 def net_benefit_chart(series: dict, calc: dict, system: str, scenario: str = "historical") -> go.Figure:
@@ -32,19 +33,20 @@ def net_benefit_chart(series: dict, calc: dict, system: str, scenario: str = "hi
             x=[p["year"] for p in pts], y=[p["net_benefit_eur"] for p in pts], name=CROP_NAMES[crop],
             width=0.8,  # one season wide: in a rotation each crop's own bars are years apart
             marker={"color": CROP_COLORS[crop], "cornerradius": 4, "line": {"width": 0}},
-            hovertemplate=f"{CROP_NAMES[crop]}, %{{x}}<br>Net benefit EUR %{{y:,.0f}}<extra></extra>",
+            hovertemplate=f"{CROP_NAMES[crop]}, %{{x}}<br>Profit from watering EUR %{{y:,.0f}}<extra></extra>",
         )
     years = [y["year"] for y in yearly]
     fig.add_scatter(  # a legend entry instead of a text label that would sit on the bars
         x=[min(years) - 0.5, max(years) + 0.5], y=[charge, charge], mode="lines",
-        name=f"Yearly cost of the {SYSTEM_NAMES.get(system, system).lower()} (EUR {charge:,.0f})",
+        name=f"Investment per year, {SYSTEM_NAMES.get(system, system).lower()} (EUR {charge:,.0f})",
         line={"dash": "dash", "color": TEXT_SECONDARY, "width": 2}, hoverinfo="skip")
     fig.add_hline(y=0, line={"color": TEXT_SECONDARY, "width": 1})
     fig.update_layout(
         barmode="overlay", bargap=0.2, height=380, margin={"l": 10, "r": 10, "t": 30, "b": 10},
         showlegend=True, legend={"orientation": "h", "y": 1.12, "x": 0, "title": None},
         plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
-        yaxis={"title": "Net benefit per season (EUR)", "tickformat": ",.0f", "gridcolor": GRID, "zeroline": False},
+        yaxis={"title": "Profit from watering per season (EUR)", "tickformat": ",.0f", "gridcolor": GRID,
+               "zeroline": False},
         xaxis={"title": None, "showgrid": False, "dtick": 2},
         hoverlabel={"bgcolor": "white"},
     )
@@ -59,14 +61,14 @@ def chart_caption(calc: dict, system: str, scenario: str) -> str:
                 "applied to its weather. The years are labels, not a forecast of those years.")
     if scenario == "low_price":
         drop = calc.get("inputs", {}).get("low_price_drop_pct")
-        return (f"Same seasons as the historical climate ({first}–{last}), with crop prices "
-                f"{drop:g}% lower.")
-    return (f"Each bar is one season ({first}–{last} weather). Bars above the dashed line pay for the system "
-            "that year; bars below zero mean watering cost more than it earned.")
+        return f"The same past seasons ({first}–{last}), with crop prices {drop:g}% lower."
+    return (f"Each bar is one season ({first}–{last} weather): the extra harvest's value minus water, energy, "
+            "labour and upkeep. Bars above the dashed line also pay that year's share of the investment; bars "
+            "below zero mean watering cost more than it earned.")
 
 
 def season_rows(series: dict, system: str, scenario: str) -> list[dict]:
     """The chart as a table (shown under it): orange and aqua bars sit below 3:1
     contrast on white, so the numbers must also be readable without the colours."""
-    return [{"Season": y["year"], "Crop": CROP_NAMES[y["crop"]], "Net benefit (EUR)": y["net_benefit_eur"]}
+    return [{"Season": y["year"], "Crop": CROP_NAMES[y["crop"]], SEASON_PROFIT: y["net_benefit_eur"]}
             for y in series[scenario][system]]

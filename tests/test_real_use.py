@@ -251,7 +251,16 @@ def _live_app(monkeypatch, client, services):
     at.sidebar.radio(key="mode").set_value("Live analysis").run()
     at.sidebar.text_input(key="f_passcode").input("pw").run()
     at.sidebar.button[0].click().run()
+    next(b for b in at.button if b.label == "Get started").click().run()
     return at
+
+
+def _start_chat(at, text):
+    """Start a run from a chat message. The page no longer offers a question box (UI batch 2026-12-03),
+    but the backend keeps the chat path (eval case 13): queue it as the box did."""
+    at.session_state["pending"] = {"action": "start", "form": {"message": text}}
+    at.session_state["busy"] = True
+    return at.run()
 
 
 def _texts(elements):
@@ -262,9 +271,7 @@ def test_2_app_chat_reply_place_not_found_shows_the_map_and_continues_with_the_p
     data = [(n, {}) for n, _ in DATA]
     client = SequenceClient([ASK, turn(("set_field_details", {**FIELD, "place_name": "Xyzzy"})),
                              turn(*data, prefix="d"), turn(APPROVE, prefix="a")])
-    at = _live_app(monkeypatch, client, tarragona_services())
-    at.text_area(key="f_question").input("Does irrigation pay off on my potato field?")
-    next(b for b in at.button if b.label == "Ask").click().run()
+    at = _start_chat(_live_app(monkeypatch, client, tarragona_services()), "Does irrigation pay off on my potato field?")
     assert at.session_state.run.status == "needs_user_input"
     at.text_input(key="f_reply").input("Xyzzy. 100 ha of potatoes, water from a well.")
     next(b for b in at.button if b.label == "Send").click().run()
@@ -347,8 +354,10 @@ def test_4_stripped_text_stays_escaped():
 
 def test_4_app_shows_agent_questions_without_literal_asterisks(monkeypatch):
     client = SequenceClient([[text_block("**Where** is your field? Please give its *size* in ha.")]])
-    at = _live_app(monkeypatch, client, make_services())
-    at.text_area(key="f_question").input("Does irrigation pay off on my potato field?")
-    next(b for b in at.button if b.label == "Ask").click().run()
+    at = _live_app(monkeypatch, client, make_services())  # the question now comes after the form
+    at.number_input(key="f_lat").set_value(52.41)
+    at.number_input(key="f_lon").set_value(16.93)
+    at.number_input(key="f_ha").set_value(40.0)
+    next(b for b in at.button if b.label == "Check my field").click().run()
     body = next(m.value for m in at.markdown if "Where" in m.value)
     assert shown(body) == "Where is your field? Please give its size in ha."
