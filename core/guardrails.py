@@ -66,6 +66,25 @@ Real use, Galicia potato (2026-12-03):
   tied to a field (a payback phrase, a unit or a metric word), so a bare number never
   grounds as a bound; system and scenario names still restrict the values it may use.
   Sub-year paybacks invite these phrasings; before, they were refused as a payback of 1.
+
+Real use, plain language (2026-12-03, fix 2; probes in tests/test_grounding_plain.py):
+- "Profit" alone may be the total profit (NPV) or the profit per year; a yearly marker after the
+  number ("per year", "a year", "annually") makes it a yearly figure ("a profit of EUR 819,253
+  over its life" was refused; "a total profit of EUR 819,253 a year" is refused).
+- Payback in plain words: "paid back", "earns back", "recovers", "pays itself back", "pays off"
+  ... make a payback claim when the number is followed by "year(s)"; the established phrases
+  ("pays back", "payback") keep working without it.
+- "costs EUR X" (or "cost of", "costs about") is a cost: it may match capex, running cost,
+  prices and charges, lost harvest, never a profit ("uses 229,809 m³ of water and costs EUR
+  32,267 a year" was read as a water figure); with "a year" or "to run" in its clause it is a
+  yearly cost, never the investment.
+- Months are never in the data: a number followed by "month(s)" is refused, and it is no bound
+  ("pays back within 14 months" grounded on a payback of 1.1 years).
+- A figure "per hectare" may only match a per-hectare field (capex per ha, yearly cost per ha
+  of the field, yields); dividing by the field size stays refused.
+- Rounding: one significant figure is fine within 5% ("EUR 0.8 million" for 819,253), and after
+  "about", "around", "roughly", "nearly", "almost" a money, unit or payback figure may be up to 5%
+  off ("about EUR 4.7 million" for 4,773,218).
 """
 from __future__ import annotations
 
@@ -85,12 +104,16 @@ _NUMBER = re.compile(
     r"(?P<sign2>[-−–]\s?)?"
     r"(?P<num>\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)"
     r"(?:\s?(?P<mult>million|mln|billion|bn|[kKmM](?![a-zA-Z²³/0-9])))?"
-    r"(?:\s?(?P<unit>%|percent\b|per\s?cent\b|t/ha|m³|m3|mm|kWh|EUR|€))?",
+    r"(?:\s?(?P<unit>%|percent\b|per\s?cent\b|t/ha|m³|m3|mm|kWh|EUR(?![A-Za-z])|€))?",  # not "2024 Eurostat"
     re.IGNORECASE,
 )
 _MULT = {"k": 1e3, "m": 1e6, "million": 1e6, "mln": 1e6, "billion": 1e9, "bn": 1e9}
 _STRICT_UNITS = {"%", "t/ha", "m³", "m3", "mm", "kwh", "eur", "€"}
 _PAYBACK = re.compile(r"pay\s?back|pays back|pay for itself|pays for itself|return on investment|\bROI\b", re.I)
+# plain payback verbs (fix 2): a payback claim only before "year(s)", since "pays off in all 3 cases" is a count
+_PAYBACK_PLAIN = re.compile(r"\b(?:paid|paying|pays?)\s+(?:(?:it|itself|themselves|for\s+itself|the\s+\w+|its\s+\w+)\s+)?"
+                            r"(?:back|off)\b|\bearn(?:s|ed|ing)?\s+(?:\w+\s+){0,3}?back\b|\brecover(?:s|ed|ing)?\b|"
+                            r"\brecoup(?:s|ed|ing)?\b|\bbreaks?\s+even\b|\bpaid\s+for\s+itself\b", re.I)
 _NEGATIVE = re.compile(r"\b(?:minus|negative|loss|loses|lose|losing|lost)\b", re.I)
 
 # Source-field name fragments a claim may match, by unit and by metric word.
@@ -106,11 +129,23 @@ _METRIC_WORDS = (
     # "total profit" is the farmer's word for the NPV (UI plain language, 2026-12-03)
     (re.compile(r"\bNPV\b|net present value|\btotal profits?\b", re.I), ("npv",)),
     (re.compile(r"\bcapex\b|\binvest(?:ment)?\b|up-?front|to install|to buy", re.I), ("capex",)),
-    (re.compile(r"\bbenefit|(?<!total )\bprofit", re.I), ("benefit", "p10_eur", "p90_eur")),  # wet/dry-year benefits
+    # wet/dry-year benefits; "profit" alone may be the total (fix 2), a yearly marker after the number narrows it
+    (re.compile(r"\bbenefit|(?<!total )\bprofit", re.I), ("benefit", "p10_eur", "p90_eur", "npv")),
     (re.compile(r"\bprices?\b", re.I), ("price", "eur_t", "eur_kwh", "eur_m3")),  # per-unit price keys
     (re.compile(r"\bwater\b", re.I), ("water", "m3")),
 )
 _ANY_CONTEXT = ("trigger", "threshold")
+_COST_FIELDS = ("cost", "capex", "price", "charge", "lost", "eur_t", "eur_kwh", "eur_m3", "eur_ha")
+_YEARLY_COST_FIELDS = ("running_cost", "yearly_cost", "lost", "annual", "charge", "price", "eur_m3", "eur_kwh")
+_YEARLY_IN_CLAUSE = re.compile(r"\b(?:(?:per|a|each|every)\s+(?:year|season)|yearly|annually|to run)\b", re.I)
+_PER_HA_FIELDS = ("eur_ha", "per_field_ha", "capex_ha", "per_ha", "t_ha", "yield", "ym")
+_YEARLY_AFTER = re.compile(r"\s?(?:EUR|€)?\s*(?:(?:per|a|each|every)\s+(?:year|season)\b|yearly\b|annually\b|"
+                           r"/\s?(?:year|yr)\b)", re.I)
+_PER_HA_AFTER = re.compile(r"\s?(?:EUR|€)?\s*(?:(?:per|a|each)\s+(?:hectare|ha)\b|/\s?(?:hectare|ha)\b)", re.I)
+_MONTHS_AFTER = re.compile(r"[- ]?months?\b", re.I)
+_COST_BEFORE = re.compile(r"\b(?:costs?|costing)\s+(?:of\s+)?(?:(?:about|around|roughly|approximately|only|just|"
+                          r"nearly|almost|some)\s+)?$", re.I)
+_APPROX_BEFORE = re.compile(r"\b(?:about|around|roughly|approximately|nearly|almost|close to)\s+$", re.I)
 _PERCENT_OF = ("share", "rate", "factor", "drop", "coverage", "efficiency")  # fractions quoted as %
 SYSTEM_KEYS = ("drip", "hose_reel", "center_pivot")
 SCENARIO_KEYS = ("historical", "future", "low_price")
@@ -165,6 +200,9 @@ def _last_in_clause(pattern: re.Pattern, before: str, *, clause: bool = False) -
 
 
 def _metric_fields(before: str) -> tuple[str, ...] | None:
+    # "at 20% lower prices it is -2,553 EUR" names the scenario, not a price (fix 2: the scenario key
+    # "low_price" no longer counts as a price field, so the phrase must not either)
+    before = _SCENARIO_WORDS["low_price"].sub(lambda m: " " * len(m.group()), before)
     best, fields = -1, None
     for pattern, names in _METRIC_WORDS:
         m = _last_in_clause(pattern, before, clause=True)
@@ -191,19 +229,36 @@ def extract_numbers(text: str) -> list[dict]:
             unit = "%"
         before = text[max(0, m.start() - 40):m.start()]
         money = bool(m.group("cur")) or unit in ("eur", "€") or before.rstrip().endswith(("€", "EUR"))
-        # payback values are years: never a percentage or a euro amount (v3.1)
-        payback = _last_in_clause(_PAYBACK, before, clause=True) is not None and unit != "%" and not money
         years = _YEARS_AFTER.match(text, m.end()) is not None
+        months = _MONTHS_AFTER.match(text, m.end()) is not None
+        # payback values are years: never a percentage or a euro amount (v3.1); plain verbs only before "years" (fix 2)
+        payback = (unit != "%" and not money and not months
+                   and (_last_in_clause(_PAYBACK, before, clause=True) is not None
+                        or (years and _last_in_clause(_PAYBACK_PLAIN, before, clause=True) is not None)))
         sign_word = False
         if m.group("sign1") or m.group("sign2"):
             value = -value
-        elif not (payback or years) and _last_in_clause(_NEGATIVE, before):
+        elif not (payback or years or months) and _last_in_clause(_NEGATIVE, before):
             value, sign_word = -value, True
-        strict = bool(money or mult or unit in _STRICT_UNITS or payback)
-        fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before))
-        bound = "upper" if _UPPER_BOUND.search(before) else "lower" if _LOWER_BOUND.search(before) else None
+        per_ha = _PER_HA_AFTER.match(text, m.end()) is not None
+        strict = bool(money or mult or unit in _STRICT_UNITS or payback or months or per_ha)
+        if months:
+            fields = None  # refused in ungrounded_spans: months are the agent's own conversion (fix 2)
+        elif money and _COST_BEFORE.search(before):
+            after = re.split(r"[.;,!?\n]", text[m.end():m.end() + 40], maxsplit=1)[0]
+            # a yearly cost ("costs EUR X a year to run") is never the investment (fix 2)
+            fields = _YEARLY_COST_FIELDS if _YEARLY_IN_CLAUSE.search(after) else _COST_FIELDS
+        else:
+            fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before))
+        if fields and "npv" in fields and _YEARLY_AFTER.match(text, m.end()):
+            # "a profit of EUR X per year": a yearly figure; "NPV ... per year" is the annualised NPV
+            fields = tuple(f for f in fields if f != "npv") + ("annualised",)
+        bound = None if months else (
+            "upper" if _UPPER_BOUND.search(before) else "lower" if _LOWER_BOUND.search(before) else None)
         out.append({"text": m.group(0).strip(), "value": value, "strict": strict, "unit": unit,
                     "payback": payback, "fields": fields, "bound": bound, "sign_word": sign_word,
+                    "per_ha": per_ha, "months": months, "approx": bool(_APPROX_BEFORE.search(before)),
+                    "mult": bool(mult),
                     "start": m.start(), "end": m.end()})
     return out
 
@@ -270,8 +325,11 @@ def _round_sig(x: float, sig: int) -> float:
     return round(x, sig - 1 - int(math.floor(math.log10(abs(x)))))
 
 
-def _matches(x: float, allowed: Iterable[float]) -> bool:
-    """Signed match: a negative claim needs a negative source and vice versa."""
+def _matches(x: float, allowed: Iterable[float], approx: bool = False, loose: bool = False) -> bool:
+    """Signed match: a negative claim needs a negative source and vice versa. `loose` (a claim tied
+    to a field, a payback or a "million"/"k" figure): one significant figure within 5%, and with
+    `approx` ("about" before it) anything within 5% (fix 2). A bare "40 EUR" is never loose: it
+    grounded on a latitude of 41.65."""
     for a in allowed:
         if a == 0 or x == 0:
             if a == x:
@@ -280,8 +338,10 @@ def _matches(x: float, allowed: Iterable[float]) -> bool:
         if (a < 0) != (x < 0):
             continue
         ax, aa = abs(x), abs(a)
-        if abs(ax - aa) <= 0.01 * aa:
+        if abs(ax - aa) <= (0.05 if approx and loose else 0.01) * aa:
             return True
+        if loose and math.isclose(ax, _round_sig(aa, 1), rel_tol=1e-9) and abs(ax - aa) <= 0.05 * aa:
+            return True  # one significant figure, close enough: "EUR 0.8 million" for 819,253
         if any(math.isclose(ax, _round_sig(aa, s), rel_tol=1e-9) for s in (2, 3)):
             return True
         if aa >= 1 and ax == round(aa):  # "about 3 years" for 3.2
@@ -320,6 +380,9 @@ def _candidate(n: dict, key: str, systems: frozenset, scenarios: frozenset, perc
         return False  # "the hose-reel NPV" may not borrow the pivot's NPV (review 2 #3)
     if named_scenarios and scenarios and not scenarios & named_scenarios:
         return False
+    key = key.replace("low_price", "scenario")  # the scenario's name is no price field ("price" matched its NPV)
+    if n.get("per_ha") and not any(f in key for f in _PER_HA_FIELDS):
+        return False  # "per hectare": only a per-hectare field, never the agent's own division (fix 2)
     if n["payback"]:
         return "payback" in key
     if n["fields"]:
@@ -339,6 +402,9 @@ def ungrounded_spans(text: str, *sources: Any) -> list[dict]:
     bad = []
     for n in extract_numbers(text):
         x = n["value"]
+        if n["months"]:  # never in the data (the calculator's season month lists are no durations)
+            bad.append(n)
+            continue
         if not n["strict"] and abs(x).is_integer() and (1900 <= abs(x) <= 2100 or abs(x) <= 50):
             continue
         sentence, before = _sentence(text, n["start"], n["end"])
@@ -346,7 +412,9 @@ def ungrounded_spans(text: str, *sources: Any) -> list[dict]:
         named_scenarios = _named(sentence, before, _SCENARIO_WORDS)
         candidates = {v for key, systems, scenarios, v, pct in pairs
                       if _candidate(n, key, systems, scenarios, pct, named_systems, named_scenarios)}
-        if _matches(x, candidates):
+        # never for a bound: "more than 6 million" must not ground on 5.73 million rounded to 6
+        loose = n["strict"] and not n["bound"] and bool(n["payback"] or n["fields"] or n["mult"])
+        if _matches(x, candidates, approx=n["approx"], loose=loose):
             continue
         if n["sign_word"] and _matches(-x, {v for key, systems, scenarios, v, pct in pairs if "lost" in key
                                             and _candidate(n, key, systems, scenarios, pct, named_systems,
