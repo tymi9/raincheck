@@ -264,7 +264,7 @@ def test_escalation_reasons_cover_each_trigger():
             {"id": "water_price", "label": "Water charge", "status": "default_unverified"}]
     assert len(escalation_reasons(water_source="well", approved_rows=rows)) == 2
     assert len(escalation_reasons(water_source="none", approved_rows=rows)) == 2  # water row covered by the trigger
-    assert "twice" in escalation_reasons(consistency_failures=2)[0]
+    assert escalation_reasons(consistency_failures=2) == [guardrails.ANSWER_CHECK_FAILED]
 
 
 def test_handoff_summary_names_reasons_assumptions_and_permit():

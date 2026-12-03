@@ -10,6 +10,7 @@ import pytest
 
 from agent import loop, search, tools
 from agent.prompts import SYSTEM_PROMPT
+from core import guardrails
 from core.budget import BudgetExceeded
 from evals import checks
 from evals.scripted_client import (FAKE_SEARCH_URL, ScriptedClient, SequenceClient, response, text_block,
@@ -220,7 +221,7 @@ def test_wrong_verdict_gets_one_retry_then_escalates():
     first = tool_results(client.calls[4])[0]
     assert first["is_error"] and "rule_verdict" in first["content"]
     assert state.status == "escalated" and t["final"] is None
-    assert any("consistency" in r for r in t["escalation"]["reasons"])
+    assert guardrails.ANSWER_CHECK_FAILED in t["escalation"]["reasons"]
     assert len(t["rejected_answers"]) == 2
 
 

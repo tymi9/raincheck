@@ -58,6 +58,14 @@ Review 2 #3 (2026-12-02):
   system named before it ("It is the best ... (46,465 EUR), just ahead of the centre
   pivot", v2 case 2), or a sentence naming all three, is not restricted.
 - Limitation: numbers written out in words ("payback is one year") are not extracted.
+
+Real use, Galicia potato (2026-12-03):
+- A bound right before a number ("under", "less than", "within" ...; "over", "more than",
+  "at least" ...) makes the claim a bound: "pays back in under 1 year" is grounded by a
+  payback of 0.4 years, "an NPV of more than 4.7 million" by 4,773,218. Only for claims
+  tied to a field (a payback phrase, a unit or a metric word), so a bare number never
+  grounds as a bound; system and scenario names still restrict the values it may use.
+  Sub-year paybacks invite these phrasings; before, they were refused as a payback of 1.
 """
 from __future__ import annotations
 
@@ -129,6 +137,11 @@ _APPROVAL_ID = re.compile(r"\bA\d+-[0-9a-f]{10}\b")  # agent.tools._request_appr
 _YEARS_AFTER = re.compile(r"[- ]?(?:years?|yrs?)\b", re.I)  # "839 years", "15-year": never negative
 _CLAUSE_BREAK = re.compile(r",\s*(?:and|but|so|while|whereas|which|the|a|an|its|their|this|that|these|those)\b",
                            re.I)
+_ABOUT = r"(?:about|around|roughly|approximately)\s+"
+_UPPER_BOUND = re.compile(rf"\b(?:under|below|less than|fewer than|within|no more than|not more than|at most)\s+"
+                          rf"(?:{_ABOUT})?$", re.I)
+_LOWER_BOUND = re.compile(rf"\b(?:over|above|more than|greater than|at least|exceeding|upwards of)\s+(?:{_ABOUT})?$",
+                          re.I)
 
 
 def _last_in_clause(pattern: re.Pattern, before: str, *, clause: bool = False) -> re.Match | None:
@@ -162,7 +175,8 @@ def extract_numbers(text: str) -> list[dict]:
     """Numbers in text with their signed value (multipliers applied) and context.
     `strict`: carries money, %, a unit or a multiplier, or follows a payback phrase.
     `payback`: follows a payback/ROI phrase, so it must match a payback value.
-    `fields`: source-field fragments the claim must match (None: any field)."""
+    `fields`: source-field fragments the claim must match (None: any field).
+    `bound`: "upper" ("under 1 year") or "lower" ("more than 4.7 million"), else None."""
     out = []
     text = _APPROVAL_ID.sub(lambda m: " " * len(m.group()), text or "")  # same length: offsets hold
     for m in _NUMBER.finditer(text):
@@ -182,8 +196,9 @@ def extract_numbers(text: str) -> list[dict]:
             value = -value
         strict = bool(money or mult or unit in _STRICT_UNITS or payback)
         fields = _UNIT_FIELDS.get(unit) or (None if payback else _metric_fields(before))
+        bound = "upper" if _UPPER_BOUND.search(before) else "lower" if _LOWER_BOUND.search(before) else None
         out.append({"text": m.group(0).strip(), "value": value, "strict": strict, "unit": unit,
-                    "payback": payback, "fields": fields, "start": m.start(), "end": m.end()})
+                    "payback": payback, "fields": fields, "bound": bound, "start": m.start(), "end": m.end()})
     return out
 
 
@@ -268,6 +283,17 @@ def _matches(x: float, allowed: Iterable[float]) -> bool:
     return False
 
 
+def _within_bound(x: float, allowed: Iterable[float], bound: str) -> bool:
+    """A bound claim is grounded when one allowed value of the same sign lies inside it:
+    "under 1 year" by a payback of 0.4, "more than 4.7 million" by 4,773,218."""
+    for a in allowed:
+        if bound == "upper" and (a == 0 or (a < 0) == (x < 0)) and abs(a) <= abs(x):
+            return True
+        if bound == "lower" and a != 0 and (a < 0) == (x < 0) and abs(a) >= abs(x):
+            return True
+    return False
+
+
 def wrap_untrusted(text: Any, source: str) -> str:
     """Wrap untrusted text (farmer notes, web pages, search findings) for a prompt.
 
@@ -308,8 +334,11 @@ def ungrounded_numbers(text: str, *sources: Any) -> list[str]:
         named_scenarios = _named(sentence, before, _SCENARIO_WORDS)
         candidates = {v for key, systems, scenarios, v, pct in pairs
                       if _candidate(n, key, systems, scenarios, pct, named_systems, named_scenarios)}
-        if not _matches(x, candidates):
-            bad.append(n["text"])
+        if _matches(x, candidates):
+            continue
+        if n["bound"] and (n["payback"] or n["fields"]) and _within_bound(x, candidates, n["bound"]):
+            continue  # a bound tied to a field, inside it (Galicia sub-year payback)
+        bad.append(n["text"])
     return bad
 
 
@@ -670,10 +699,25 @@ def check_consistency(final: Any, calculator: dict | None, sources: list[Any]) -
 
 # ---------------------------------------------------------------- layer 4: escalation
 
+ANSWER_CHECK_FAILED = ("RainCheck could not match every number in the assistant's answer to its own calculations, "
+                       "even after one correction, so the answer is not shown. An advisor should go through the "
+                       "calculated results with you.")
+
+
+def _plain_name(row: dict) -> str:
+    """'Crop price: potato' -> 'The potato price' (escalation reasons are read by the farmer)."""
+    rid = row["id"]
+    if rid.startswith("crop_price."):
+        return f"The {rid.split('.', 1)[1].replace('_', ' ')} price"
+    return {"electricity_price": "The electricity price", "water_price": "The water charge"}.get(
+        rid, f"The value '{row['label']}'")
+
+
 def escalation_reasons(*, water_source: str | None = None, ha: float | None = None,
                        capex_eur: float | None = None, system_label: str | None = None,
                        approved_rows: list[dict] | None = None, consistency_failures: int = 0) -> list[str]:
-    """Code-enforced escalation triggers (SPEC section 8, layer 4), in plain words."""
+    """Code-enforced escalation triggers (SPEC section 8, layer 4), in plain words: the
+    farmer reads them on the escalation screen (real use 2026-12-03: no "consistency check")."""
     limits = _limits()
     reasons = []
     if water_source == "none":
@@ -692,9 +736,10 @@ def escalation_reasons(*, water_source: str | None = None, ha: float | None = No
         if r["id"] == "water_price" and water_source in ("none", "unknown"):
             continue  # already covered by the water-source trigger
         if "price" in r["id"] and r.get("status") == "default_unverified":
-            reasons.append(f"{r['label']} is still an unverified default.")
+            reasons.append(f"{_plain_name(r)} is only a rough standard value that RainCheck could not check "
+                           "against a source, so an advisor should confirm it.")
     if consistency_failures >= 2:
-        reasons.append("The answer failed the automatic consistency check twice.")
+        reasons.append(ANSWER_CHECK_FAILED)
     return reasons
 
 

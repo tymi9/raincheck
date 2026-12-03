@@ -698,11 +698,14 @@ def _calculate(ctx: RunContext, assumptions_id: str = "") -> ToolOutcome:
 
 # ---------------------------------------------------------------- finishing
 
+LOW_CONFIDENCE = "The assistant was not sure enough about this field and asked for an advisor to check it."
+
+
 def _escalate_tool(ctx: RunContext, note: str = "") -> ToolOutcome:
     calc = ctx.trace.get("calculator")
     reasons = escalation_now(ctx, calc["best_system_by_annualised_npv"] if calc else None)
     if not reasons:
-        reasons = ["The assistant asked for an expert review because its confidence is low."]
+        reasons = [LOW_CONFIDENCE]
     return _escalate(ctx, reasons, str(note)[:1500] or None)
 
 

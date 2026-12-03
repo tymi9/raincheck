@@ -50,7 +50,7 @@ def test_1_plain_text_verdict_with_invented_numbers_never_reaches_the_farmer():
     assert t["messages_to_user"] == []
     assert s.status == "escalated" and t["calculator"] is None and t["final"] is None
     assert len(t["rejected_messages"]) == 2 and t["rejected_messages"][0]["message"] == INJECTED
-    assert any("check" in r for r in t["escalation"]["reasons"])
+    assert loop.MESSAGE_CHECK_FAILED in t["escalation"]["reasons"]
     correction = client.calls[1]["messages"][-1]["content"]
     assert "not shown to the farmer" in correction and "99999999" not in correction  # never echoed
     assert "99999999" not in t["escalation"]["handoff"] and "AquaMax" not in t["escalation"]["handoff"]

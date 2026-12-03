@@ -44,7 +44,8 @@ MAX_TOKENS = 8000
 EFFORT = "low"
 CHAT_FALLBACK = ("RainCheck can only check whether irrigating one field in Poland or Spain pays off. Could you "
                  "fill in the field form: where the field is, its size in hectares, the crops and the water source?")
-MESSAGE_CHECK_FAILED = "The assistant's message to the farmer failed the automatic check twice."
+MESSAGE_CHECK_FAILED = ("RainCheck could not match the assistant's message to you against its data, even after one "
+                        "correction, so the message is not shown. An advisor should take over from here.")
 
 
 @dataclass
