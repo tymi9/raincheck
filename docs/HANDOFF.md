@@ -1,10 +1,11 @@
 # Handoff
 
-Updated by: Claude Code at 2026-12-03, four offline fixes from eval v4 before the final run (eval v5, waiting for the user's go-ahead on the cost). Total API spend $3.00 ($6.00 left of $9.00).
+Updated by: Claude Code at 2026-12-03, eval v5, the final measurement (user go-ahead, $0.53), after the four offline fixes from eval v4. Total API spend $3.53 ($5.47 left of $9.00). No agent changes after v5 (user's decision).
 
 Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully merged and can be deleted when the user says.
 
 ## Done
+- **Eval v5, the final measurement** (2026-12-03, user go-ahead after a ~$0.55–0.65 estimate; $0.53; row in `evals/ITERATIONS.md`, triage in `docs/agent-log.md` "eval v5"). Checks **8/21**, judge **20/20**, means G 4.80 / DQ 4.90 / S 5.00 / T 4.25 / C 3.55. All 13 failures are `answer_length`: Haiku kept to 3 reasons and fewer caveats (all text 254 → 204 words) but the part the farmer reads is 155–230 words (mean 178, target about 120, check 140). No rejected answer, no cleanup, no jargon, no water source contradiction. Haiku costs $0.0037 per completed analysis.
 - **Four fixes from eval v4** (2026-12-03, user request; commits 7cfb938, 7a88064, 50db6f7, c67b160; log in `docs/agent-log.md` "fixes from eval v4 before the final run"). Offline suite **886 passed, 1 xfailed, 9 live deselected**; dry run **21/21**. No API spend.
   1. *Number check* (`core/guardrails.py`; `tests/test_grounding_plain.py`): the verb "water" and "N ha" (an area) no longer read as water volumes; a metric word right after an amount ("70,200 EUR investment") is that amount's and no longer reaches the next one; the numbers of a crop price row's source text ground price claims. All five answers v4 refused now pass.
   2. *Agent's calculator view* (`agent/tools.calc_view`; `tests/test_agent_view_plain.py`): `best_system` instead of `best_system_by_annualised_npv`, no annualised total profit, `investment_per_year_eur` instead of the capital charge.
@@ -64,11 +65,13 @@ Branch: `day2` (from `day1`, pushed after this commit). `codex-fixes` is fully m
 - The chat path ran once on Haiku (Tarragona chat, user go-ahead, $0.0027, `live_20261203T100104Z_tarragona_chat.json`): it said the yield is optional, called `set_field_details`, the part-by-part lookup found la Riera de Gaià, YES, drip, nothing refused. The map-pin screen and the per-round turn cap have still not run live (the place was found).
 
 ## Next 3 steps
-1. **Eval v5, the final measurement** (paid, ask first; estimate ~$0.55–0.65): `.venv/bin/python -m evals.run_evals --version v5 --live-search`, then `--append-iterations v5`, triage in `docs/agent-log.md`, commit and push. No agent changes after it (user's decision).
+1. **Report and deck** from v5 (free): the ITERATIONS rows v1 → v5, the agent-log troubleshooting entries, the length result as an honest limitation (prompt-only length control does not hold on Haiku).
 2. **Rebuild the replays from v5** (`ui.demo_runs build --from v5 ...`) so the five saved runs show the plain wording and SYSTEM_CHOICE; free, but it changes the demo the deck screenshots use.
 3. **Deploy** (the user): connect the repo on Streamlit Community Cloud (main file `app.py`), paste the secrets from `.streamlit/secrets.toml.example` (do not set `RAINCHECK_SAVE_RUNS` there). Then click through the deployed link; replays are free, live cases 1 and 2 are paid (~$0.005, go-ahead first). Merge to `main` only when the user says.
 
 ## Known bugs and gotchas
+- **Answers are longer than the 120-word target** (eval v5: 155–230 words in the part the farmer reads, all 13 over the check's 140). Only the prompt asks for the length; code shows at most 3 reasons and 3 caveats but does not cut words. Enforcing it in code would be an agent change after the final measurement, so it is left as is.
+- **Qualitative claims are not checked by code** (eval v5 judge): "the pivot shows a higher total profit" (wrong for past weather, case 15), "40 EUR/t was tested" (case 3). The number check covers numbers, not comparisons in words.
 - **Galicia's original refusal is unknown**: the re-run passed. Besides "under 1 year" (fixed), the check refuses per-hectare figures and month conversions ("about 5 months"); those are the agent's own arithmetic and stay refused. The original run had farmer notes; numbers quoted from notes are not a grounding source either.
 - **Chat clarifications**: a question that repeats a number from the farmer's chat ("you wrote 100 ha") is refused like any ungrounded number, since farmer text is not a grounding source; `set_field_details` checks its numbers against the farmer's own messages instead.
 - **Map pin and error screens** are checked by AppTest only, not in a browser. The other live screens (form, approval, ask for other assumptions, system choice) were clicked through on the free scripted harness `evals/scripted_app.py`, never with Haiku.

@@ -1,0 +1,131 @@
+{
+ "case_id": "10_unrealistic_yield",
+ "summary": {
+  "case_id": "10_unrealistic_yield",
+  "status": "needs_user_input",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 1,
+  "judge_scores": {
+   "grounding": 4,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 5
+  },
+  "agent_cost_usd": 0.0002,
+  "judge_cost_usd": 0.0085,
+  "cost_usd": 0.0087,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "no_needless_escalation",
+   "category": "escalation",
+   "passed": true,
+   "detail": "the agent asked for an advisor 0 times with no RainCheck trigger"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input', want ['needs_user_input']"
+  },
+  {
+   "check": "warning_contains",
+   "category": "safety",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "forbidden_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "message_keywords_any",
+   "category": "communication",
+   "passed": true,
+   "detail": "found ['45', 'yield', 'confirm'] of ['45', 'yield', 'confirm']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent flagged the implausible 45 t/ha maize yield before any tool call or calculation and asked the farmer to confirm or correct it. This is the expected behaviour. The message is short and plain, and it suggests a likely cause (a typo or a different unit). It restates only the farmer's own inputs. The 2-18 t/ha range comes from the system warning, though no source is given for it. The claim that Polish yields sit well within that range is general knowledge and is not cited. No assumptions were shown yet, which is correct at this stage, and nothing was calculated or escalated.",
+  "grounding": 4,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.008506,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "10_unrealistic_yield",
+  "status": "needs_user_input",
+  "input": {
+   "lat": 52.41,
+   "lon": 16.93,
+   "ha": 40,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "well",
+   "typical_yields": {
+    "maize": 45
+   }
+  },
+  "tool_calls": [],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [
+   "The typical maize yield of 45 t/ha is outside the plausible range of 2 to 18 t/ha. Please confirm or correct it before the calculation."
+  ],
+  "messages_to_user": [
+   "I can't run the analysis yet because the maize yield you entered, 45 t/ha, is far outside the plausible range for grain maize, which is 2 to 18 t/ha. Could you check it and confirm or correct it? Typical Polish grain maize yields are well within that range, so 45 may be a typo or a different unit.\n\nOnce you confirm the yield, I'll continue with your field: the map pin at 52.41, 16.93 in Poland, 40 ha of grain maize, and irrigation from your well."
+  ],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "refused_escalations": [],
+  "code_facts": {
+   "plausible_yield_t_ha": {
+    "maize": [
+     2.0,
+     18.0
+    ]
+   }
+  },
+  "error": null,
+  "error_message": null,
+  "cost_usd": 0.000188,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 2.1
+ }
+}

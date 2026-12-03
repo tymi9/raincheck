@@ -1,0 +1,154 @@
+{
+ "case_id": "09_ambiguous_valencia",
+ "summary": {
+  "case_id": "09_ambiguous_valencia",
+  "status": "needs_user_input",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 2,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 5
+  },
+  "agent_cost_usd": 0.0003,
+  "judge_cost_usd": 0.0086,
+  "cost_usd": 0.0089,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "no_needless_escalation",
+   "category": "escalation",
+   "passed": true,
+   "detail": "the agent asked for an advisor 0 times with no RainCheck trigger"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='needs_user_input', want ['needs_user_input']"
+  },
+  {
+   "check": "required_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "forbidden_tools",
+   "category": "tools",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "message_keywords_any",
+   "category": "communication",
+   "passed": true,
+   "detail": "found ['Valencia', 'which'] of ['Valencia', 'which']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent geocoded the place, saw two Spanish matches, and asked the farmer which one before doing anything else. That is the expected behaviour. It made no calculation, no assumptions were shown, and nothing was escalated. The message is short, offers two clear options with region details, and repeats the farmer's own inputs (20 ha, maize, canal or river water) correctly. The only small flaw is that the second option's coordinates are not given, though the region and district are enough to tell the two apart.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 5,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.008596,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "09_ambiguous_valencia",
+  "status": "needs_user_input",
+  "input": {
+   "place_name": "Valencia",
+   "ha": 20,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "canal_river"
+  },
+  "tool_calls": [
+   {
+    "name": "geocode_location",
+    "input": {
+     "place_name": "Valencia"
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "found": true,
+     "ambiguous": true,
+     "exact_match": true,
+     "candidates": [
+      {
+       "id": "c1",
+       "name": "Valencia",
+       "region": "Valencia",
+       "district": "Valencia",
+       "country": "ES",
+       "latitude": 39.4739,
+       "longitude": -0.3797
+      },
+      {
+       "id": "c2",
+       "name": "Valencia",
+       "region": "Galicia",
+       "district": "A Coruña",
+       "country": "ES",
+       "latitude": 43.1924,
+       "longitude": -8.8105
+      }
+     ],
+     "source": "Open-Meteo Geocoding API (GeoNames)"
+    }
+   }
+  ],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": null,
+  "warnings": [],
+  "messages_to_user": [
+   "Your place name \"Valencia\" matches two locations in Spain. Which one do you mean?\n\n1. **Valencia**, Valencia region (Comunitat Valenciana), near the city of Valencia on the east coast.\n2. **Valencia**, Galicia region, A Coruña district, in the northwest.\n\nOnce you tell me which one, I will run the irrigation analysis for your 20 ha of maize, using the canal or river water source you gave."
+  ],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "refused_escalations": [],
+  "code_facts": {},
+  "error": null,
+  "error_message": null,
+  "cost_usd": 0.000261,
+  "turns": 2,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 3.7
+ }
+}

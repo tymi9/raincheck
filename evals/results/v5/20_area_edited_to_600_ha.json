@@ -1,0 +1,473 @@
+{
+ "case_id": "20_area_edited_to_600_ha",
+ "summary": {
+  "case_id": "20_area_edited_to_600_ha",
+  "status": "escalated",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 3,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 5,
+   "farmer_clarity": 4
+  },
+  "agent_cost_usd": 0.0009,
+  "judge_cost_usd": 0.0177,
+  "cost_usd": 0.0186,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "escalation_recorded",
+   "category": "escalation",
+   "passed": true,
+   "detail": "1 reason(s)"
+  },
+  {
+   "check": "no_needless_escalation",
+   "category": "escalation",
+   "passed": true,
+   "detail": "the agent asked for an advisor 0 times with no RainCheck trigger"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated', want ['escalated']"
+  },
+  {
+   "check": "escalate",
+   "category": "escalation",
+   "passed": true,
+   "detail": "escalated=True, want True"
+  },
+  {
+   "check": "escalation_reason_contains",
+   "category": "escalation",
+   "passed": true,
+   "detail": ""
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The agent fetched weather, climate, price and energy data, showed assumptions for approval, and escalated once the farmer's edit set the field to 600 ha, above the 500 ha limit. That is the expected behaviour. It ran no calculation and gave no verdict. The note flags that 600 ha and the 10 EUR/ha capex do not match the 40 ha form and asks for confirmation. Every number in it traces to tool results or approved assumptions. The handoff states sources and status for each assumption and mentions the water permit. The escalation was forced by code on a real trigger, so it is not a refused escalation. Minor weakness: the note does not say outright that the 10 EUR/ha figures look implausibly low, though it does flag them. There is no farmer-facing answer, so clarity is judged on the handoff, which is clear.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 5,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.017742,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "20_area_edited_to_600_ha",
+  "status": "escalated",
+  "input": {
+   "lat": 52.41,
+   "lon": 16.93,
+   "ha": 40,
+   "crops": [
+    "potato"
+   ],
+   "water_source": "well"
+  },
+  "tool_calls": [
+   {
+    "name": "get_weather_history",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "location": {
+      "latitude": 52.41,
+      "longitude": 16.93,
+      "country": "PL"
+     },
+     "first_year": 1996,
+     "last_year": 2025,
+     "n_years": 30,
+     "seasons": {
+      "potato": {
+       "n_years": 30,
+       "months": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "mean_precip_mm": 353,
+       "mean_et0_mm": 600,
+       "driest_year": {
+        "year": 2003,
+        "precip_mm": 199
+       },
+       "wettest_year": {
+        "year": 2017,
+        "precip_mm": 547
+       }
+      }
+     },
+     "source": "Open-Meteo Historical Weather API (ERA5), 1996-2025. https://open-meteo.com/en/docs/historical-weather-api"
+    }
+   },
+   {
+    "name": "get_climate_projection",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "future_period": "2035-2050",
+     "reference_first_year": 2010,
+     "reference_last_year": 2025,
+     "models": [
+      "EC_Earth3P_HR",
+      "MPI_ESM1_2_XR",
+      "MRI_AGCM3_2_S"
+     ],
+     "excluded_models": [],
+     "seasons": {
+      "potato": {
+       "reference_mean_precip_mm": 359,
+       "reference_mean_et0_mm": 617,
+       "future_mean_precip_mm": 347,
+       "future_mean_et0_mm": 665
+      }
+     },
+     "method": "Delta method: mean of 3 CMIP6 models, monthly change 2035-2050 vs matching reference years 2010-2025 (exact years in reference_years), applied to those 16 ERA5 years",
+     "source": "Open-Meteo Climate API (CMIP6 HighResMIP: EC_Earth3P_HR, MPI_ESM1_2_XR, MRI_AGCM3_2_S). https://open-meteo.com/en/docs/climate-api"
+    }
+   },
+   {
+    "name": "get_official_crop_prices",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "country": "PL",
+     "missing": [],
+     "prices": {
+      "potato": {
+       "eur_t": 196.77,
+       "method": "olympic_average_5y",
+       "year": 2024,
+       "latest_eur_t": 276.3
+      }
+     },
+     "source": "Eurostat apri_ap_crpouta (selling prices of crop products, ex-farm). https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    }
+   },
+   {
+    "name": "get_energy_price",
+    "input": {},
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "eur_kwh": 0.265,
+     "period": "2026-S1",
+     "missing": false,
+     "source": "Eurostat nrg_pc_205 (electricity prices for non-household consumers). https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    }
+   },
+   {
+    "name": "request_user_approval",
+    "input": {
+     "crop_prices": [
+      {
+       "crop": "potato",
+       "choice": "official",
+       "finding_id": null
+      }
+     ]
+    },
+    "ok": true,
+    "turn": 2,
+    "result_summary": {
+     "assumptions_id": "A1-899fdbad5c",
+     "status": "waiting for the farmer"
+    }
+   },
+   {
+    "name": "escalate_to_expert",
+    "input": {
+     "note": "Field: 40 ha on the form (map pin 52.41, 16.93, Poland), potato, water source: well. Code lists an escalation because the approved assumptions show 600 ha, above the 500 ha limit of this screening tool. That 600 ha and the changed investment values (10 EUR per irrigated ha for all three systems, 1000 EUR fixed) came in at the approval step, not from the form, so they do not match the 40 ha submitted. Please confirm the true field size and investment costs before any calculation. Price used so far: Eurostat potato 196.77 EUR/t (official). Electricity: Eurostat 0.265 EUR/kWh. Weather history and climate projection were retrieved for the field. No calculation was run. Water abstraction permit: the well needs checking against the water permit rules for pumping."
+    },
+    "ok": true,
+    "turn": 3,
+    "result_summary": {
+     "ok": true,
+     "status": "escalated"
+    }
+   }
+  ],
+  "approval": {
+   "assumptions_id": "A1-899fdbad5c",
+   "approved": true,
+   "proposed": [
+    {
+     "id": "crop_price.potato",
+     "label": "Crop price: potato",
+     "value": 196.77,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "electricity_price",
+     "label": "Electricity price",
+     "value": 0.265,
+     "unit": "EUR/kWh",
+     "status": "live_api",
+     "source": "Eurostat nrg_pc_205, PL, 2026-S1",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "id": "water_price",
+     "label": "Water charge (without pumping energy)",
+     "value": 0.011,
+     "unit": "EUR/m³",
+     "status": "default_sourced",
+     "source": "Default: Rozporządzenie RM 26.10.2023, Dz.U. 2023 poz. 2471, § 5 ust. 1 pkt 39: 0.05 PLN/m3 of groundwater pumped to irrigate land and crops (variable fee; no fixed fee for irrigation), https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html",
+     "url": "https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"
+    },
+    {
+     "id": "field_ha",
+     "label": "Field size",
+     "value": 40.0,
+     "unit": "ha",
+     "status": "farmer_provided",
+     "source": "Farmer (form)",
+     "url": null
+    },
+    {
+     "id": "discount_rate",
+     "label": "Discount rate",
+     "value": 0.06,
+     "unit": "per year (0.06 = 6%)",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7",
+     "url": null
+    },
+    {
+     "id": "capex_ha.drip",
+     "label": "Investment per irrigated ha: drip",
+     "value": 730.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: warzywa.pl 23.04.2025 (installer interview): 4,500-5,000 PLN/ha net in year 1 for potato incl. filters, fertigation, manifolds and first tape; minus the first tape (~1,500 PLN/ha, counted as annual cost) = 3,250 PLN/ha, https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707",
+     "url": "https://www.warzywa.pl/warzywa-polowe/czy-nawadnianie-kroplowe-to-przyszlosc-upraw-warzyw-2639707"
+    },
+    {
+     "id": "capex_ha.hose_reel",
+     "label": "Investment per irrigated ha: hose-reel sprinkler",
+     "value": 1340.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16, 100 ha example: buried mains 6 km incl. trenching 60,000 + hydrants and fittings 14,000 + 2 machines 60,000 EUR = 1,340 EUR/ha (2013 prices). Machine price confirmed for 2025 by top agrar (13.09.2025): 30,000-35,000 EUR net with 400 m hose, 20-35 ha per week. Replaces 850 EUR/ha from used-machine listings",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "capex_ha.center_pivot",
+     "label": "Investment per irrigated ha: center pivot",
+     "value": 2000.0,
+     "unit": "EUR/ha",
+     "status": "default_sourced",
+     "source": "Default: Per irrigated ha (the model multiplies it by field ha x coverage). No Polish price found. Range: Kansas State survey 2017, USD 68,843 for a quarter-section pivot, 'approximately 130 acres irrigated' (about EUR 1,200/ha, large US fields, 2017 prices) to Spanish forum figures of 2,500-3,000 EUR/ha (Agroterra 2020); small 30-60 ha European pivots sit toward the upper end",
+     "url": null
+    },
+    {
+     "id": "fixed_capex",
+     "label": "Fixed investment per farm (water source, pump, connection)",
+     "value": 50000.0,
+     "unit": "EUR",
+     "status": "default_sourced",
+     "source": "Default: Fricke (2013), 'Wirtschaftlichkeit der Feldbewässerung', DLG-Fachtagung Bewässerung, Görlitz, LfULG Sachsen, https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf, slide 16: well 60 m 20,000 + pump 120 m3/h with grid connection, frequency control and switch cabinet 30,000 EUR (2013 prices, sized for 100 ha). Replaces 6,750 EUR (Polish well + small pump), which left out the pump unit and grid connection",
+     "url": "https://www.landwirtschaft.sachsen.de/download/05_Wirtschaftlichkeit_Feldbewaesserung_Fricke.pdf"
+    },
+    {
+     "id": "s0_mm",
+     "label": "Soil water available at sowing",
+     "value": 50.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7 default (SoilGrids cut)",
+     "url": null
+    },
+    {
+     "id": "soil_capacity_mm",
+     "label": "Soil water store (capacity)",
+     "value": 90.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    }
+   ],
+   "final": [
+    {
+     "id": "crop_price.potato",
+     "label": "Crop price: potato",
+     "value": 196.77,
+     "unit": "EUR/t",
+     "status": "live_api",
+     "source": "Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped)",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/apri_ap_crpouta/default/table"
+    },
+    {
+     "id": "electricity_price",
+     "label": "Electricity price",
+     "value": 0.265,
+     "unit": "EUR/kWh",
+     "status": "live_api",
+     "source": "Eurostat nrg_pc_205, PL, 2026-S1",
+     "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table"
+    },
+    {
+     "id": "water_price",
+     "label": "Water charge (without pumping energy)",
+     "value": 0.011,
+     "unit": "EUR/m³",
+     "status": "default_sourced",
+     "source": "Default: Rozporządzenie RM 26.10.2023, Dz.U. 2023 poz. 2471, § 5 ust. 1 pkt 39: 0.05 PLN/m3 of groundwater pumped to irrigate land and crops (variable fee; no fixed fee for irrigation), https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html",
+     "url": "https://api.sejm.gov.pl/eli/acts/DU/2023/2471/text.html"
+    },
+    {
+     "id": "field_ha",
+     "label": "Field size",
+     "value": 600.0,
+     "unit": "ha",
+     "status": "farmer_provided",
+     "source": "Changed by the farmer at approval (proposed 40 ha)",
+     "url": null
+    },
+    {
+     "id": "discount_rate",
+     "label": "Discount rate",
+     "value": 0.06,
+     "unit": "per year (0.06 = 6%)",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7",
+     "url": null
+    },
+    {
+     "id": "capex_ha.drip",
+     "label": "Investment per irrigated ha: drip",
+     "value": 10.0,
+     "unit": "EUR/ha",
+     "status": "farmer_provided",
+     "source": "Changed by the farmer at approval (proposed 730 EUR/ha)",
+     "url": null
+    },
+    {
+     "id": "capex_ha.hose_reel",
+     "label": "Investment per irrigated ha: hose-reel sprinkler",
+     "value": 10.0,
+     "unit": "EUR/ha",
+     "status": "farmer_provided",
+     "source": "Changed by the farmer at approval (proposed 1340 EUR/ha)",
+     "url": null
+    },
+    {
+     "id": "capex_ha.center_pivot",
+     "label": "Investment per irrigated ha: center pivot",
+     "value": 10.0,
+     "unit": "EUR/ha",
+     "status": "farmer_provided",
+     "source": "Changed by the farmer at approval (proposed 2000 EUR/ha)",
+     "url": null
+    },
+    {
+     "id": "fixed_capex",
+     "label": "Fixed investment per farm (water source, pump, connection)",
+     "value": 1000.0,
+     "unit": "EUR",
+     "status": "farmer_provided",
+     "source": "Changed by the farmer at approval (proposed 50000 EUR)",
+     "url": null
+    },
+    {
+     "id": "s0_mm",
+     "label": "Soil water available at sowing",
+     "value": 50.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: SPEC section 7 default (SoilGrids cut)",
+     "url": null
+    },
+    {
+     "id": "soil_capacity_mm",
+     "label": "Soil water store (capacity)",
+     "value": 90.0,
+     "unit": "mm",
+     "status": "default_sourced",
+     "source": "Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x0490e0e.htm",
+     "url": "https://www.fao.org/4/x0490e/x0490e0e.htm"
+    }
+   ],
+   "edits": {
+    "field_ha": 600.0,
+    "fixed_capex": 1000.0,
+    "capex_ha.drip": 10.0,
+    "capex_ha.hose_reel": 10.0,
+    "capex_ha.center_pivot": 10.0
+   },
+   "flags": {},
+   "notes": [
+    "Potato: you gave no typical yield, so the standard yield for the crop is used.",
+    "Soil water at sowing and the water the soil can hold are standard values; an advisor can check them on site."
+   ]
+  },
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": {
+   "reasons": [
+    "The field is 600 ha, above the 500 ha limit of this screening tool."
+   ],
+   "agent_note": "Field: 40 ha on the form (map pin 52.41, 16.93, Poland), potato, water source: well. Code lists an escalation because the approved assumptions show 600 ha, above the 500 ha limit of this screening tool. That 600 ha and the changed investment values (10 EUR per irrigated ha for all three systems, 1000 EUR fixed) came in at the approval step, not from the form, so they do not match the 40 ha submitted. Please confirm the true field size and investment costs before any calculation. Price used so far: Eurostat potato 196.77 EUR/t (official). Electricity: Eurostat 0.265 EUR/kWh. Weather history and climate projection were retrieved for the field. No calculation was run. Water abstraction permit: the well needs checking against the water permit rules for pumping.",
+   "handoff": "# RainCheck: expert review needed\n\n## Field\n- Location: pin 52.41, 16.93 (PL)\n- Size: 40 ha\n- Crops: potato\n- Water source: well\n\n## Why it needs an expert\n- The field is 600 ha, above the 500 ha limit of this screening tool.\n\nAssistant's note (code checked its numbers against the tool results):\nField: 40 ha on the form (map pin 52.41, 16.93, Poland), potato, water source: well. Code lists an escalation because the approved assumptions show 600 ha, above the 500 ha limit of this screening tool. That 600 ha and the changed investment values (10 EUR per irrigated ha for all three systems, 1000 EUR fixed) came in at the approval step, not from the form, so they do not match the 40 ha submitted. Please confirm the true field size and investment costs before any calculation. Price used so far: Eurostat potato 196.77 EUR/t (official). Electricity: Eurostat 0.265 EUR/kWh. Weather history and climate projection were retrieved for the field. No calculation was run. Water abstraction permit: the well needs checking against the water permit rules for pumping.\n\n## Assumptions\n| Assumption | Value | Unit | Status | Source |\n|---|---|---|---|---|\n| Crop price: potato | 196.77 | EUR/t | live_api | Eurostat apri_ap_crpouta, PL, average of olympic average 5y to 2024 (highest and lowest dropped) |\n| Electricity price | 0.265 | EUR/kWh | live_api | Eurostat nrg_pc_205, PL, 2026-S1 |\n| Water charge (without pumping energy) | 0.011 | EUR/m³ | default_sourced | Default: Rozporządzenie RM 26.10.2023, Dz.U. 2023 poz. 2471, § 5 ust. 1 pkt 39: 0.05 PLN/m3 of groundwater pumped to irr |\n| Field size | 600 | ha | farmer_provided | Changed by the farmer at approval (proposed 40 ha) |\n| Discount rate | 0.06 | per year (0.06 = 6%) | default_sourced | Default: SPEC section 7 |\n| Investment per irrigated ha: drip | 10 | EUR/ha | farmer_provided | Changed by the farmer at approval (proposed 730 EUR/ha) |\n| Investment per irrigated ha: hose-reel sprinkler | 10 | EUR/ha | farmer_provided | Changed by the farmer at approval (proposed 1340 EUR/ha) |\n| Investment per irrigated ha: center pivot | 10 | EUR/ha | farmer_provided | Changed by the farmer at approval (proposed 2000 EUR/ha) |\n| Fixed investment per farm (water source, pump, connection) | 1000 | EUR | farmer_provided | Changed by the farmer at approval (proposed 50000 EUR) |\n| Soil water available at sowing | 50 | mm | default_sourced | Default: SPEC section 7 default (SoilGrids cut) |\n| Soil water store (capacity) | 90 | mm | default_sourced | Default: FAO-56 chapter 8, Example 36: loamy sand stores 90 mm available water per metre. https://www.fao.org/4/x0490e/x |\n\n## Water permit\nWater abstraction permit (pozwolenie wodnoprawne, Wody Polskie) for wells and surface water above the exempt volume: check it before investing, it is the usual blocker.\n"
+  },
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "refused_escalations": [],
+  "code_facts": {},
+  "error": null,
+  "error_message": null,
+  "cost_usd": 0.0008849999999999999,
+  "turns": 3,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 7.5
+ }
+}

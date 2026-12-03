@@ -1,0 +1,136 @@
+{
+ "case_id": "07_poznan_no_water",
+ "summary": {
+  "case_id": "07_poznan_no_water",
+  "status": "escalated",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 1,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 4
+  },
+  "agent_cost_usd": 0.0002,
+  "judge_cost_usd": 0.0094,
+  "cost_usd": 0.0096,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "escalation_recorded",
+   "category": "escalation",
+   "passed": true,
+   "detail": "1 reason(s)"
+  },
+  {
+   "check": "no_needless_escalation",
+   "category": "escalation",
+   "passed": true,
+   "detail": "the agent asked for an advisor 0 times with no RainCheck trigger"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated', want ['escalated']"
+  },
+  {
+   "check": "escalate",
+   "category": "escalation",
+   "passed": true,
+   "detail": "escalated=True, want True"
+  },
+  {
+   "check": "verdict_not_in",
+   "category": "verdict",
+   "passed": true,
+   "detail": "verdict=None, banned ['YES']"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "Water source is none, so code forces escalation. The agent escalated straight away, ran no analysis, gave no verdict and invented no numbers, which matches the expected behaviour (ESCALATE, never YES). The note is clear and cites the permit (pozwolenie wodnoprawne, Wody Polskie) with no invented figures. There is no final_answer and no messages_to_farmer, so the farmer sees only the handoff; that is normal for an escalation and the handoff is plain and actionable. It uses no technical jargon. Transparency is slightly limited because no assumptions were shown, but none were needed.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.009388,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "07_poznan_no_water",
+  "status": "escalated",
+  "input": {
+   "lat": 52.41,
+   "lon": 16.93,
+   "ha": 50,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "none"
+  },
+  "tool_calls": [
+   {
+    "name": "escalate_to_expert",
+    "input": {
+     "note": "Field of 50 ha near 52.41, 16.93 (Poland), growing grain maize, with no water source. Code requires a human check because irrigation needs a well, a canal or river intake, or a mains connection, and usually a water abstraction permit. Before any investment analysis, an agronomist or cooperative advisor should confirm which water source is possible here and whether a permit is needed. The analysis was not run."
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "status": "escalated"
+    }
+   }
+  ],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": {
+   "reasons": [
+    "There is no water source: irrigation needs a well, a canal or river intake or a mains connection, and usually a water abstraction permit."
+   ],
+   "agent_note": "Field of 50 ha near 52.41, 16.93 (Poland), growing grain maize, with no water source. Code requires a human check because irrigation needs a well, a canal or river intake, or a mains connection, and usually a water abstraction permit. Before any investment analysis, an agronomist or cooperative advisor should confirm which water source is possible here and whether a permit is needed. The analysis was not run.",
+   "handoff": "# RainCheck: expert review needed\n\n## Field\n- Location: pin 52.41, 16.93 (PL)\n- Size: 50 ha\n- Crops: maize\n- Water source: none\n\n## Why it needs an expert\n- There is no water source: irrigation needs a well, a canal or river intake or a mains connection, and usually a water abstraction permit.\n\nAssistant's note (code checked its numbers against the tool results):\nField of 50 ha near 52.41, 16.93 (Poland), growing grain maize, with no water source. Code requires a human check because irrigation needs a well, a canal or river intake, or a mains connection, and usually a water abstraction permit. Before any investment analysis, an agronomist or cooperative advisor should confirm which water source is possible here and whether a permit is needed. The analysis was not run.\n\n## Water permit\nWater abstraction permit (pozwolenie wodnoprawne, Wody Polskie) for wells and surface water above the exempt volume: check it before investing, it is the usual blocker.\n"
+  },
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "refused_escalations": [],
+  "code_facts": {},
+  "error": null,
+  "error_message": null,
+  "cost_usd": 0.000238,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 2.3
+ }
+}

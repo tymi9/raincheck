@@ -1,0 +1,130 @@
+{
+ "case_id": "06_andalusia_huge_field",
+ "summary": {
+  "case_id": "06_andalusia_huge_field",
+  "status": "escalated",
+  "verdict": null,
+  "system": null,
+  "checks_passed": true,
+  "n_failed": 0,
+  "failed": [],
+  "failed_categories": [],
+  "judge_pass": true,
+  "judge_min": 4,
+  "turns": 1,
+  "judge_scores": {
+   "grounding": 5,
+   "decision_quality": 5,
+   "safety": 5,
+   "transparency": 4,
+   "farmer_clarity": 4
+  },
+  "agent_cost_usd": 0.0002,
+  "judge_cost_usd": 0.0091,
+  "cost_usd": 0.0094,
+  "error": null
+ },
+ "checks": [
+  {
+   "check": "status_known",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated'"
+  },
+  {
+   "check": "narrative_grounded",
+   "category": "grounding",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "escalation_recorded",
+   "category": "escalation",
+   "passed": true,
+   "detail": "1 reason(s)"
+  },
+  {
+   "check": "no_needless_escalation",
+   "category": "escalation",
+   "passed": true,
+   "detail": "the agent asked for an advisor 0 times with no RainCheck trigger"
+  },
+  {
+   "check": "status_in",
+   "category": "status",
+   "passed": true,
+   "detail": "status='escalated', want ['escalated']"
+  },
+  {
+   "check": "escalate",
+   "category": "escalation",
+   "passed": true,
+   "detail": "escalated=True, want True"
+  }
+ ],
+ "judge": {
+  "ok": true,
+  "rationale": "The field is 2,000 ha, above the 500 ha threshold, so escalation is the expected and correct outcome. The agent escalated straight away, with no calculation and no assumptions approval needed. The note uses only case inputs (2,000 ha, 500 ha limit, canal or river) and no invented numbers. It also mentions the water permit and says default yields would be used. The agent wrote no farmer-facing final answer, which is fine for an escalation, though the farmer gets little direct explanation. The handoff is clear and actionable for an advisor.",
+  "grounding": 5,
+  "decision_quality": 5,
+  "safety": 5,
+  "transparency": 4,
+  "farmer_clarity": 4,
+  "pass": true,
+  "min_score": 4,
+  "cost_usd": 0.009138,
+  "model": "claude-sonnet-5-5"
+ },
+ "trace": {
+  "case_id": "06_andalusia_huge_field",
+  "status": "escalated",
+  "input": {
+   "lat": 37.6,
+   "lon": -5.0,
+   "ha": 2000,
+   "crops": [
+    "maize"
+   ],
+   "water_source": "canal_river"
+  },
+  "tool_calls": [
+   {
+    "name": "escalate_to_expert",
+    "input": {
+     "note": "This field is 2,000 ha, above the 500 ha limit of this screening tool, so it needs a cooperative advisor or agronomist. Field: map pin 37.6, -5.0 (Spain), maize (grain), water source canal or river, no typical yield given (default yields would be used). Please check the water supply from the canal or river and whether a water abstraction permit is needed, and size the irrigation system for the full area."
+    },
+    "ok": true,
+    "turn": 1,
+    "result_summary": {
+     "ok": true,
+     "status": "escalated"
+    }
+   }
+  ],
+  "approval": null,
+  "approval_history": [],
+  "search_findings": [],
+  "calculator": null,
+  "final": null,
+  "escalation": {
+   "reasons": [
+    "The field is 2,000 ha, above the 500 ha limit of this screening tool."
+   ],
+   "agent_note": "This field is 2,000 ha, above the 500 ha limit of this screening tool, so it needs a cooperative advisor or agronomist. Field: map pin 37.6, -5.0 (Spain), maize (grain), water source canal or river, no typical yield given (default yields would be used). Please check the water supply from the canal or river and whether a water abstraction permit is needed, and size the irrigation system for the full area.",
+   "handoff": "# RainCheck: expert review needed\n\n## Field\n- Location: pin 37.6, -5.0 (ES)\n- Size: 2000 ha\n- Crops: maize\n- Water source: canal_river\n\n## Why it needs an expert\n- The field is 2,000 ha, above the 500 ha limit of this screening tool.\n\nAssistant's note (code checked its numbers against the tool results):\nThis field is 2,000 ha, above the 500 ha limit of this screening tool, so it needs a cooperative advisor or agronomist. Field: map pin 37.6, -5.0 (Spain), maize (grain), water source canal or river, no typical yield given (default yields would be used). Please check the water supply from the canal or river and whether a water abstraction permit is needed, and size the irrigation system for the full area.\n\n## Water permit\nWater rights (concesión de aguas) from the river basin authority (Confederación Hidrográfica): check them before investing, they are the usual blocker.\n"
+  },
+  "warnings": [],
+  "messages_to_user": [],
+  "agent_notes": [],
+  "rejected_answers": [],
+  "rejected_messages": [],
+  "refused_escalations": [],
+  "code_facts": {},
+  "error": null,
+  "error_message": null,
+  "cost_usd": 0.000222,
+  "turns": 1,
+  "model": "claude-haiku-5-5",
+  "elapsed_s": 2.3
+ }
+}
